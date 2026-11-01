@@ -1,0 +1,492 @@
+{
+ "image": "atlas.png",
+ "tileWidth": 128,
+ "tileHeight": 64,
+ "size": [
+  2048,
+  512
+ ],
+ "frames": {
+  "building-l": {
+   "x": 0,
+   "y": 0,
+   "w": 218,
+   "h": 229,
+   "anchorX": 131,
+   "anchorY": 249,
+   "footprintTiles": [
+    2.084,
+    1.87
+   ],
+   "heightUnits": 249
+  },
+  "building-r": {
+   "x": 220,
+   "y": 0,
+   "w": 212,
+   "h": 205,
+   "anchorX": 134,
+   "anchorY": 220,
+   "footprintTiles": [
+    2.484,
+    1.272
+   ],
+   "heightUnits": 220
+  },
+  "building-a": {
+   "x": 434,
+   "y": 0,
+   "w": 208,
+   "h": 204,
+   "anchorX": 132,
+   "anchorY": 206,
+   "footprintTiles": [
+    2.084,
+    1.242
+   ],
+   "heightUnits": 206
+  },
+  "building-n": {
+   "x": 644,
+   "y": 0,
+   "w": 140,
+   "h": 203,
+   "anchorX": 54,
+   "anchorY": 208,
+   "footprintTiles": [
+    0.977,
+    1.42
+   ],
+   "heightUnits": 208
+  },
+  "water-tower": {
+   "x": 786,
+   "y": 0,
+   "w": 101,
+   "h": 196,
+   "anchorX": 51,
+   "anchorY": 197,
+   "footprintTiles": [
+    0.852,
+    0.832
+   ],
+   "heightUnits": 197
+  },
+  "building-b": {
+   "x": 889,
+   "y": 0,
+   "w": 208,
+   "h": 192,
+   "anchorX": 131,
+   "anchorY": 207,
+   "footprintTiles": [
+    2.084,
+    1.262
+   ],
+   "heightUnits": 207
+  },
+  "building-m": {
+   "x": 1099,
+   "y": 0,
+   "w": 190,
+   "h": 192,
+   "anchorX": 83,
+   "anchorY": 194,
+   "footprintTiles": [
+    1.316,
+    1.7
+   ],
+   "heightUnits": 194
+  },
+  "building-e": {
+   "x": 1291,
+   "y": 0,
+   "w": 183,
+   "h": 187,
+   "anchorX": 104,
+   "anchorY": 190,
+   "footprintTiles": [
+    1.684,
+    1.29
+   ],
+   "heightUnits": 190
+  },
+  "windmill": {
+   "x": 1476,
+   "y": 0,
+   "w": 75,
+   "h": 184,
+   "anchorX": 7,
+   "anchorY": 204,
+   "footprintTiles": [
+    0.605,
+    1.127
+   ],
+   "heightUnits": 204
+  },
+  "chimney-large": {
+   "x": 1553,
+   "y": 0,
+   "w": 96,
+   "h": 173,
+   "anchorX": 48,
+   "anchorY": 185,
+   "footprintTiles": [
+    1.08,
+    1.08
+   ],
+   "heightUnits": 185
+  },
+  "building-d": {
+   "x": 1651,
+   "y": 0,
+   "w": 142,
+   "h": 170,
+   "anchorX": 55,
+   "anchorY": 174,
+   "footprintTiles": [
+    0.884,
+    1.42
+   ],
+   "heightUnits": 174
+  },
+  "chimney-medium": {
+   "x": 1795,
+   "y": 0,
+   "w": 42,
+   "h": 170,
+   "anchorX": 21,
+   "anchorY": 174,
+   "footprintTiles": [
+    0.45,
+    0.45
+   ],
+   "heightUnits": 174
+  },
+  "building-f": {
+   "x": 1839,
+   "y": 0,
+   "w": 182,
+   "h": 169,
+   "anchorX": 111,
+   "anchorY": 175,
+   "footprintTiles": [
+    1.79,
+    1.28
+   ],
+   "heightUnits": 175
+  },
+  "building-c": {
+   "x": 0,
+   "y": 231,
+   "w": 236,
+   "h": 164,
+   "anchorX": 115,
+   "anchorY": 176,
+   "footprintTiles": [
+    1.876,
+    2.108
+   ],
+   "heightUnits": 176
+  },
+  "building-g": {
+   "x": 238,
+   "y": 231,
+   "w": 186,
+   "h": 157,
+   "anchorX": 105,
+   "anchorY": 168,
+   "footprintTiles": [
+    1.678,
+    1.284
+   ],
+   "heightUnits": 168
+  },
+  "building-q": {
+   "x": 426,
+   "y": 231,
+   "w": 241,
+   "h": 151,
+   "anchorX": 135,
+   "anchorY": 170,
+   "footprintTiles": [
+    2.14,
+    1.77
+   ],
+   "heightUnits": 170
+  },
+  "building-t": {
+   "x": 669,
+   "y": 231,
+   "w": 186,
+   "h": 144,
+   "anchorX": 101,
+   "anchorY": 154,
+   "footprintTiles": [
+    1.722,
+    1.39
+   ],
+   "heightUnits": 154
+  },
+  "windmill-low": {
+   "x": 857,
+   "y": 231,
+   "w": 75,
+   "h": 143,
+   "anchorX": 7,
+   "anchorY": 163,
+   "footprintTiles": [
+    0.605,
+    1.127
+   ],
+   "heightUnits": 163
+  },
+  "building-s": {
+   "x": 934,
+   "y": 231,
+   "w": 190,
+   "h": 137,
+   "anchorX": 134,
+   "anchorY": 140,
+   "footprintTiles": [
+    2.12,
+    0.916
+   ],
+   "heightUnits": 140
+  },
+  "building-o": {
+   "x": 1126,
+   "y": 231,
+   "w": 132,
+   "h": 135,
+   "anchorX": 56,
+   "anchorY": 137,
+   "footprintTiles": [
+    0.884,
+    1.24
+   ],
+   "heightUnits": 137
+  },
+  "detail-tank-large": {
+   "x": 1260,
+   "y": 231,
+   "w": 138,
+   "h": 129,
+   "anchorX": 60,
+   "anchorY": 147,
+   "footprintTiles": [
+    1.508,
+    1.648
+   ],
+   "heightUnits": 147
+  },
+  "building-p": {
+   "x": 1400,
+   "y": 231,
+   "w": 164,
+   "h": 125,
+   "anchorX": 104,
+   "anchorY": 131,
+   "footprintTiles": [
+    1.684,
+    0.992
+   ],
+   "heightUnits": 131
+  },
+  "building-k": {
+   "x": 1566,
+   "y": 231,
+   "w": 139,
+   "h": 117,
+   "anchorX": 81,
+   "anchorY": 119,
+   "footprintTiles": [
+    1.303,
+    0.914
+   ],
+   "heightUnits": 119
+  },
+  "building-j": {
+   "x": 1707,
+   "y": 231,
+   "w": 139,
+   "h": 114,
+   "anchorX": 64,
+   "anchorY": 120,
+   "footprintTiles": [
+    1.027,
+    1.3
+   ],
+   "heightUnits": 120
+  },
+  "building-h": {
+   "x": 1848,
+   "y": 231,
+   "w": 161,
+   "h": 112,
+   "anchorX": 83,
+   "anchorY": 127,
+   "footprintTiles": [
+    1.322,
+    1.31
+   ],
+   "heightUnits": 127
+  },
+  "building-i": {
+   "x": 0,
+   "y": 397,
+   "w": 139,
+   "h": 112,
+   "anchorX": 64,
+   "anchorY": 118,
+   "footprintTiles": [
+    1.028,
+    1.3
+   ],
+   "heightUnits": 118
+  },
+  "solar-panel-portrait-group": {
+   "x": 141,
+   "y": 397,
+   "w": 137,
+   "h": 99,
+   "anchorX": 58,
+   "anchorY": 100,
+   "footprintTiles": [
+    0.918,
+    1.249
+   ],
+   "heightUnits": 100
+  },
+  "solar-panel-landscape-group": {
+   "x": 280,
+   "y": 397,
+   "w": 152,
+   "h": 95,
+   "anchorX": 96,
+   "anchorY": 96,
+   "footprintTiles": [
+    1.513,
+    0.895
+   ],
+   "heightUnits": 96
+  },
+  "chimney-basic": {
+   "x": 434,
+   "y": 397,
+   "w": 18,
+   "h": 87,
+   "anchorX": 9,
+   "anchorY": 89,
+   "footprintTiles": [
+    0.2,
+    0.2
+   ],
+   "heightUnits": 89
+  },
+  "chimney-small": {
+   "x": 454,
+   "y": 397,
+   "w": 28,
+   "h": 72,
+   "anchorX": 14,
+   "anchorY": 74,
+   "footprintTiles": [
+    0.3,
+    0.3
+   ],
+   "heightUnits": 74
+  },
+  "solar-panel-portrait": {
+   "x": 484,
+   "y": 397,
+   "w": 67,
+   "h": 64,
+   "anchorX": 26,
+   "anchorY": 65,
+   "footprintTiles": [
+    0.418,
+    0.649
+   ],
+   "heightUnits": 65
+  },
+  "shipping-container-a": {
+   "x": 553,
+   "y": 397,
+   "w": 69,
+   "h": 62,
+   "anchorX": 20,
+   "anchorY": 64,
+   "footprintTiles": [
+    0.373,
+    0.823
+   ],
+   "heightUnits": 64
+  },
+  "shipping-container-b": {
+   "x": 624,
+   "y": 397,
+   "w": 69,
+   "h": 62,
+   "anchorX": 20,
+   "anchorY": 64,
+   "footprintTiles": [
+    0.373,
+    0.823
+   ],
+   "heightUnits": 64
+  },
+  "shipping-container-c": {
+   "x": 695,
+   "y": 397,
+   "w": 69,
+   "h": 62,
+   "anchorX": 20,
+   "anchorY": 64,
+   "footprintTiles": [
+    0.373,
+    0.823
+   ],
+   "heightUnits": 64
+  },
+  "detail-tank": {
+   "x": 766,
+   "y": 397,
+   "w": 67,
+   "h": 57,
+   "anchorX": 48,
+   "anchorY": 65,
+   "footprintTiles": [
+    0.848,
+    0.515
+   ],
+   "heightUnits": 65
+  },
+  "solar-panel-landscape": {
+   "x": 835,
+   "y": 397,
+   "w": 69,
+   "h": 54,
+   "anchorX": 45,
+   "anchorY": 55,
+   "footprintTiles": [
+    0.713,
+    0.395
+   ],
+   "heightUnits": 55
+  },
+  "solar-panel-flat": {
+   "x": 906,
+   "y": 397,
+   "w": 70,
+   "h": 41,
+   "anchorX": 26,
+   "anchorY": 41,
+   "footprintTiles": [
+    0.418,
+    0.713
+   ],
+   "heightUnits": 41
+  }
+ }
+}
