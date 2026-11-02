@@ -1,0 +1,282 @@
+{
+ "package": "packet_tracer_sprites_back",
+ "view": "back",
+ "frame": [
+  384,
+  168
+ ],
+ "grid": [
+  6,
+  4
+ ],
+ "devices": [
+  {
+   "id": "router",
+   "title": "Router",
+   "category": "router",
+   "sheet": "sheets/router_back.png",
+   "atlas": "atlas/router_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 12,
+   "dataPorts": 5
+  },
+  {
+   "id": "switch_2960",
+   "title": "Switch 2960",
+   "category": "switch",
+   "sheet": "sheets/switch_2960_back.png",
+   "atlas": "atlas/switch_2960_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 4,
+   "dataPorts": 0
+  },
+  {
+   "id": "switch_l3",
+   "title": "Multilayer Switch 3650",
+   "category": "switch",
+   "sheet": "sheets/switch_l3_back.png",
+   "atlas": "atlas/switch_l3_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 7,
+   "dataPorts": 0
+  },
+  {
+   "id": "switch_poe",
+   "title": "PoE Switch",
+   "category": "switch",
+   "sheet": "sheets/switch_poe_back.png",
+   "atlas": "atlas/switch_poe_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 5,
+   "dataPorts": 0
+  },
+  {
+   "id": "hub",
+   "title": "Hub",
+   "category": "hub",
+   "sheet": "sheets/hub_back.png",
+   "atlas": "atlas/hub_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 12,
+   "dataPorts": 9
+  },
+  {
+   "id": "repeater",
+   "title": "Repeater",
+   "category": "repeater",
+   "sheet": "sheets/repeater_back.png",
+   "atlas": "atlas/repeater_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 4,
+   "dataPorts": 2
+  },
+  {
+   "id": "bridge",
+   "title": "Bridge",
+   "category": "bridge",
+   "sheet": "sheets/bridge_back.png",
+   "atlas": "atlas/bridge_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 5,
+   "dataPorts": 2
+  },
+  {
+   "id": "wireless_router",
+   "title": "Wireless Router",
+   "category": "wireless",
+   "sheet": "sheets/wireless_router_back.png",
+   "atlas": "atlas/wireless_router_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 13,
+   "dataPorts": 5
+  },
+  {
+   "id": "wlc",
+   "title": "Wireless LAN Controller",
+   "category": "controller",
+   "sheet": "sheets/wlc_back.png",
+   "atlas": "atlas/wlc_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 7,
+   "dataPorts": 1
+  },
+  {
+   "id": "firewall",
+   "title": "Firewall ASA",
+   "category": "firewall",
+   "sheet": "sheets/firewall_back.png",
+   "atlas": "atlas/firewall_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 14,
+   "dataPorts": 8
+  },
+  {
+   "id": "dsl_modem",
+   "title": "DSL Modem",
+   "category": "modem",
+   "sheet": "sheets/dsl_modem_back.png",
+   "atlas": "atlas/dsl_modem_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 8,
+   "dataPorts": 3
+  },
+  {
+   "id": "cable_modem",
+   "title": "Cable Modem",
+   "category": "modem",
+   "sheet": "sheets/cable_modem_back.png",
+   "atlas": "atlas/cable_modem_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 6,
+   "dataPorts": 2
+  },
+  {
+   "id": "access_point",
+   "title": "Access Point",
+   "category": "wireless",
+   "sheet": "sheets/access_point_back.png",
+   "atlas": "atlas/access_point_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 6,
+   "dataPorts": 1
+  },
+  {
+   "id": "cloud",
+   "title": "Cloud",
+   "category": "cloud",
+   "sheet": "sheets/cloud_back.png",
+   "atlas": "atlas/cloud_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 10,
+   "dataPorts": 8
+  },
+  {
+   "id": "server",
+   "title": "Server",
+   "category": "server",
+   "sheet": "sheets/server_back.png",
+   "atlas": "atlas/server_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 12,
+   "dataPorts": 5
+  },
+  {
+   "id": "pc",
+   "title": "PC",
+   "category": "endpoint",
+   "sheet": "sheets/pc_back.png",
+   "atlas": "atlas/pc_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 10,
+   "dataPorts": 1
+  },
+  {
+   "id": "laptop",
+   "title": "Laptop",
+   "category": "endpoint",
+   "sheet": "sheets/laptop_back.png",
+   "atlas": "atlas/laptop_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 7,
+   "dataPorts": 1
+  },
+  {
+   "id": "printer",
+   "title": "Printer",
+   "category": "endpoint",
+   "sheet": "sheets/printer_back.png",
+   "atlas": "atlas/printer_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 5,
+   "dataPorts": 1
+  },
+  {
+   "id": "ip_phone",
+   "title": "IP Phone",
+   "category": "endpoint",
+   "sheet": "sheets/ip_phone_back.png",
+   "atlas": "atlas/ip_phone_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 6,
+   "dataPorts": 2
+  },
+  {
+   "id": "tv",
+   "title": "TV",
+   "category": "endpoint",
+   "sheet": "sheets/tv_back.png",
+   "atlas": "atlas/tv_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 10,
+   "dataPorts": 1
+  },
+  {
+   "id": "smartphone",
+   "title": "Smartphone",
+   "category": "endpoint",
+   "sheet": "sheets/smartphone_back.png",
+   "atlas": "atlas/smartphone_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 5,
+   "dataPorts": 1
+  },
+  {
+   "id": "tablet",
+   "title": "Tablet",
+   "category": "endpoint",
+   "sheet": "sheets/tablet_back.png",
+   "atlas": "atlas/tablet_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 4,
+   "dataPorts": 1
+  },
+  {
+   "id": "iot_thing",
+   "title": "IoT Thing",
+   "category": "iot",
+   "sheet": "sheets/iot_thing_back.png",
+   "atlas": "atlas/iot_thing_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 6,
+   "dataPorts": 1
+  },
+  {
+   "id": "cell_tower",
+   "title": "Cell Tower",
+   "category": "infrastructure",
+   "sheet": "sheets/cell_tower_back.png",
+   "atlas": "atlas/cell_tower_back.json",
+   "frameWidth": 384,
+   "frameHeight": 168,
+   "hotspots": 9,
+   "dataPorts": 6
+  }
+ ],
+ "parts": [
+  "parts/parts_states.png",
+  "parts/parts_plugs.png"
+ ]
+}

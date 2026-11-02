@@ -1,0 +1,170 @@
+[
+  {
+    "id": "player",
+    "name": "Player (BSIT Intern)",
+    "role": "Transferee BSIT student, the new intern (all buildings)",
+    "sheet": "player.png",
+    "json": "player.json"
+  },
+  {
+    "id": "marco",
+    "name": "Engr. Marco Dela Cruz",
+    "role": "Head of the IT Department and the player's mentor (IT Building; Defense Room)",
+    "sheet": "marco.png",
+    "json": "marco.json"
+  },
+  {
+    "id": "bea",
+    "name": "Ate Bea",
+    "role": "IT help-desk student assistant (IT Building, Day 1)",
+    "sheet": "bea.png",
+    "json": "bea.json"
+  },
+  {
+    "id": "dodong",
+    "name": "Kuya Dodong",
+    "role": "Lab technician who loves labeling things (IT Building)",
+    "sheet": "dodong.png",
+    "json": "dodong.json"
+  },
+  {
+    "id": "elena",
+    "name": "Prof. Elena Cruz",
+    "role": "Networking 1 lecturer (IT Building, Instructor Building)",
+    "sheet": "elena.png",
+    "json": "elena.json"
+  },
+  {
+    "id": "tonyo",
+    "name": "Mang Tonyo",
+    "role": "Maintenance and cabling expert (BFPT Building)",
+    "sheet": "tonyo.png",
+    "json": "tonyo.json"
+  },
+  {
+    "id": "gil",
+    "name": "Kuya Gil",
+    "role": "Campus security guard, partner in the Ghost hunt (Admin and Instructor Buildings)",
+    "sheet": "gil.png",
+    "json": "gil.json"
+  },
+  {
+    "id": "ping",
+    "name": "Ping (campus cat)",
+    "role": "The campus cat that appears when a hint is requested",
+    "sheet": "ping.png",
+    "json": "ping.json"
+  },
+  {
+    "id": "liza",
+    "name": "Prof. Liza Magsaysay",
+    "role": "Runs the BFPT food-processing labs (BFPT Building, Day 2)",
+    "sheet": "liza.png",
+    "json": "liza.json"
+  },
+  {
+    "id": "rowena",
+    "name": "Ma'am Rowena Pascual",
+    "role": "BTLED instructor, addressing and subnetting (BTLED Building, Day 3)",
+    "sheet": "rowena.png",
+    "json": "rowena.json"
+  },
+  {
+    "id": "benjie",
+    "name": "Sir Benjie Alcantara",
+    "role": "Router technician (BTLED Building)",
+    "sheet": "benjie.png",
+    "json": "benjie.json"
+  },
+  {
+    "id": "jay",
+    "name": "Jay",
+    "role": "BTLED student and math whiz (BTLED Building)",
+    "sheet": "jay.png",
+    "json": "jay.json"
+  },
+  {
+    "id": "cora",
+    "name": "Ate Cora Villanueva",
+    "role": "The Registrar (Registrar Building, Day 4)",
+    "sheet": "cora.png",
+    "json": "cora.json"
+  },
+  {
+    "id": "vic",
+    "name": "Mr. Vic Ramos",
+    "role": "The Registrar's IT officer (Registrar Building)",
+    "sheet": "vic.png",
+    "json": "vic.json"
+  },
+  {
+    "id": "alfonso",
+    "name": "Dr. Alfonso Reyes",
+    "role": "Vice President for Administration (Admin Building, Day 5)",
+    "sheet": "alfonso.png",
+    "json": "alfonso.json"
+  },
+  {
+    "id": "grace",
+    "name": "Ms. Grace Santos",
+    "role": "Admin accounting head (Admin Building)",
+    "sheet": "grace.png",
+    "json": "grace.json"
+  },
+  {
+    "id": "jo",
+    "name": "Engr. Jo",
+    "role": "Wireless contractor (Admin Building)",
+    "sheet": "jo.png",
+    "json": "jo.json"
+  },
+  {
+    "id": "marissa",
+    "name": "Prof. Marissa Lim",
+    "role": "Networking 2 lecturer (Instructor Building, Day 6)",
+    "sheet": "marissa.png",
+    "json": "marissa.json"
+  },
+  {
+    "id": "isidro",
+    "name": "Prof. Isidro Navarro",
+    "role": "Senior network instructor who runs the final defense (Instructor Building)",
+    "sheet": "isidro.png",
+    "json": "isidro.json"
+  },
+  {
+    "id": "jessa",
+    "name": "Jessa",
+    "role": "Student technician (BFPT Sensor Control Room) - named in room headings only",
+    "sheet": "jessa.png",
+    "json": "jessa.json"
+  },
+  {
+    "id": "aileen",
+    "name": "Ma'am Aileen Dizon",
+    "role": "Transport Room NPC (BTLED Building) - named in room headings only",
+    "sheet": "aileen.png",
+    "json": "aileen.json"
+  },
+  {
+    "id": "cesar",
+    "name": "Sir Cesar",
+    "role": "Web administrator (BTLED Services Lab) - named in room headings only",
+    "sheet": "cesar.png",
+    "json": "cesar.json"
+  },
+  {
+    "id": "lito",
+    "name": "Lito",
+    "role": "Student assistant (Registrar Records Room) - named in room headings only",
+    "sheet": "lito.png",
+    "json": "lito.json"
+  },
+  {
+    "id": "tomas",
+    "name": "Mr. Tomas Dela Peña",
+    "role": "ISP technician (Admin Mailroom) - named in room headings only",
+    "sheet": "tomas.png",
+    "json": "tomas.json"
+  }
+]

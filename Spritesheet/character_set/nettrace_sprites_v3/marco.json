@@ -1,0 +1,116 @@
+{
+  "character": "marco",
+  "display_name": "Engr. Marco Dela Cruz",
+  "role": "Head of the IT Department and the player's mentor (IT Building; Defense Room)",
+  "frame_size": [
+    48,
+    72
+  ],
+  "columns": 8,
+  "rows": 4,
+  "sheet_size": [
+    384,
+    288
+  ],
+  "anchor_feet": [
+    24,
+    66
+  ],
+  "directions": [
+    "SE",
+    "SW",
+    "NE",
+    "NW"
+  ],
+  "note": "SW and NW rows are horizontal mirrors of SE and NE.",
+  "animations": {
+    "idle_SE": {
+      "row": 0,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_SE": {
+      "row": 0,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    },
+    "idle_SW": {
+      "row": 1,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_SW": {
+      "row": 1,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    },
+    "idle_NE": {
+      "row": 2,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_NE": {
+      "row": 2,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    },
+    "idle_NW": {
+      "row": 3,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_NW": {
+      "row": 3,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    }
+  }
+}

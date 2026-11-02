@@ -1,0 +1,273 @@
+{
+ "package": "packet_tracer_sprites",
+ "grid": {
+  "columns": 6,
+  "rows": 4
+ },
+ "devices": [
+  {
+   "id": "router",
+   "title": "Router",
+   "category": "router",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/router.png",
+   "sheet2x": "sheets_2x/router.png",
+   "atlas": "atlas/router.json",
+   "dataPorts": 5
+  },
+  {
+   "id": "switch_poe",
+   "title": "PoE Switch (original)",
+   "category": "switch",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/switch_poe.png",
+   "sheet2x": "sheets_2x/switch_poe.png",
+   "atlas": "atlas/switch_poe.json",
+   "dataPorts": 9
+  },
+  {
+   "id": "switch_2960",
+   "title": "Switch 2960",
+   "category": "switch",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/switch_2960.png",
+   "sheet2x": "sheets_2x/switch_2960.png",
+   "atlas": "atlas/switch_2960.json",
+   "dataPorts": 24
+  },
+  {
+   "id": "switch_l3",
+   "title": "Multilayer Switch 3650",
+   "category": "switch",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/switch_l3.png",
+   "sheet2x": "sheets_2x/switch_l3.png",
+   "atlas": "atlas/switch_l3.json",
+   "dataPorts": 24
+  },
+  {
+   "id": "hub",
+   "title": "Hub",
+   "category": "hub",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/hub.png",
+   "sheet2x": "sheets_2x/hub.png",
+   "atlas": "atlas/hub.json",
+   "dataPorts": 9
+  },
+  {
+   "id": "repeater",
+   "title": "Repeater",
+   "category": "repeater",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/repeater.png",
+   "sheet2x": "sheets_2x/repeater.png",
+   "atlas": "atlas/repeater.json",
+   "dataPorts": 2
+  },
+  {
+   "id": "bridge",
+   "title": "Bridge",
+   "category": "bridge",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/bridge.png",
+   "sheet2x": "sheets_2x/bridge.png",
+   "atlas": "atlas/bridge.json",
+   "dataPorts": 2
+  },
+  {
+   "id": "wireless_router",
+   "title": "Wireless Router",
+   "category": "wireless",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/wireless_router.png",
+   "sheet2x": "sheets_2x/wireless_router.png",
+   "atlas": "atlas/wireless_router.json",
+   "dataPorts": 5
+  },
+  {
+   "id": "wlc",
+   "title": "Wireless LAN Controller",
+   "category": "controller",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/wlc.png",
+   "sheet2x": "sheets_2x/wlc.png",
+   "atlas": "atlas/wlc.json",
+   "dataPorts": 4
+  },
+  {
+   "id": "firewall",
+   "title": "Firewall ASA",
+   "category": "firewall",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/firewall.png",
+   "sheet2x": "sheets_2x/firewall.png",
+   "atlas": "atlas/firewall.json",
+   "dataPorts": 8
+  },
+  {
+   "id": "dsl_modem",
+   "title": "DSL Modem",
+   "category": "modem",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/dsl_modem.png",
+   "sheet2x": "sheets_2x/dsl_modem.png",
+   "atlas": "atlas/dsl_modem.json",
+   "dataPorts": 2
+  },
+  {
+   "id": "cable_modem",
+   "title": "Cable Modem",
+   "category": "modem",
+   "frameWidth": 256,
+   "frameHeight": 112,
+   "sheet": "sheets/cable_modem.png",
+   "sheet2x": "sheets_2x/cable_modem.png",
+   "atlas": "atlas/cable_modem.json",
+   "dataPorts": 2
+  },
+  {
+   "id": "access_point",
+   "title": "Access Point",
+   "category": "wireless",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/access_point.png",
+   "sheet2x": "sheets_2x/access_point.png",
+   "atlas": "atlas/access_point.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "cloud",
+   "title": "Cloud",
+   "category": "cloud",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/cloud.png",
+   "sheet2x": "sheets_2x/cloud.png",
+   "atlas": "atlas/cloud.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "server",
+   "title": "Server",
+   "category": "server",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/server.png",
+   "sheet2x": "sheets_2x/server.png",
+   "atlas": "atlas/server.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "pc",
+   "title": "PC",
+   "category": "endpoint",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/pc.png",
+   "sheet2x": "sheets_2x/pc.png",
+   "atlas": "atlas/pc.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "laptop",
+   "title": "Laptop",
+   "category": "endpoint",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/laptop.png",
+   "sheet2x": "sheets_2x/laptop.png",
+   "atlas": "atlas/laptop.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "printer",
+   "title": "Printer",
+   "category": "endpoint",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/printer.png",
+   "sheet2x": "sheets_2x/printer.png",
+   "atlas": "atlas/printer.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "smartphone",
+   "title": "Smartphone",
+   "category": "endpoint",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/smartphone.png",
+   "sheet2x": "sheets_2x/smartphone.png",
+   "atlas": "atlas/smartphone.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "tablet",
+   "title": "Tablet",
+   "category": "endpoint",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/tablet.png",
+   "sheet2x": "sheets_2x/tablet.png",
+   "atlas": "atlas/tablet.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "ip_phone",
+   "title": "IP Phone",
+   "category": "endpoint",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/ip_phone.png",
+   "sheet2x": "sheets_2x/ip_phone.png",
+   "atlas": "atlas/ip_phone.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "tv",
+   "title": "TV",
+   "category": "endpoint",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/tv.png",
+   "sheet2x": "sheets_2x/tv.png",
+   "atlas": "atlas/tv.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "iot_thing",
+   "title": "IoT Thing",
+   "category": "iot",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/iot_thing.png",
+   "sheet2x": "sheets_2x/iot_thing.png",
+   "atlas": "atlas/iot_thing.json",
+   "dataPorts": 1
+  },
+  {
+   "id": "cell_tower",
+   "title": "Cell Tower",
+   "category": "infrastructure",
+   "frameWidth": 128,
+   "frameHeight": 112,
+   "sheet": "sheets/cell_tower.png",
+   "sheet2x": "sheets_2x/cell_tower.png",
+   "atlas": "atlas/cell_tower.json",
+   "dataPorts": 1
+  }
+ ]
+}
