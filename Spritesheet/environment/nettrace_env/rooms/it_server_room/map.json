@@ -1,0 +1,1088 @@
+{
+ "id": "it_server_room",
+ "kind": "room",
+ "tile": [
+  64,
+  32
+ ],
+ "grid": [
+  16,
+  13
+ ],
+ "origin": [
+  496,
+  130
+ ],
+ "size": [
+  1088,
+  660
+ ],
+ "iso": {
+  "screen_x": "origin_x + (gx - gy) * 32",
+  "screen_y": "origin_y + (gx + gy) * 16"
+ },
+ "layers": [
+  {
+   "name": "background",
+   "image": "background.png",
+   "x": 0,
+   "y": 0,
+   "priority": -100,
+   "blend": "normal"
+  },
+  {
+   "name": "floor",
+   "image": "floor.png",
+   "x": 0,
+   "y": 0,
+   "priority": 0,
+   "blend": "normal"
+  },
+  {
+   "name": "walls",
+   "image": "walls.png",
+   "x": 0,
+   "y": 0,
+   "priority": 1,
+   "blend": "normal"
+  },
+  {
+   "name": "lights",
+   "image": "lights.png",
+   "x": 0,
+   "y": 0,
+   "priority": 100000,
+   "blend": "plus"
+  },
+  {
+   "name": "vignette",
+   "image": "vignette.png",
+   "x": 0,
+   "y": 0,
+   "priority": 100001,
+   "blend": "normal"
+  }
+ ],
+ "objects": [
+  {
+   "name": "rack",
+   "x": 531,
+   "y": 107,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    3,
+    1,
+    4,
+    2
+   ],
+   "z": 0,
+   "priority": 10,
+   "solid": true
+  },
+  {
+   "name": "server_unit",
+   "x": 345,
+   "y": 184,
+   "w": 46,
+   "h": 38,
+   "atlas": {
+    "x": 156,
+    "y": 120,
+    "w": 46,
+    "h": 38
+   },
+   "footprint": [
+    0,
+    4,
+    1,
+    5
+   ],
+   "z": 0,
+   "priority": 14,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 563,
+   "y": 123,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 60,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    4,
+    1,
+    5,
+    2
+   ],
+   "z": 0,
+   "priority": 18,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 595,
+   "y": 139,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 120,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    5,
+    1,
+    6,
+    2
+   ],
+   "z": 0,
+   "priority": 22,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 627,
+   "y": 155,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 180,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    6,
+    1,
+    7,
+    2
+   ],
+   "z": 0,
+   "priority": 26,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 659,
+   "y": 171,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 240,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    7,
+    1,
+    8,
+    2
+   ],
+   "z": 0,
+   "priority": 30,
+   "solid": true
+  },
+  {
+   "name": "table",
+   "x": 406,
+   "y": 238,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 1258,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    3,
+    5,
+    5,
+    6
+   ],
+   "z": 0,
+   "priority": 34,
+   "solid": true
+  },
+  {
+   "name": "router",
+   "x": 411,
+   "y": 214,
+   "w": 71,
+   "h": 64,
+   "atlas": {
+    "x": 1344,
+    "y": 0,
+    "w": 71,
+    "h": 64
+   },
+   "footprint": [
+    3,
+    5,
+    5,
+    6
+   ],
+   "z": 23,
+   "priority": 38,
+   "solid": false
+  },
+  {
+   "name": "crate",
+   "x": 214,
+   "y": 241,
+   "w": 52,
+   "h": 46,
+   "atlas": {
+    "x": 0,
+    "y": 120,
+    "w": 52,
+    "h": 46
+   },
+   "footprint": [
+    0,
+    8,
+    1,
+    9
+   ],
+   "z": 0,
+   "priority": 42,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 691,
+   "y": 187,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 300,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    8,
+    1,
+    9,
+    2
+   ],
+   "z": 0,
+   "priority": 46,
+   "solid": true
+  },
+  {
+   "name": "crate",
+   "x": 182,
+   "y": 257,
+   "w": 52,
+   "h": 46,
+   "atlas": {
+    "x": 54,
+    "y": 120,
+    "w": 52,
+    "h": 46
+   },
+   "footprint": [
+    0,
+    9,
+    1,
+    10
+   ],
+   "z": 0,
+   "priority": 50,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 723,
+   "y": 203,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 360,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    9,
+    1,
+    10,
+    2
+   ],
+   "z": 0,
+   "priority": 54,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 755,
+   "y": 219,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 420,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    10,
+    1,
+    11,
+    2
+   ],
+   "z": 0,
+   "priority": 58,
+   "solid": true
+  },
+  {
+   "name": "table",
+   "x": 502,
+   "y": 286,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 1417,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    6,
+    5,
+    8,
+    6
+   ],
+   "z": 0,
+   "priority": 62,
+   "solid": true
+  },
+  {
+   "name": "switch",
+   "x": 503,
+   "y": 276,
+   "w": 81,
+   "h": 52,
+   "atlas": {
+    "x": 1675,
+    "y": 0,
+    "w": 81,
+    "h": 52
+   },
+   "footprint": [
+    6,
+    5,
+    8,
+    6
+   ],
+   "z": 23,
+   "priority": 66,
+   "solid": false
+  },
+  {
+   "name": "rack",
+   "x": 787,
+   "y": 235,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 480,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    11,
+    1,
+    12,
+    2
+   ],
+   "z": 0,
+   "priority": 70,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 275,
+   "y": 235,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 540,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    3,
+    9,
+    4,
+    10
+   ],
+   "z": 0,
+   "priority": 74,
+   "solid": true
+  },
+  {
+   "name": "cart",
+   "x": 153,
+   "y": 305,
+   "w": 46,
+   "h": 45,
+   "atlas": {
+    "x": 108,
+    "y": 120,
+    "w": 46,
+    "h": 45
+   },
+   "footprint": [
+    1,
+    11,
+    2,
+    12
+   ],
+   "z": 0,
+   "priority": 78,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 819,
+   "y": 251,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 600,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    12,
+    1,
+    13,
+    2
+   ],
+   "z": 0,
+   "priority": 82,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 307,
+   "y": 251,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 660,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    4,
+    9,
+    5,
+    10
+   ],
+   "z": 0,
+   "priority": 86,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 339,
+   "y": 267,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 720,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    5,
+    9,
+    6,
+    10
+   ],
+   "z": 0,
+   "priority": 90,
+   "solid": true
+  },
+  {
+   "name": "table",
+   "x": 598,
+   "y": 334,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 1503,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    9,
+    5,
+    11,
+    6
+   ],
+   "z": 0,
+   "priority": 94,
+   "solid": true
+  },
+  {
+   "name": "firewall",
+   "x": 603,
+   "y": 326,
+   "w": 71,
+   "h": 48,
+   "atlas": {
+    "x": 1854,
+    "y": 0,
+    "w": 71,
+    "h": 48
+   },
+   "footprint": [
+    9,
+    5,
+    11,
+    6
+   ],
+   "z": 23,
+   "priority": 98,
+   "solid": false
+  },
+  {
+   "name": "rack",
+   "x": 371,
+   "y": 283,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 780,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    6,
+    9,
+    7,
+    10
+   ],
+   "z": 0,
+   "priority": 102,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 403,
+   "y": 299,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 840,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    7,
+    9,
+    8,
+    10
+   ],
+   "z": 0,
+   "priority": 106,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 435,
+   "y": 315,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 900,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    8,
+    9,
+    9,
+    10
+   ],
+   "z": 0,
+   "priority": 110,
+   "solid": true
+  },
+  {
+   "name": "table",
+   "x": 694,
+   "y": 382,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 1589,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    12,
+    5,
+    14,
+    6
+   ],
+   "z": 0,
+   "priority": 114,
+   "solid": true
+  },
+  {
+   "name": "patch",
+   "x": 697,
+   "y": 376,
+   "w": 75,
+   "h": 47,
+   "atlas": {
+    "x": 1927,
+    "y": 0,
+    "w": 75,
+    "h": 47
+   },
+   "footprint": [
+    12,
+    5,
+    14,
+    6
+   ],
+   "z": 23,
+   "priority": 118,
+   "solid": false
+  },
+  {
+   "name": "rack",
+   "x": 467,
+   "y": 331,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 960,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    9,
+    9,
+    10,
+    10
+   ],
+   "z": 0,
+   "priority": 122,
+   "solid": true
+  },
+  {
+   "name": "ups",
+   "x": 857,
+   "y": 396,
+   "w": 46,
+   "h": 50,
+   "atlas": {
+    "x": 1758,
+    "y": 0,
+    "w": 46,
+    "h": 50
+   },
+   "footprint": [
+    15,
+    3,
+    16,
+    4
+   ],
+   "z": 0,
+   "priority": 126,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 499,
+   "y": 347,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 1020,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    10,
+    9,
+    11,
+    10
+   ],
+   "z": 0,
+   "priority": 130,
+   "solid": true
+  },
+  {
+   "name": "ups",
+   "x": 825,
+   "y": 412,
+   "w": 46,
+   "h": 50,
+   "atlas": {
+    "x": 1806,
+    "y": 0,
+    "w": 46,
+    "h": 50
+   },
+   "footprint": [
+    15,
+    4,
+    16,
+    5
+   ],
+   "z": 0,
+   "priority": 134,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 531,
+   "y": 363,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 1080,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    11,
+    9,
+    12,
+    10
+   ],
+   "z": 0,
+   "priority": 138,
+   "solid": true
+  },
+  {
+   "name": "rack",
+   "x": 563,
+   "y": 379,
+   "w": 58,
+   "h": 118,
+   "atlas": {
+    "x": 1140,
+    "y": 0,
+    "w": 58,
+    "h": 118
+   },
+   "footprint": [
+    12,
+    9,
+    13,
+    10
+   ],
+   "z": 0,
+   "priority": 142,
+   "solid": true
+  },
+  {
+   "name": "cable_roll",
+   "x": 680,
+   "y": 489,
+   "w": 17,
+   "h": 13,
+   "atlas": {
+    "x": 204,
+    "y": 120,
+    "w": 17,
+    "h": 13
+   },
+   "footprint": [
+    14,
+    8,
+    15,
+    9
+   ],
+   "z": 0,
+   "priority": 146,
+   "solid": false
+  },
+  {
+   "name": "ac",
+   "x": 596,
+   "y": 508,
+   "w": 56,
+   "h": 68,
+   "atlas": {
+    "x": 1200,
+    "y": 0,
+    "w": 56,
+    "h": 68
+   },
+   "footprint": [
+    15,
+    11,
+    16,
+    12
+   ],
+   "z": 0,
+   "priority": 150,
+   "solid": true
+  }
+ ],
+ "collision": [
+  [
+   3,
+   1,
+   4,
+   2
+  ],
+  [
+   0,
+   4,
+   1,
+   5
+  ],
+  [
+   4,
+   1,
+   5,
+   2
+  ],
+  [
+   5,
+   1,
+   6,
+   2
+  ],
+  [
+   6,
+   1,
+   7,
+   2
+  ],
+  [
+   7,
+   1,
+   8,
+   2
+  ],
+  [
+   3,
+   5,
+   5,
+   6
+  ],
+  [
+   0,
+   8,
+   1,
+   9
+  ],
+  [
+   8,
+   1,
+   9,
+   2
+  ],
+  [
+   0,
+   9,
+   1,
+   10
+  ],
+  [
+   9,
+   1,
+   10,
+   2
+  ],
+  [
+   10,
+   1,
+   11,
+   2
+  ],
+  [
+   6,
+   5,
+   8,
+   6
+  ],
+  [
+   11,
+   1,
+   12,
+   2
+  ],
+  [
+   3,
+   9,
+   4,
+   10
+  ],
+  [
+   1.3,
+   11.3,
+   1.7,
+   11.7
+  ],
+  [
+   12,
+   1,
+   13,
+   2
+  ],
+  [
+   4,
+   9,
+   5,
+   10
+  ],
+  [
+   5,
+   9,
+   6,
+   10
+  ],
+  [
+   9,
+   5,
+   11,
+   6
+  ],
+  [
+   6,
+   9,
+   7,
+   10
+  ],
+  [
+   7,
+   9,
+   8,
+   10
+  ],
+  [
+   8,
+   9,
+   9,
+   10
+  ],
+  [
+   12,
+   5,
+   14,
+   6
+  ],
+  [
+   9,
+   9,
+   10,
+   10
+  ],
+  [
+   15.3,
+   3.3,
+   15.7,
+   3.7
+  ],
+  [
+   10,
+   9,
+   11,
+   10
+  ],
+  [
+   15.3,
+   4.3,
+   15.7,
+   4.7
+  ],
+  [
+   11,
+   9,
+   12,
+   10
+  ],
+  [
+   12,
+   9,
+   13,
+   10
+  ],
+  [
+   15,
+   11,
+   16,
+   12
+  ]
+ ],
+ "bounds": [
+  0,
+  0,
+  16,
+  13
+ ],
+ "doors": [
+  {
+   "rect": [
+    1.0999999999999999,
+    0,
+    1.3,
+    1.6
+   ],
+   "to": "campus",
+   "spawn_there": [
+    4.5,
+    8.5
+   ]
+  }
+ ],
+ "spawn_points": [
+  {
+   "id": "player_start",
+   "gx": 1.7,
+   "gy": 2.0,
+   "dir": "SE"
+  },
+  {
+   "id": "marco",
+   "gx": 8,
+   "gy": 3,
+   "dir": "SW"
+  }
+ ],
+ "characters_note": "No characters are baked in. Add yours as components and set priority = IsoMap.priorityFor(gx, gy).",
+ "name": "SERVER ROOM",
+ "owner": "marco",
+ "lesson": "Servers, racks, switches and the dead uplink",
+ "floor": "raised"
+}

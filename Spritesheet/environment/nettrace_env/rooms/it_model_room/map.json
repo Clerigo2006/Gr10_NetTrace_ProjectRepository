@@ -1,0 +1,1010 @@
+{
+ "id": "it_model_room",
+ "kind": "room",
+ "tile": [
+  64,
+  32
+ ],
+ "grid": [
+  16,
+  13
+ ],
+ "origin": [
+  496,
+  130
+ ],
+ "size": [
+  1088,
+  660
+ ],
+ "iso": {
+  "screen_x": "origin_x + (gx - gy) * 32",
+  "screen_y": "origin_y + (gx + gy) * 16"
+ },
+ "layers": [
+  {
+   "name": "background",
+   "image": "background.png",
+   "x": 0,
+   "y": 0,
+   "priority": -100,
+   "blend": "normal"
+  },
+  {
+   "name": "floor",
+   "image": "floor.png",
+   "x": 0,
+   "y": 0,
+   "priority": 0,
+   "blend": "normal"
+  },
+  {
+   "name": "walls",
+   "image": "walls.png",
+   "x": 0,
+   "y": 0,
+   "priority": 1,
+   "blend": "normal"
+  },
+  {
+   "name": "lights",
+   "image": "lights.png",
+   "x": 0,
+   "y": 0,
+   "priority": 100000,
+   "blend": "plus"
+  },
+  {
+   "name": "vignette",
+   "image": "vignette.png",
+   "x": 0,
+   "y": 0,
+   "priority": 100001,
+   "blend": "normal"
+  }
+ ],
+ "objects": [
+  {
+   "name": "plant",
+   "x": 482,
+   "y": 108,
+   "w": 28,
+   "h": 45,
+   "atlas": {
+    "x": 920,
+    "y": 0,
+    "w": 28,
+    "h": 45
+   },
+   "footprint": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "z": 0,
+   "priority": 10,
+   "solid": true
+  },
+  {
+   "name": "table",
+   "x": 470,
+   "y": 206,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 120,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    3,
+    3,
+    5,
+    4
+   ],
+   "z": 0,
+   "priority": 14,
+   "solid": true
+  },
+  {
+   "name": "chair",
+   "x": 446,
+   "y": 222,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1040,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    3,
+    4,
+    4,
+    5
+   ],
+   "z": 0,
+   "priority": 18,
+   "solid": false
+  },
+  {
+   "name": "chair",
+   "x": 478,
+   "y": 238,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1079,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    4,
+    4,
+    5,
+    5
+   ],
+   "z": 0,
+   "priority": 22,
+   "solid": false
+  },
+  {
+   "name": "projector",
+   "x": 672,
+   "y": 259,
+   "w": 33,
+   "h": 24,
+   "atlas": {
+    "x": 1770,
+    "y": 0,
+    "w": 33,
+    "h": 24
+   },
+   "footprint": [
+    7,
+    1,
+    8,
+    2
+   ],
+   "z": 0,
+   "priority": 26,
+   "solid": true
+  },
+  {
+   "name": "plant",
+   "x": 226,
+   "y": 236,
+   "w": 28,
+   "h": 45,
+   "atlas": {
+    "x": 950,
+    "y": 0,
+    "w": 28,
+    "h": 45
+   },
+   "footprint": [
+    0,
+    8,
+    1,
+    9
+   ],
+   "z": 0,
+   "priority": 30,
+   "solid": true
+  },
+  {
+   "name": "table",
+   "x": 374,
+   "y": 254,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 206,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    3,
+    6,
+    5,
+    7
+   ],
+   "z": 0,
+   "priority": 34,
+   "solid": true
+  },
+  {
+   "name": "table",
+   "x": 598,
+   "y": 270,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 292,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    7,
+    3,
+    9,
+    4
+   ],
+   "z": 0,
+   "priority": 38,
+   "solid": true
+  },
+  {
+   "name": "chair",
+   "x": 350,
+   "y": 270,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1118,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    3,
+    7,
+    4,
+    8
+   ],
+   "z": 0,
+   "priority": 42,
+   "solid": false
+  },
+  {
+   "name": "chair",
+   "x": 574,
+   "y": 286,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1157,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    7,
+    4,
+    8,
+    5
+   ],
+   "z": 0,
+   "priority": 46,
+   "solid": false
+  },
+  {
+   "name": "chair",
+   "x": 382,
+   "y": 286,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1196,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    4,
+    7,
+    5,
+    8
+   ],
+   "z": 0,
+   "priority": 50,
+   "solid": false
+  },
+  {
+   "name": "whiteboard_stand",
+   "x": 132,
+   "y": 263,
+   "w": 62,
+   "h": 80,
+   "atlas": {
+    "x": 0,
+    "y": 0,
+    "w": 62,
+    "h": 80
+   },
+   "footprint": [
+    0,
+    11,
+    2,
+    12
+   ],
+   "z": 0,
+   "priority": 54,
+   "solid": true
+  },
+  {
+   "name": "chair",
+   "x": 606,
+   "y": 302,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1235,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    8,
+    4,
+    9,
+    5
+   ],
+   "z": 0,
+   "priority": 58,
+   "solid": false
+  },
+  {
+   "name": "table",
+   "x": 278,
+   "y": 302,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 378,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    3,
+    9,
+    5,
+    10
+   ],
+   "z": 0,
+   "priority": 62,
+   "solid": true
+  },
+  {
+   "name": "table",
+   "x": 502,
+   "y": 318,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 464,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    7,
+    6,
+    9,
+    7
+   ],
+   "z": 0,
+   "priority": 66,
+   "solid": true
+  },
+  {
+   "name": "chair",
+   "x": 254,
+   "y": 318,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1274,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    3,
+    10,
+    4,
+    11
+   ],
+   "z": 0,
+   "priority": 70,
+   "solid": false
+  },
+  {
+   "name": "table",
+   "x": 726,
+   "y": 334,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 550,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    11,
+    3,
+    13,
+    4
+   ],
+   "z": 0,
+   "priority": 74,
+   "solid": true
+  },
+  {
+   "name": "chair",
+   "x": 478,
+   "y": 334,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1313,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    7,
+    7,
+    8,
+    8
+   ],
+   "z": 0,
+   "priority": 78,
+   "solid": false
+  },
+  {
+   "name": "chair",
+   "x": 286,
+   "y": 334,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1352,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    4,
+    10,
+    5,
+    11
+   ],
+   "z": 0,
+   "priority": 82,
+   "solid": false
+  },
+  {
+   "name": "chair",
+   "x": 702,
+   "y": 350,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1391,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    11,
+    4,
+    12,
+    5
+   ],
+   "z": 0,
+   "priority": 86,
+   "solid": false
+  },
+  {
+   "name": "chair",
+   "x": 510,
+   "y": 350,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1430,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    8,
+    7,
+    9,
+    8
+   ],
+   "z": 0,
+   "priority": 90,
+   "solid": false
+  },
+  {
+   "name": "plant",
+   "x": 962,
+   "y": 348,
+   "w": 28,
+   "h": 45,
+   "atlas": {
+    "x": 980,
+    "y": 0,
+    "w": 28,
+    "h": 45
+   },
+   "footprint": [
+    15,
+    0,
+    16,
+    1
+   ],
+   "z": 0,
+   "priority": 94,
+   "solid": true
+  },
+  {
+   "name": "chair",
+   "x": 734,
+   "y": 366,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1469,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    12,
+    4,
+    13,
+    5
+   ],
+   "z": 0,
+   "priority": 98,
+   "solid": false
+  },
+  {
+   "name": "table",
+   "x": 406,
+   "y": 366,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 636,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    7,
+    9,
+    9,
+    10
+   ],
+   "z": 0,
+   "priority": 102,
+   "solid": true
+  },
+  {
+   "name": "table",
+   "x": 630,
+   "y": 382,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 722,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    11,
+    6,
+    13,
+    7
+   ],
+   "z": 0,
+   "priority": 106,
+   "solid": true
+  },
+  {
+   "name": "chair",
+   "x": 382,
+   "y": 382,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1508,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    7,
+    10,
+    8,
+    11
+   ],
+   "z": 0,
+   "priority": 110,
+   "solid": false
+  },
+  {
+   "name": "chair",
+   "x": 606,
+   "y": 398,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1547,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    11,
+    7,
+    12,
+    8
+   ],
+   "z": 0,
+   "priority": 114,
+   "solid": false
+  },
+  {
+   "name": "chair",
+   "x": 414,
+   "y": 398,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1586,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    8,
+    10,
+    9,
+    11
+   ],
+   "z": 0,
+   "priority": 118,
+   "solid": false
+  },
+  {
+   "name": "chair",
+   "x": 638,
+   "y": 414,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1625,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    12,
+    7,
+    13,
+    8
+   ],
+   "z": 0,
+   "priority": 122,
+   "solid": false
+  },
+  {
+   "name": "ap",
+   "x": 772,
+   "y": 399,
+   "w": 24,
+   "h": 56,
+   "atlas": {
+    "x": 894,
+    "y": 0,
+    "w": 24,
+    "h": 56
+   },
+   "footprint": [
+    14,
+    5,
+    15,
+    6
+   ],
+   "z": 0,
+   "priority": 126,
+   "solid": true
+  },
+  {
+   "name": "table",
+   "x": 534,
+   "y": 430,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 808,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    11,
+    9,
+    13,
+    10
+   ],
+   "z": 0,
+   "priority": 130,
+   "solid": true
+  },
+  {
+   "name": "chair",
+   "x": 510,
+   "y": 446,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1664,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    11,
+    10,
+    12,
+    11
+   ],
+   "z": 0,
+   "priority": 134,
+   "solid": false
+  },
+  {
+   "name": "chair",
+   "x": 542,
+   "y": 462,
+   "w": 37,
+   "h": 42,
+   "atlas": {
+    "x": 1703,
+    "y": 0,
+    "w": 37,
+    "h": 42
+   },
+   "footprint": [
+    12,
+    10,
+    13,
+    11
+   ],
+   "z": 0,
+   "priority": 138,
+   "solid": false
+  },
+  {
+   "name": "cabinet",
+   "x": 661,
+   "y": 464,
+   "w": 54,
+   "h": 80,
+   "atlas": {
+    "x": 64,
+    "y": 0,
+    "w": 54,
+    "h": 80
+   },
+   "footprint": [
+    15,
+    9,
+    16,
+    10
+   ],
+   "z": 0,
+   "priority": 142,
+   "solid": true
+  },
+  {
+   "name": "trash",
+   "x": 547,
+   "y": 541,
+   "w": 26,
+   "h": 28,
+   "atlas": {
+    "x": 1742,
+    "y": 0,
+    "w": 26,
+    "h": 28
+   },
+   "footprint": [
+    14,
+    12,
+    15,
+    13
+   ],
+   "z": 0,
+   "priority": 146,
+   "solid": true
+  },
+  {
+   "name": "plant",
+   "x": 578,
+   "y": 540,
+   "w": 28,
+   "h": 45,
+   "atlas": {
+    "x": 1010,
+    "y": 0,
+    "w": 28,
+    "h": 45
+   },
+   "footprint": [
+    15,
+    12,
+    16,
+    13
+   ],
+   "z": 0,
+   "priority": 150,
+   "solid": true
+  }
+ ],
+ "collision": [
+  [
+   0.3,
+   0.3,
+   0.7,
+   0.7
+  ],
+  [
+   3,
+   3,
+   5,
+   4
+  ],
+  [
+   7,
+   1,
+   8,
+   2
+  ],
+  [
+   0.3,
+   8.3,
+   0.7,
+   8.7
+  ],
+  [
+   3,
+   6,
+   5,
+   7
+  ],
+  [
+   7,
+   3,
+   9,
+   4
+  ],
+  [
+   0,
+   11,
+   2,
+   12
+  ],
+  [
+   3,
+   9,
+   5,
+   10
+  ],
+  [
+   7,
+   6,
+   9,
+   7
+  ],
+  [
+   11,
+   3,
+   13,
+   4
+  ],
+  [
+   15.3,
+   0.3,
+   15.7,
+   0.7
+  ],
+  [
+   7,
+   9,
+   9,
+   10
+  ],
+  [
+   11,
+   6,
+   13,
+   7
+  ],
+  [
+   14.3,
+   5.3,
+   14.7,
+   5.7
+  ],
+  [
+   11,
+   9,
+   13,
+   10
+  ],
+  [
+   15,
+   9,
+   16,
+   10
+  ],
+  [
+   14.3,
+   12.3,
+   14.7,
+   12.7
+  ],
+  [
+   15.3,
+   12.3,
+   15.7,
+   12.7
+  ]
+ ],
+ "bounds": [
+  0,
+  0,
+  16,
+  13
+ ],
+ "doors": [
+  {
+   "rect": [
+    1.0999999999999999,
+    0,
+    1.3,
+    1.6
+   ],
+   "to": "campus",
+   "spawn_there": [
+    4.5,
+    8.5
+   ]
+  }
+ ],
+ "spawn_points": [
+  {
+   "id": "player_start",
+   "gx": 1.7,
+   "gy": 2.0,
+   "dir": "SE"
+  },
+  {
+   "id": "elena",
+   "gx": 1,
+   "gy": 4,
+   "dir": "SE"
+  }
+ ],
+ "characters_note": "No characters are baked in. Add yours as components and set priority = IsoMap.priorityFor(gx, gy).",
+ "name": "MODEL ROOM",
+ "owner": "elena",
+ "lesson": "OSI & TCP/IP models, encapsulation",
+ "floor": "carpet"
+}

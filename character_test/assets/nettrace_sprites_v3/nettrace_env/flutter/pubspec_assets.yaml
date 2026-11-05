@@ -1,0 +1,13 @@
+# Copy the exported folders into assets/images/ keeping their names, then list them:
+flutter:
+  assets:
+    - assets/images/campus/
+    - assets/images/rooms/it_help_desk/
+    - assets/images/rooms/it_computer_lab1/
+    - assets/images/rooms/it_server_room/
+    - assets/images/rooms/it_model_room/
+    - assets/images/rooms/it_console_room/
+    - assets/images/rooms/it_noc_office/
+    - assets/images/characters/
+dependencies:
+  flame: ^1.20.0

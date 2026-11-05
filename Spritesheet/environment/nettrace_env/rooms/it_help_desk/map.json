@@ -1,0 +1,640 @@
+{
+ "id": "it_help_desk",
+ "kind": "room",
+ "tile": [
+  64,
+  32
+ ],
+ "grid": [
+  16,
+  13
+ ],
+ "origin": [
+  496,
+  130
+ ],
+ "size": [
+  1088,
+  660
+ ],
+ "iso": {
+  "screen_x": "origin_x + (gx - gy) * 32",
+  "screen_y": "origin_y + (gx + gy) * 16"
+ },
+ "layers": [
+  {
+   "name": "background",
+   "image": "background.png",
+   "x": 0,
+   "y": 0,
+   "priority": -100,
+   "blend": "normal"
+  },
+  {
+   "name": "floor",
+   "image": "floor.png",
+   "x": 0,
+   "y": 0,
+   "priority": 0,
+   "blend": "normal"
+  },
+  {
+   "name": "walls",
+   "image": "walls.png",
+   "x": 0,
+   "y": 0,
+   "priority": 1,
+   "blend": "normal"
+  },
+  {
+   "name": "lights",
+   "image": "lights.png",
+   "x": 0,
+   "y": 0,
+   "priority": 100000,
+   "blend": "plus"
+  },
+  {
+   "name": "vignette",
+   "image": "vignette.png",
+   "x": 0,
+   "y": 0,
+   "priority": 100001,
+   "blend": "normal"
+  }
+ ],
+ "objects": [
+  {
+   "name": "cabinet",
+   "x": 469,
+   "y": 80,
+   "w": 54,
+   "h": 80,
+   "atlas": {
+    "x": 198,
+    "y": 0,
+    "w": 54,
+    "h": 80
+   },
+   "footprint": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "z": 0,
+   "priority": 10,
+   "solid": true
+  },
+  {
+   "name": "plant",
+   "x": 258,
+   "y": 220,
+   "w": 28,
+   "h": 45,
+   "atlas": {
+    "x": 801,
+    "y": 0,
+    "w": 28,
+    "h": 45
+   },
+   "footprint": [
+    0,
+    7,
+    1,
+    8
+   ],
+   "z": 0,
+   "priority": 14,
+   "solid": true
+  },
+  {
+   "name": "counter",
+   "x": 430,
+   "y": 273,
+   "w": 196,
+   "h": 130,
+   "atlas": {
+    "x": 0,
+    "y": 0,
+    "w": 196,
+    "h": 130
+   },
+   "footprint": [
+    5,
+    6,
+    10,
+    7
+   ],
+   "z": 0,
+   "priority": 18,
+   "solid": true
+  },
+  {
+   "name": "pc",
+   "x": 443,
+   "y": 264,
+   "w": 37,
+   "h": 37,
+   "atlas": {
+    "x": 969,
+    "y": 0,
+    "w": 37,
+    "h": 37
+   },
+   "footprint": [
+    5,
+    6,
+    6,
+    7
+   ],
+   "z": 32,
+   "priority": 22,
+   "solid": false
+  },
+  {
+   "name": "table",
+   "x": 790,
+   "y": 302,
+   "w": 84,
+   "h": 64,
+   "atlas": {
+    "x": 312,
+    "y": 0,
+    "w": 84,
+    "h": 64
+   },
+   "footprint": [
+    11,
+    1,
+    13,
+    2
+   ],
+   "z": 0,
+   "priority": 26,
+   "solid": true
+  },
+  {
+   "name": "router",
+   "x": 795,
+   "y": 278,
+   "w": 71,
+   "h": 64,
+   "atlas": {
+    "x": 398,
+    "y": 0,
+    "w": 71,
+    "h": 64
+   },
+   "footprint": [
+    11,
+    1,
+    13,
+    2
+   ],
+   "z": 23,
+   "priority": 30,
+   "solid": false
+  },
+  {
+   "name": "bench",
+   "x": 219,
+   "y": 311,
+   "w": 74,
+   "h": 52,
+   "atlas": {
+    "x": 497,
+    "y": 0,
+    "w": 74,
+    "h": 52
+   },
+   "footprint": [
+    2,
+    10,
+    4,
+    11
+   ],
+   "z": 0,
+   "priority": 34,
+   "solid": true
+  },
+  {
+   "name": "plant",
+   "x": 98,
+   "y": 300,
+   "w": 28,
+   "h": 45,
+   "atlas": {
+    "x": 831,
+    "y": 0,
+    "w": 28,
+    "h": 45
+   },
+   "footprint": [
+    0,
+    12,
+    1,
+    13
+   ],
+   "z": 0,
+   "priority": 38,
+   "solid": true
+  },
+  {
+   "name": "coffee",
+   "x": 547,
+   "y": 318,
+   "w": 26,
+   "h": 27,
+   "atlas": {
+    "x": 1080,
+    "y": 0,
+    "w": 26,
+    "h": 27
+   },
+   "footprint": [
+    8,
+    6,
+    9,
+    7
+   ],
+   "z": 32,
+   "priority": 42,
+   "solid": false
+  },
+  {
+   "name": "printer",
+   "x": 571,
+   "y": 334,
+   "w": 42,
+   "h": 31,
+   "atlas": {
+    "x": 1008,
+    "y": 0,
+    "w": 42,
+    "h": 31
+   },
+   "footprint": [
+    9,
+    6,
+    10,
+    7
+   ],
+   "z": 32,
+   "priority": 46,
+   "solid": false
+  },
+  {
+   "name": "ac",
+   "x": 948,
+   "y": 332,
+   "w": 56,
+   "h": 68,
+   "atlas": {
+    "x": 254,
+    "y": 0,
+    "w": 56,
+    "h": 68
+   },
+   "footprint": [
+    15,
+    0,
+    16,
+    1
+   ],
+   "z": 0,
+   "priority": 50,
+   "solid": true
+  },
+  {
+   "name": "bench",
+   "x": 347,
+   "y": 375,
+   "w": 74,
+   "h": 52,
+   "atlas": {
+    "x": 573,
+    "y": 0,
+    "w": 74,
+    "h": 52
+   },
+   "footprint": [
+    6,
+    10,
+    8,
+    11
+   ],
+   "z": 0,
+   "priority": 54,
+   "solid": true
+  },
+  {
+   "name": "ap",
+   "x": 836,
+   "y": 367,
+   "w": 24,
+   "h": 56,
+   "atlas": {
+    "x": 471,
+    "y": 0,
+    "w": 24,
+    "h": 56
+   },
+   "footprint": [
+    14,
+    3,
+    15,
+    4
+   ],
+   "z": 0,
+   "priority": 58,
+   "solid": true
+  },
+  {
+   "name": "wetsign",
+   "x": 392,
+   "y": 430,
+   "w": 17,
+   "h": 24,
+   "atlas": {
+    "x": 1108,
+    "y": 0,
+    "w": 17,
+    "h": 24
+   },
+   "footprint": [
+    8,
+    11,
+    9,
+    12
+   ],
+   "z": 0,
+   "priority": 62,
+   "solid": false
+  },
+  {
+   "name": "cart",
+   "x": 761,
+   "y": 417,
+   "w": 46,
+   "h": 45,
+   "atlas": {
+    "x": 861,
+    "y": 0,
+    "w": 46,
+    "h": 45
+   },
+   "footprint": [
+    14,
+    5,
+    15,
+    6
+   ],
+   "z": 0,
+   "priority": 66,
+   "solid": true
+  },
+  {
+   "name": "bench",
+   "x": 475,
+   "y": 439,
+   "w": 74,
+   "h": 52,
+   "atlas": {
+    "x": 649,
+    "y": 0,
+    "w": 74,
+    "h": 52
+   },
+   "footprint": [
+    10,
+    10,
+    12,
+    11
+   ],
+   "z": 0,
+   "priority": 70,
+   "solid": true
+  },
+  {
+   "name": "bench",
+   "x": 667,
+   "y": 439,
+   "w": 74,
+   "h": 52,
+   "atlas": {
+    "x": 725,
+    "y": 0,
+    "w": 74,
+    "h": 52
+   },
+   "footprint": [
+    13,
+    7,
+    15,
+    8
+   ],
+   "z": 0,
+   "priority": 74,
+   "solid": true
+  },
+  {
+   "name": "plant",
+   "x": 674,
+   "y": 492,
+   "w": 28,
+   "h": 45,
+   "atlas": {
+    "x": 909,
+    "y": 0,
+    "w": 28,
+    "h": 45
+   },
+   "footprint": [
+    15,
+    9,
+    16,
+    10
+   ],
+   "z": 0,
+   "priority": 78,
+   "solid": true
+  },
+  {
+   "name": "trash",
+   "x": 579,
+   "y": 525,
+   "w": 26,
+   "h": 28,
+   "atlas": {
+    "x": 1052,
+    "y": 0,
+    "w": 26,
+    "h": 28
+   },
+   "footprint": [
+    14,
+    11,
+    15,
+    12
+   ],
+   "z": 0,
+   "priority": 82,
+   "solid": true
+  },
+  {
+   "name": "plant",
+   "x": 578,
+   "y": 540,
+   "w": 28,
+   "h": 45,
+   "atlas": {
+    "x": 939,
+    "y": 0,
+    "w": 28,
+    "h": 45
+   },
+   "footprint": [
+    15,
+    12,
+    16,
+    13
+   ],
+   "z": 0,
+   "priority": 86,
+   "solid": true
+  }
+ ],
+ "collision": [
+  [
+   0,
+   0,
+   1,
+   1
+  ],
+  [
+   0.3,
+   7.3,
+   0.7,
+   7.7
+  ],
+  [
+   5,
+   6,
+   10,
+   7
+  ],
+  [
+   11,
+   1,
+   13,
+   2
+  ],
+  [
+   2,
+   10,
+   4,
+   11
+  ],
+  [
+   0.3,
+   12.3,
+   0.7,
+   12.7
+  ],
+  [
+   15,
+   0,
+   16,
+   1
+  ],
+  [
+   6,
+   10,
+   8,
+   11
+  ],
+  [
+   14.3,
+   3.3,
+   14.7,
+   3.7
+  ],
+  [
+   14.3,
+   5.3,
+   14.7,
+   5.7
+  ],
+  [
+   10,
+   10,
+   12,
+   11
+  ],
+  [
+   13,
+   7,
+   15,
+   8
+  ],
+  [
+   15.3,
+   9.3,
+   15.7,
+   9.7
+  ],
+  [
+   14.3,
+   11.3,
+   14.7,
+   11.7
+  ],
+  [
+   15.3,
+   12.3,
+   15.7,
+   12.7
+  ]
+ ],
+ "bounds": [
+  0,
+  0,
+  16,
+  13
+ ],
+ "doors": [
+  {
+   "rect": [
+    1.4,
+    0,
+    1.3,
+    1.6
+   ],
+   "to": "campus",
+   "spawn_there": [
+    4.5,
+    8.5
+   ]
+  }
+ ],
+ "spawn_points": [
+  {
+   "id": "player_start",
+   "gx": 2.0,
+   "gy": 2.0,
+   "dir": "SE"
+  },
+  {
+   "id": "bea",
+   "gx": 7,
+   "gy": 5,
+   "dir": "SW"
+  }
+ ],
+ "characters_note": "No characters are baked in. Add yours as components and set priority = IsoMap.priorityFor(gx, gy).",
+ "name": "HELP DESK LOBBY",
+ "owner": "bea",
+ "lesson": "Intro: what is a network, symptoms of the outage",
+ "floor": "vinyl"
+}

@@ -12,12 +12,15 @@ const dirs = ['SE', 'SW', 'NE', 'NW'];
 
 class Character extends SpriteAnimationComponent
     with HasGameReference<FlameGame> {
-  Character({required this.sheet, required super.position})
-    // Anchor at the feet: (24, 66) of the 48x72 frame.
-    : super(
-        size: Vector2(frameW, frameH) * 3,
-        anchor: const Anchor(0.5, 66 / 72),
-      );
+  Character({
+    required this.sheet,
+    required super.position,
+    double scaleFactor = 1.0,
+  }) : super(
+         // 48x72 at 1x matches the 64x32 isometric tile ratio and environment props.
+         size: Vector2(frameW, frameH) * scaleFactor,
+         anchor: const Anchor(0.5, 66 / 72),
+       );
 
   /// Filename of the sprite sheet, e.g. 'marco.png'.
   /// Must live under assets/nettrace_sprites_v3/.

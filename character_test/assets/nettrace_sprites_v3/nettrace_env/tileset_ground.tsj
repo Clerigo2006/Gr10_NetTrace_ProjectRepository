@@ -1,0 +1,91 @@
+{
+ "name": "nettrace_ground",
+ "image": "tileset_ground.png",
+ "imagewidth": 512,
+ "imageheight": 64,
+ "tilewidth": 64,
+ "tileheight": 32,
+ "columns": 8,
+ "tilecount": 16,
+ "margin": 0,
+ "spacing": 0,
+ "tiledversion": "1.10",
+ "type": "tileset",
+ "version": "1.10",
+ "objectalignment": "bottom",
+ "tileoffset": {
+  "x": 0,
+  "y": 0
+ },
+ "grid": {
+  "orientation": "isometric",
+  "width": 64,
+  "height": 32
+ },
+ "tiles": [
+  {
+   "id": 0,
+   "type": "grass"
+  },
+  {
+   "id": 1,
+   "type": "grass2"
+  },
+  {
+   "id": 2,
+   "type": "path"
+  },
+  {
+   "id": 3,
+   "type": "wet"
+  },
+  {
+   "id": 4,
+   "type": "asphalt"
+  },
+  {
+   "id": 5,
+   "type": "asphalt_line"
+  },
+  {
+   "id": 6,
+   "type": "plaza"
+  },
+  {
+   "id": 7,
+   "type": "dirt"
+  },
+  {
+   "id": 8,
+   "type": "vinyl"
+  },
+  {
+   "id": 9,
+   "type": "labtile"
+  },
+  {
+   "id": 10,
+   "type": "carpet"
+  },
+  {
+   "id": 11,
+   "type": "carpet2"
+  },
+  {
+   "id": 12,
+   "type": "raised"
+  },
+  {
+   "id": 13,
+   "type": "wood"
+  },
+  {
+   "id": 14,
+   "type": "puddle_path"
+  },
+  {
+   "id": 15,
+   "type": "puddle_asphalt"
+  }
+ ]
+}

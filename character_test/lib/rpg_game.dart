@@ -233,12 +233,12 @@ class RPGGame extends FlameGame with KeyboardEvents {
     images.prefix = 'assets/';
 
     // Grass background with true isometric diamond tiles.
-    add(RectangleComponent(
+    await world.add(RectangleComponent(
       size: worldSize,
       paint: Paint()..color = const Color(0xFF284828),
     ));
 
-    add(IsometricTileMapComponent(
+    await world.add(IsometricTileMapComponent(
       cols: 14,
       rows: 14,
       tileWidth: 96,
@@ -247,9 +247,10 @@ class RPGGame extends FlameGame with KeyboardEvents {
 
     player = PlayerCharacter(position: Vector2(160, 340));
     npc    = NpcCharacter(position: Vector2(660, 340), dialogue: npcDialogue);
-    await addAll([player, npc]);
+    await world.addAll([player, npc]);
 
-    camera.follow(player);
+    camera.viewfinder.zoom = 2.0;
+    camera.follow(player, snap: true);
     camera.setBounds(
       Rectangle.fromLTWH(0, 0, worldSize.x, worldSize.y),
     );

@@ -1,4 +1,4 @@
-name: character_test
+﻿name: character_test
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -62,6 +62,15 @@ flutter:
   assets:
     - assets/
     - assets/nettrace_sprites_v3/
+    - assets/nettrace_sprites_v3/nettrace_env/
+    - assets/nettrace_sprites_v3/nettrace_env/campus/
+    - assets/nettrace_sprites_v3/nettrace_env/open_world_campus/
+    - assets/nettrace_sprites_v3/nettrace_env/rooms/it_noc_office/
+    - assets/nettrace_sprites_v3/nettrace_env/rooms/it_server_room/
+    - assets/nettrace_sprites_v3/nettrace_env/rooms/it_computer_lab1/
+    - assets/nettrace_sprites_v3/nettrace_env/rooms/it_console_room/
+    - assets/nettrace_sprites_v3/nettrace_env/rooms/it_help_desk/
+    - assets/nettrace_sprites_v3/nettrace_env/rooms/it_model_room/
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see

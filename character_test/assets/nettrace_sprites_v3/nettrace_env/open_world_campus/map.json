@@ -1,0 +1,186 @@
+{
+  "id": "open_world_campus",
+  "kind": "campus",
+  "tile": [64, 32],
+  "grid": [60, 50],
+  "origin": [1920, 400],
+  "size": [3840, 2400],
+  "iso": {
+    "screen_x": "origin_x + (gx - gy) * 32",
+    "screen_y": "origin_y + (gx + gy) * 16"
+  },
+  "bounds": [0, 0, 60, 50],
+  "layers": [
+    {
+      "name": "background",
+      "image": "background.png",
+      "x": 0, "y": 0,
+      "priority": -100,
+      "blend": "normal"
+    },
+    {
+      "name": "ground",
+      "image": "ground.png",
+      "x": 0, "y": 0,
+      "priority": 0,
+      "blend": "normal"
+    },
+    {
+      "name": "objects",
+      "image": "objects.png",
+      "x": 0, "y": 0,
+      "priority": 50,
+      "blend": "normal"
+    },
+    {
+      "name": "lights",
+      "image": "lights.png",
+      "x": 0, "y": 0,
+      "priority": 100000,
+      "blend": "plus"
+    },
+    {
+      "name": "vignette",
+      "image": "vignette.png",
+      "x": 0, "y": 0,
+      "priority": 100001,
+      "blend": "normal"
+    }
+  ],
+  "objects": [],
+  "collision": [
+    [0.5,  0.5,  1.5,  3.5],
+    [2,    2,    16,   14],
+    [42,   2,    56,   14],
+    [2,    32,   16,   44],
+    [24,   36,   38,   48],
+    [42,   32,   56,   44],
+    [20,   44,   40,   50],
+    [0,    0,    0.5,  50],
+    [59.5, 0,    60,   50],
+    [0,    0,    60,   0.5],
+    [0,   49.5,  60,   50]
+  ],
+  "doors": [
+    {
+      "rect": [8.0, 13.5, 1.6, 1.0],
+      "building": "IT",
+      "label": "IT Building — NOC Office",
+      "to": "rooms/it_noc_office",
+      "spawn_there": [2.0, 2.0],
+      "day_required": 1
+    },
+    {
+      "rect": [5.0, 13.5, 1.6, 1.0],
+      "building": "IT",
+      "label": "IT Building — Computer Lab",
+      "to": "rooms/it_computer_lab1",
+      "spawn_there": [2.0, 2.0],
+      "day_required": 1
+    },
+    {
+      "rect": [12.0, 13.5, 1.6, 1.0],
+      "building": "IT",
+      "label": "IT Building — Console Room",
+      "to": "rooms/it_console_room",
+      "spawn_there": [2.0, 2.0],
+      "day_required": 1
+    },
+    {
+      "rect": [49.0, 13.5, 1.6, 1.0],
+      "building": "BFPT",
+      "label": "BFPT Building",
+      "to": null,
+      "spawn_there": [2.0, 2.0],
+      "day_required": 2,
+      "note": "null = room not yet built"
+    },
+    {
+      "rect": [9.0, 43.5, 1.6, 1.0],
+      "building": "BTLED",
+      "label": "BTLED Building",
+      "to": null,
+      "spawn_there": [2.0, 2.0],
+      "day_required": 3,
+      "note": "null = room not yet built"
+    },
+    {
+      "rect": [31.0, 47.5, 1.6, 1.0],
+      "building": "Registrar",
+      "label": "Registrar Building",
+      "to": null,
+      "spawn_there": [2.0, 2.0],
+      "day_required": 4,
+      "note": "null = room not yet built"
+    },
+    {
+      "rect": [49.0, 43.5, 1.6, 1.0],
+      "building": "Admin",
+      "label": "Admin Building",
+      "to": null,
+      "spawn_there": [2.0, 2.0],
+      "day_required": 5,
+      "note": "null = room not yet built"
+    },
+    {
+      "rect": [29.0, 49.5, 2.0, 0.6],
+      "building": "Instructor",
+      "label": "Instructor Building",
+      "to": null,
+      "spawn_there": [2.0, 2.0],
+      "day_required": 6,
+      "note": "null = room not yet built"
+    }
+  ],
+  "spawn_points": [
+    {
+      "id": "player",
+      "gx": 30,
+      "gy": 16,
+      "dir": "SW"
+    },
+    {
+      "id": "player_start",
+      "gx": 30,
+      "gy": 16,
+      "dir": "SW"
+    },
+    {
+      "id": "engr_marco",
+      "gx": 9,
+      "gy": 15,
+      "dir": "NE"
+    },
+    {
+      "id": "ate_bea",
+      "gx": 30,
+      "gy": 17,
+      "dir": "SW"
+    },
+    {
+      "id": "kuya_dodong",
+      "gx": 22,
+      "gy": 8,
+      "dir": "SE"
+    },
+    {
+      "id": "mang_tonyo",
+      "gx": 44,
+      "gy": 15,
+      "dir": "NW"
+    },
+    {
+      "id": "prof_elena",
+      "gx": 9,
+      "gy": 33,
+      "dir": "NE"
+    },
+    {
+      "id": "kuya_guard",
+      "gx": 30,
+      "gy": 1,
+      "dir": "SW"
+    }
+  ],
+  "characters_note": "No characters are baked in. Add yours as components and set priority = IsoMap.priorityFor(gx, gy)."
+}

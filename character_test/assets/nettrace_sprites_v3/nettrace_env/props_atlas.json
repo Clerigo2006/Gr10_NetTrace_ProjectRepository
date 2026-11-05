@@ -1,0 +1,437 @@
+{
+ "image": "props_atlas.png",
+ "sprites": {
+  "desk": {
+   "x": 0,
+   "y": 131,
+   "w": 94,
+   "h": 68,
+   "origin_x": 31,
+   "origin_y": 22,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "chair": {
+   "x": 969,
+   "y": 131,
+   "w": 37,
+   "h": 42,
+   "origin_x": 18,
+   "origin_y": 20,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "pc": {
+   "x": 154,
+   "y": 131,
+   "w": 65,
+   "h": 65,
+   "origin_x": 32,
+   "origin_y": 32,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "switch": {
+   "x": 647,
+   "y": 0,
+   "w": 97,
+   "h": 78,
+   "origin_x": 32,
+   "origin_y": 29,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "router": {
+   "x": 300,
+   "y": 0,
+   "w": 97,
+   "h": 92,
+   "origin_x": 32,
+   "origin_y": 43,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "firewall": {
+   "x": 746,
+   "y": 0,
+   "w": 97,
+   "h": 76,
+   "origin_x": 32,
+   "origin_y": 27,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "patch": {
+   "x": 845,
+   "y": 0,
+   "w": 97,
+   "h": 74,
+   "origin_x": 32,
+   "origin_y": 25,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "ap": {
+   "x": 544,
+   "y": 131,
+   "w": 24,
+   "h": 56,
+   "origin_x": 12,
+   "origin_y": 35,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "rack": {
+   "x": 31,
+   "y": 0,
+   "w": 58,
+   "h": 118,
+   "origin_x": 29,
+   "origin_y": 87,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "counter": {
+   "x": 166,
+   "y": 0,
+   "w": 132,
+   "h": 98,
+   "origin_x": 34,
+   "origin_y": 33,
+   "footprint": [
+    3,
+    1
+   ]
+  },
+  "bench": {
+   "x": 713,
+   "y": 131,
+   "w": 74,
+   "h": 52,
+   "origin_x": 21,
+   "origin_y": 11,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "plant": {
+   "x": 891,
+   "y": 131,
+   "w": 28,
+   "h": 45,
+   "origin_x": 14,
+   "origin_y": 22,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "cabinet": {
+   "x": 527,
+   "y": 0,
+   "w": 54,
+   "h": 80,
+   "origin_x": 27,
+   "origin_y": 50,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "crate": {
+   "x": 837,
+   "y": 131,
+   "w": 52,
+   "h": 46,
+   "origin_x": 26,
+   "origin_y": 17,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "printer": {
+   "x": 410,
+   "y": 131,
+   "w": 65,
+   "h": 59,
+   "origin_x": 32,
+   "origin_y": 26,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "ac": {
+   "x": 96,
+   "y": 131,
+   "w": 56,
+   "h": 68,
+   "origin_x": 28,
+   "origin_y": 38,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "ups": {
+   "x": 789,
+   "y": 131,
+   "w": 46,
+   "h": 50,
+   "origin_x": 23,
+   "origin_y": 22,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "coffee": {
+   "x": 477,
+   "y": 131,
+   "w": 65,
+   "h": 59,
+   "origin_x": 32,
+   "origin_y": 26,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "cart": {
+   "x": 921,
+   "y": 131,
+   "w": 46,
+   "h": 45,
+   "origin_x": 23,
+   "origin_y": 17,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "server_unit": {
+   "x": 0,
+   "y": 201,
+   "w": 46,
+   "h": 38,
+   "origin_x": 23,
+   "origin_y": 10,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "trash": {
+   "x": 89,
+   "y": 201,
+   "w": 26,
+   "h": 28,
+   "origin_x": 13,
+   "origin_y": 5,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "tree": {
+   "x": 91,
+   "y": 0,
+   "w": 73,
+   "h": 106,
+   "origin_x": 32,
+   "origin_y": 79,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "bush": {
+   "x": 48,
+   "y": 201,
+   "w": 39,
+   "h": 29,
+   "origin_x": 20,
+   "origin_y": 5,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "lamp": {
+   "x": 221,
+   "y": 131,
+   "w": 15,
+   "h": 65,
+   "origin_x": 7,
+   "origin_y": 45,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "bench_o": {
+   "x": 570,
+   "y": 131,
+   "w": 74,
+   "h": 55,
+   "origin_x": 20,
+   "origin_y": 17,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "branch": {
+   "x": 117,
+   "y": 201,
+   "w": 66,
+   "h": 24,
+   "origin_x": 17,
+   "origin_y": -9,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "wetsign": {
+   "x": 185,
+   "y": 201,
+   "w": 17,
+   "h": 24,
+   "origin_x": 8,
+   "origin_y": 4,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "flag": {
+   "x": 0,
+   "y": 0,
+   "w": 29,
+   "h": 129,
+   "origin_x": 7,
+   "origin_y": 109,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "banner": {
+   "x": 223,
+   "y": 201,
+   "w": 49,
+   "h": 18,
+   "origin_x": 8,
+   "origin_y": -16,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "cone": {
+   "x": 204,
+   "y": 201,
+   "w": 17,
+   "h": 19,
+   "origin_x": 8,
+   "origin_y": -1,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "crate_big": {
+   "x": 324,
+   "y": 131,
+   "w": 84,
+   "h": 62,
+   "origin_x": 26,
+   "origin_y": 17,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "table": {
+   "x": 238,
+   "y": 131,
+   "w": 84,
+   "h": 64,
+   "origin_x": 26,
+   "origin_y": 20,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "projector": {
+   "x": 646,
+   "y": 131,
+   "w": 65,
+   "h": 55,
+   "origin_x": 32,
+   "origin_y": 22,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "whiteboard_stand": {
+   "x": 583,
+   "y": 0,
+   "w": 62,
+   "h": 80,
+   "origin_x": 12,
+   "origin_y": 43,
+   "footprint": [
+    2,
+    1
+   ]
+  },
+  "cable_roll": {
+   "x": 274,
+   "y": 201,
+   "w": 17,
+   "h": 13,
+   "origin_x": 8,
+   "origin_y": -7,
+   "footprint": [
+    1,
+    1
+   ]
+  },
+  "console_desk": {
+   "x": 399,
+   "y": 0,
+   "w": 126,
+   "h": 84,
+   "origin_x": 31,
+   "origin_y": 22,
+   "footprint": [
+    3,
+    1
+   ]
+  }
+ }
+}
