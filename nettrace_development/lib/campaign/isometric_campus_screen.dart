@@ -93,9 +93,10 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         if (!mounted) return;
         _flameGame.paused = false;
         _controller.enterWhiteRoomTutorial();
-      } else if (!_controller.inWhiteRoom && _controller.shouldAutoShowIntro()) {
+      } else {
+        // Resuming from a save slot drops the player right where they saved
+        // without replaying the chapter intro dialogue popup.
         _controller.markIntroShown();
-        await _showDialogue(_controller.currentChapter.introDialogue);
       }
     });
   }
@@ -300,6 +301,10 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 
   Future<void> _triggerAction(ContextActionTarget action) async {
     _clearMovementInputs();
+    if (action.lockedReason != null) {
+      _showToast(action.lockedReason!);
+      return;
+    }
     switch (action.kind) {
       case ContextActionKind.enterDoor:
         if (action.door != null && !_doorOpening) {
@@ -320,14 +325,11 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           _doorOpening = true;
           try {
             final wasWhiteRoom = _controller.inWhiteRoom;
-            await _flameGame.playDoorOpenSequence(action.door!);
-            if (!mounted) return;
             _clearNotificationImmediate();
             setState(() => _doorFadeOpacity = 0.88);
             await Future<void>.delayed(const Duration(milliseconds: 110));
             if (!mounted) return;
             _controller.enterDoor(action.door!);
-            _flameGame.restoreDefaultCameraZoom();
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
                 setState(() => _doorFadeOpacity = 0.0);
@@ -338,7 +340,6 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
             }
           } finally {
             _doorOpening = false;
-            _flameGame.restoreDefaultCameraZoom();
           }
         }
         break;
@@ -605,21 +606,6 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     await _showGateWelcomeIfNeeded();
   }
 
-  Future<void> _arriveAtMainGateWithWelcome() async {
-    _clearMovementInputs();
-    _controller.completeWhiteRoomAndArriveAtGate();
-    setState(() {
-      _doorFadeOpacity = 0.85;
-    });
-    _clearNotificationImmediate();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        setState(() => _doorFadeOpacity = 0.0);
-      }
-    });
-    await _playBusDropoffThenWelcome();
-  }
-
   Future<void> _playTransitionCutsceneIfNeeded() async {
     if (!mounted) return;
     if (_controller.isCampaignCompleted) {
@@ -807,7 +793,6 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         }
         break;
       case _PauseChoice.mainMenu:
-        _controller.saveProgress();
         Navigator.of(context).pop();
         break;
     }
@@ -898,7 +883,6 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                         kitOpen: _kitOpen,
                         notesBadge: '$notesUnlocked/12',
                         onExitToCampus: _controller.exitToCampus,
-                        onSkipTutorial: _arriveAtMainGateWithWelcome,
                         onOpenFieldGuide: _openFieldGuide,
                         onToggleKit: () => setState(() => _kitOpen = !_kitOpen),
                         onOpenNotes: () {
@@ -938,36 +922,6 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.7,
                               ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 14,
-                      bottom: 14,
-                      child: GestureDetector(
-                        onTap: _flameGame.skipBusArrivalSequence,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xE60B1220),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: HudPalette.amber,
-                              width: 1.4,
-                            ),
-                          ),
-                          child: const Text(
-                            'SKIP ARRIVAL',
-                            style: TextStyle(
-                              fontFamily: 'Silkscreen',
-                              color: HudPalette.amber,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -1137,7 +1091,6 @@ class _TopRightHudBar extends StatelessWidget {
     required this.kitOpen,
     required this.notesBadge,
     required this.onExitToCampus,
-    required this.onSkipTutorial,
     required this.onOpenFieldGuide,
     required this.onToggleKit,
     required this.onOpenNotes,
@@ -1150,7 +1103,6 @@ class _TopRightHudBar extends StatelessWidget {
   final bool kitOpen;
   final String notesBadge;
   final VoidCallback onExitToCampus;
-  final VoidCallback onSkipTutorial;
   final VoidCallback onOpenFieldGuide;
   final VoidCallback onToggleKit;
   final VoidCallback onOpenNotes;
@@ -1179,16 +1131,7 @@ class _TopRightHudBar extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (inWhiteRoom) ...[
-              _DockSegment(
-                key: const Key('hud_skip_tutorial_btn'),
-                icon: PixelIconKind.exitDoor,
-                label: 'SKIP',
-                accentColor: HudPalette.cyan,
-                onTap: onSkipTutorial,
-              ),
-              Container(width: 1, height: 34, color: _dividerColor),
-            ] else if (indoors) ...[
+            if (indoors && !inWhiteRoom) ...[
               _DockSegment(
                 key: const Key('hud_exit_btn'),
                 icon: PixelIconKind.exitDoor,

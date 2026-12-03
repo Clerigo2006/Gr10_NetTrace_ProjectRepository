@@ -1,0 +1,183 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nettrace_development/campaign/campaign_controller.dart';
+import 'package:nettrace_development/services/auth_service.dart';
+import 'package:nettrace_development/services/player_database_service.dart';
+import 'package:nettrace_development/state/app_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _InMemoryCloudUserStore implements CloudUserStore {
+  final Map<String, Map<String, dynamic>> docs = {};
+  bool simulateOffline = false;
+
+  @override
+  Future<Map<String, dynamic>?> readUserDoc(String uid) async {
+    if (simulateOffline) throw Exception('Network offline');
+    final doc = docs[uid];
+    if (doc == null) return null;
+    return Map<String, dynamic>.from(doc);
+  }
+
+  @override
+  Future<void> writeUserDoc(String uid, Map<String, dynamic> data) async {
+    if (simulateOffline) throw Exception('Network offline');
+    final existing = docs[uid] ?? <String, dynamic>{};
+    docs[uid] = {...existing, ...data};
+  }
+
+  @override
+  Future<void> deleteSaveSlotField(String uid, int slotId) async {
+    if (simulateOffline) throw Exception('Network offline');
+    final doc = docs[uid];
+    if (doc == null) return;
+    final slots = doc['saveSlots'];
+    if (slots is Map) {
+      slots.remove(slotId.toString());
+    }
+  }
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    PlayerDatabaseService.instance.resetForTesting();
+    NetTraceAppState.instance.signOut();
+  });
+
+  tearDown(() {
+    PlayerDatabaseService.instance.resetForTesting();
+    NetTraceAppState.instance.signOut();
+  });
+
+  test('Player progress saves on Device A and loads identically on Device B',
+      () async {
+    final cloud = _InMemoryCloudUserStore();
+    PlayerDatabaseService.instance.configureForTesting(cloudStore: cloud);
+
+    // Device A signs in as student_01
+    final hadProfileA = await PlayerDatabaseService.instance.loadForSignedInUser(
+      uid: 'student_01',
+      email: 'student01@example.com',
+      provider: 'google',
+      displayName: 'John Clerigo',
+    );
+    expect(hadProfileA, isTrue);
+
+    final app = NetTraceAppState.instance;
+    app.setProfile(fullName: 'John Clerigo', nickname: 'NETTRACER');
+    app.saveScratchpad('int g0/0 -> ip add 192.168.10.1');
+    app.unlockLesson(
+      const UnlockedLessonNote(
+        chapterNumber: 1,
+        title: 'CH.1: FIRST LIGHT IN BSIT',
+        summary: 'Layer 1 cabling and IPv4 connectivity.',
+      ),
+    );
+
+    final campaignA = OroquietaCampaignController(enforceNpcQuestLoop: true);
+    addTearDown(campaignA.dispose);
+    campaignA.chapterIndex = 4;
+    campaignA.questPhase = ChapterQuestPhase.inProgress;
+    campaignA.earnedBadges.addAll(['ch1_it_lan', 'ch2_ios_cfg']);
+    campaignA.completedSideQuests.add('sq_bea_cables');
+    campaignA.completedFieldLabs.add('lab_rj45_crimper');
+    campaignA.discoveredGhostClues.add('clue_1');
+    campaignA.transitionToMap(
+      targetFolder: 'rooms/btled_router_workshop',
+      spawnGx: 4.5,
+      spawnGy: 5.5,
+    );
+    campaignA.saveProgress(2);
+
+    await PlayerDatabaseService.instance.syncCurrentState();
+    expect(cloud.docs['student_01'], isNotNull);
+
+    // Simulate Device B: fresh local storage + clean in-memory state
+    PlayerDatabaseService.instance.clearActiveSession();
+    app.signOut();
+    expect(app.saveSlots, isEmpty);
+    expect(app.scratchpadText, isEmpty);
+
+    SharedPreferences.setMockInitialValues({});
+    PlayerDatabaseService.instance.resetForTesting();
+    PlayerDatabaseService.instance.configureForTesting(cloudStore: cloud);
+
+    final hadProfileB = await PlayerDatabaseService.instance.loadForSignedInUser(
+      uid: 'student_01',
+      email: 'student01@example.com',
+      provider: 'facebook',
+    );
+    expect(hadProfileB, isTrue);
+    expect(app.fullName, 'John Clerigo');
+    expect(app.nickname, 'NETTRACER');
+    expect(app.scratchpadText, 'int g0/0 -> ip add 192.168.10.1');
+    expect(app.unlockedLessons.length, 1);
+    expect(app.activeSaveSlot, 2);
+
+    final restoredSlot = app.latestSaveSlot!;
+    expect(restoredSlot.chapterIndex, 4);
+    expect(restoredSlot.mapFolder, 'rooms/btled_router_workshop');
+
+    final campaignB = OroquietaCampaignController(
+      initialSave: restoredSlot,
+      enforceNpcQuestLoop: true,
+    );
+    addTearDown(campaignB.dispose);
+    expect(campaignB.chapterIndex, 4);
+    expect(campaignB.questPhase, ChapterQuestPhase.inProgress);
+    expect(campaignB.earnedBadges, containsAll(['ch1_it_lan', 'ch2_ios_cfg']));
+    expect(campaignB.completedSideQuests, contains('sq_bea_cables'));
+    expect(campaignB.completedFieldLabs, contains('lab_rj45_crimper'));
+    expect(campaignB.discoveredGhostClues, contains('clue_1'));
+    expect(campaignB.currentMapFolder, 'rooms/btled_router_workshop');
+    expect(campaignB.gateWelcomeShown, isTrue);
+    expect(campaignB.tutorialCompleted, isTrue);
+    expect(
+      campaignB.isFolderUnlockedForEntry('rooms/btled_router_workshop'),
+      isTrue,
+    );
+
+    // AuthService.signOut() safely clears active session without throwing
+    await AuthService.instance.signOut();
+    expect(PlayerDatabaseService.instance.activeUid, isNull);
+    expect(NetTraceAppState.instance.saveSlots, isEmpty);
+  });
+
+  test('Sign-out isolates accounts and offline fallback loads local cache',
+      () async {
+    final cloud = _InMemoryCloudUserStore();
+    PlayerDatabaseService.instance.configureForTesting(cloudStore: cloud);
+
+    await PlayerDatabaseService.instance.loadForSignedInUser(
+      uid: 'acc_1',
+      provider: 'google',
+      displayName: 'Alice',
+    );
+    NetTraceAppState.instance.saveScratchpad('Alice secret note');
+    await PlayerDatabaseService.instance.syncCurrentState();
+
+    // Sign out and sign in as acc_2: must not see Alice's note
+    PlayerDatabaseService.instance.clearActiveSession();
+    NetTraceAppState.instance.signOut();
+
+    await PlayerDatabaseService.instance.loadForSignedInUser(
+      uid: 'acc_2',
+      provider: 'facebook',
+      displayName: 'Bob',
+    );
+    expect(NetTraceAppState.instance.nickname, 'BOB');
+    expect(NetTraceAppState.instance.scratchpadText, isEmpty);
+
+    // Go offline and re-load acc_1 from SharedPreferences local cache
+    PlayerDatabaseService.instance.clearActiveSession();
+    NetTraceAppState.instance.signOut();
+    cloud.simulateOffline = true;
+
+    final ok = await PlayerDatabaseService.instance.loadForSignedInUser(
+      uid: 'acc_1',
+      provider: 'google',
+    );
+    expect(ok, isTrue);
+    expect(NetTraceAppState.instance.nickname, 'ALICE');
+    expect(NetTraceAppState.instance.scratchpadText, 'Alice secret note');
+  });
+}

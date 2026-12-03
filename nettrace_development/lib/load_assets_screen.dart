@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/widget/animated_background.dart';
 import 'package:nettrace_development/widget/loading_bar_widget.dart';
 
@@ -112,10 +113,13 @@ class _LoadAssetsScreenState extends State<LoadAssetsScreen>
 
     _loadController.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
-        _navTimer = Timer(const Duration(milliseconds: 300), () {
-          if (mounted) {
-            Navigator.of(context).pushReplacementNamed('/login');
-          }
+        _navTimer = Timer(const Duration(milliseconds: 300), () async {
+          final restored =
+              await AuthService.instance.restoreSignedInSessionIfAvailable();
+          if (!mounted) return;
+          Navigator.of(context).pushReplacementNamed(
+            restored ? '/main-menu' : '/login',
+          );
         });
       }
     });

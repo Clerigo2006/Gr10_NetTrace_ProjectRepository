@@ -420,15 +420,6 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
                               _paused ? HudPalette.amber : HudPalette.cyan,
                           onTap: _togglePause,
                         ),
-                        if (!isLast) ...[
-                          const SizedBox(width: 8),
-                          _OverlayPillButton(
-                            label: 'SKIP',
-                            borderColor: HudPalette.borderSlate,
-                            textColor: HudPalette.textPrimary,
-                            onTap: () => Navigator.of(context).pop(),
-                          ),
-                        ],
                       ],
                     ),
                   ],

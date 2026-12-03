@@ -78,6 +78,7 @@ class ContextActionTarget {
     this.rackId,
     this.deviceId,
     this.fieldLabId,
+    this.lockedReason,
   });
 
   final ContextActionKind kind;
@@ -87,6 +88,7 @@ class ContextActionTarget {
   final String? rackId;
   final String? deviceId;
   final String? fieldLabId;
+  final String? lockedReason;
 }
 
 class ChapterStepCheck {
@@ -186,8 +188,6 @@ class OroquietaCampaignController extends ChangeNotifier {
     _initPracticeLab();
     if (initialSave != null) {
       _restoreFromSave(initialSave);
-    } else {
-      saveProgress();
     }
   }
 
@@ -1440,6 +1440,15 @@ class OroquietaCampaignController extends ChangeNotifier {
       if (rackObj != null) {
         final rackId = _rackIdForZone(zone);
         if (rackId != null) {
+          final blockReason = storyTaskBlockReasonForCurrentRoom(isRack: true);
+          if (blockReason != null) {
+            return ContextActionTarget(
+              kind: ContextActionKind.inspectRack,
+              promptLabel: _blockedPromptLabelForCurrentState(),
+              rackId: rackId,
+              lockedReason: blockReason,
+            );
+          }
           return ContextActionTarget(
             kind: ContextActionKind.inspectRack,
             promptLabel: 'INSPECT ${zone.displayName} RACK',
@@ -1468,6 +1477,15 @@ class OroquietaCampaignController extends ChangeNotifier {
       if (pcObj != null) {
         final devId = _workstationDeviceForZone(zone);
         if (devId != null) {
+          final blockReason = storyTaskBlockReasonForCurrentRoom(isRack: false);
+          if (blockReason != null) {
+            return ContextActionTarget(
+              kind: ContextActionKind.openWorkstation,
+              promptLabel: _blockedPromptLabelForCurrentState(),
+              deviceId: devId,
+              lockedReason: blockReason,
+            );
+          }
           final dev = topology.getDevice(devId);
           return ContextActionTarget(
             kind: ContextActionKind.openWorkstation,
@@ -1497,6 +1515,164 @@ class OroquietaCampaignController extends ChangeNotifier {
       }
     }
 
+    return null;
+  }
+
+  static Set<String> targetRackRoomFoldersForChapter(int chapterNumber) {
+    switch (chapterNumber) {
+      case 1:
+        return const {'rooms/it_server_room'};
+      case 2:
+        return const {'rooms/it_console_room'};
+      case 3:
+        return const {'rooms/bfpt_repair_workshop'};
+      case 4:
+        return const {'rooms/bfpt_repair_workshop'};
+      case 5:
+        return const {'rooms/btled_router_workshop'};
+      case 6:
+        return const {'rooms/btled_services_lab'};
+      case 7:
+        return const {'rooms/reg_wiring_closet'};
+      case 8:
+        return const {'rooms/reg_server_room'};
+      case 9:
+        return const {'rooms/admin_conference_room'};
+      case 10:
+        return const {'rooms/admin_server_closet'};
+      case 11:
+        return const {'rooms/instr_case_lab_b'};
+      case 12:
+        return const {'rooms/instr_security_ops'};
+      default:
+        return const {};
+    }
+  }
+
+  static Set<String> targetWorkstationRoomFoldersForChapter(int chapterNumber) {
+    switch (chapterNumber) {
+      case 1:
+      case 2:
+        return const {'rooms/it_computer_lab1'};
+      case 3:
+        return const {'rooms/bfpt_cold_entrance'};
+      case 4:
+        return const {'rooms/bfpt_sensor_control'};
+      case 5:
+      case 6:
+        return const {'rooms/btled_teaching_lab'};
+      case 7:
+      case 8:
+        return const {'rooms/reg_front_counter'};
+      case 9:
+      case 10:
+        return const {'rooms/admin_accounting_office'};
+      case 11:
+        return const {
+          'rooms/instr_case_lab_a',
+          'rooms/instr_case_lab_b',
+          'rooms/instr_case_lab_c',
+        };
+      case 12:
+        return const {'rooms/instr_defense_room'};
+      default:
+        return const {};
+    }
+  }
+
+  static Set<String> targetRoomFoldersForChapter(int chapterNumber) {
+    return {
+      ...targetRackRoomFoldersForChapter(chapterNumber),
+      ...targetWorkstationRoomFoldersForChapter(chapterNumber),
+    };
+  }
+
+  static String targetRoomHintForChapter(
+    int chapterNumber, {
+    bool isRack = true,
+  }) {
+    if (isRack) {
+      switch (chapterNumber) {
+        case 1:
+          return 'IT Server Room (1F-R1)';
+        case 2:
+          return 'IT Console Room (2F-R2)';
+        case 3:
+        case 4:
+          return 'BFPT Repair Workshop (1F-R2)';
+        case 5:
+          return 'BTLED Router Workshop (1F-R3)';
+        case 6:
+          return 'BTLED Services Lab (2F-R2)';
+        case 7:
+          return 'Registrar Wiring Closet (2F-R2)';
+        case 8:
+          return 'Registrar Server Room (2F-R1)';
+        case 9:
+          return 'Admin Conference Room (1F-R2)';
+        case 10:
+          return 'Admin Server Closet (1F-R1)';
+        case 11:
+          return 'Instructor Case Lab B (1F-R2)';
+        case 12:
+          return 'Instructor Security Ops (2F-R2)';
+        default:
+          return 'the target mission rack room';
+      }
+    }
+    switch (chapterNumber) {
+      case 1:
+      case 2:
+        return 'IT Computer Lab 1 (2F-R2)';
+      case 3:
+        return 'BFPT Cold Entrance (1F-R3)';
+      case 4:
+        return 'BFPT Sensor Control (2F-R2)';
+      case 5:
+      case 6:
+        return 'BTLED Teaching Lab (2F-R2)';
+      case 7:
+      case 8:
+        return 'Registrar Front Counter (1F-R1)';
+      case 9:
+      case 10:
+        return 'Admin Accounting Office (2F-R2)';
+      case 11:
+        return 'Instructor Case Labs A, B, or C (1F)';
+      case 12:
+        return 'Instructor Defense Room (2F-R3)';
+      default:
+        return 'the target workstation room';
+    }
+  }
+
+  String _blockedPromptLabelForCurrentState() {
+    if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.awaitingAccept) {
+      return 'TALK TO ${currentChapterMentorName.toUpperCase()} FIRST';
+    }
+    if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.readyToTurnIn) {
+      return 'REPORT TO ${currentChapterMentorName.toUpperCase()}';
+    }
+    return 'WRONG ROOM · CHECK FIELD GUIDE';
+  }
+
+  /// Returns a redirect message when the player cannot run the current
+  /// main-story rack or workstation task from [currentMapFolder].
+  String? storyTaskBlockReasonForCurrentRoom({bool isRack = true}) {
+    if (isCampaignCompleted) return null;
+    if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.awaitingAccept) {
+      return 'Talk to $currentChapterMentorName first to start Mission ${currentChapter.number}.';
+    }
+    if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.readyToTurnIn) {
+      return 'Mission ${currentChapter.number} is solved! Report back to $currentChapterMentorName.';
+    }
+    final allowed = isRack
+        ? targetRackRoomFoldersForChapter(currentChapter.number)
+        : targetWorkstationRoomFoldersForChapter(currentChapter.number);
+    if (!allowed.contains(currentMapFolder)) {
+      final kind = isRack ? 'rack' : 'workstation';
+      return 'Wrong room for Ch.${currentChapter.number} $kind! Head to ${targetRoomHintForChapter(currentChapter.number, isRack: isRack)}.';
+    }
     return null;
   }
 
@@ -2791,7 +2967,6 @@ class OroquietaCampaignController extends ChangeNotifier {
     if (enforceNpcQuestLoop && !isCampaignCompleted) {
       questPhase = ChapterQuestPhase.awaitingAccept;
     }
-    saveProgress();
     notifyListeners();
     return badge;
   }
@@ -2905,7 +3080,13 @@ class OroquietaCampaignController extends ChangeNotifier {
         straightCables: straightCables,
         crossCables: crossCables,
         hasConsoleCable: hasConsoleCable,
+        questPhaseName: questPhase.name,
+        earnedBadges: Set<String>.from(earnedBadges),
+        completedSideQuests: Set<String>.from(completedSideQuests),
         completedFieldLabs: Set<String>.from(completedFieldLabs),
+        discoveredGhostClues: Set<String>.from(discoveredGhostClues),
+        visitedLessonRooms: Set<String>.from(visitedLessonRooms),
+        updatedAtMs: now.millisecondsSinceEpoch,
         savedAtLabel:
             '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} $hh:$mm',
       ),
@@ -2913,9 +3094,21 @@ class OroquietaCampaignController extends ChangeNotifier {
   }
 
   void _restoreFromSave(CampaignSaveSlot save) {
+    earnedBadges
+      ..clear()
+      ..addAll(save.earnedBadges);
+    completedSideQuests
+      ..clear()
+      ..addAll(save.completedSideQuests);
     completedFieldLabs
       ..clear()
       ..addAll(save.completedFieldLabs);
+    discoveredGhostClues
+      ..clear()
+      ..addAll(save.discoveredGhostClues);
+    visitedLessonRooms
+      ..clear()
+      ..addAll(save.visitedLessonRooms);
     if (save.chapterIndex >= 1) {
       straightCables = 4;
       powerOnBsitServer();
@@ -3160,6 +3353,14 @@ class OroquietaCampaignController extends ChangeNotifier {
     currentMapFolder = save.mapFolder;
     playerCol = save.playerCol;
     playerRow = save.playerRow;
+    if (save.mapFolder != 'rooms/tutorial_white_room' ||
+        save.chapterIndex > 0 ||
+        save.earnedBadges.isNotEmpty ||
+        save.questPhaseName != ChapterQuestPhase.awaitingAccept.name) {
+      tutorialCompleted = true;
+      tutorialStep = 5;
+      gateWelcomeShown = true;
+    }
     hasSpareRouter = save.hasSpareRouter;
     straightCables = save.straightCables;
     crossCables = save.crossCables;
@@ -3172,9 +3373,17 @@ class OroquietaCampaignController extends ChangeNotifier {
     }
     if (enforceNpcQuestLoop && !isCampaignCompleted) {
       final solved = currentChapterSteps().every((s) => s.completed);
-      questPhase = solved
-          ? ChapterQuestPhase.readyToTurnIn
-          : ChapterQuestPhase.awaitingAccept;
+      if (solved) {
+        questPhase = ChapterQuestPhase.readyToTurnIn;
+      } else if (save.questPhaseName == ChapterQuestPhase.inProgress.name) {
+        questPhase = ChapterQuestPhase.inProgress;
+      } else {
+        questPhase = ChapterQuestPhase.awaitingAccept;
+      }
+      if (questPhase != ChapterQuestPhase.awaitingAccept) {
+        _shownIntroChapters.add(chapterIndex);
+        _encounteredChapters.add(chapterIndex);
+      }
     }
   }
 
@@ -3185,7 +3394,6 @@ class OroquietaCampaignController extends ChangeNotifier {
     if (quest.ghostClueId != null) {
       discoveredGhostClues.add(quest.ghostClueId!);
     }
-    saveProgress();
     notifyListeners();
     return 'REWARD RECEIVED: ${quest.rewardLabel.toUpperCase()}';
   }
@@ -3199,7 +3407,6 @@ class OroquietaCampaignController extends ChangeNotifier {
         hasConsoleCable = true;
       }
     }
-    saveProgress();
     notifyListeners();
     return firstClear
         ? 'LAB REWARD: ${lab.rewardLabel.toUpperCase()}'
@@ -3571,10 +3778,13 @@ class OroquietaCampaignController extends ChangeNotifier {
       }
     }
 
-    // 3. Specific Room Story & Lesson Dialogue across all 36 Lesson Rooms
+    // 3. Specific Room Story & Lesson Dialogue (only when speaking to that room's mentor)
     final roomSlug = currentMapFolder.replaceFirst('rooms/', '');
     final roomEntry = CampaignStoryData.roomStoryMap[roomSlug];
-    if (currentMapFolder != 'campus' && roomEntry != null) {
+    if (currentMapFolder != 'campus' &&
+        roomEntry != null &&
+        roomEntry.dialoguePages.isNotEmpty &&
+        roomEntry.dialoguePages.first.portraitAsset.endsWith('/$npcId.png')) {
       visitedLessonRooms.add(roomSlug);
       if (roomEntry.ghostClueId != null) {
         discoveredGhostClues.add(roomEntry.ghostClueId!);
@@ -3585,12 +3795,23 @@ class OroquietaCampaignController extends ChangeNotifier {
 
     if (!isCampaignCompleted) {
       final ch = currentChapter;
-      if (npcId == 'marco' || npcId == ch.targetNpcId) {
+      if (npcId == ch.targetNpcId) {
         return ch.introDialogue;
       }
     }
 
     switch (npcId) {
+      case 'marco':
+        return [
+          DialoguePage(
+            speakerName: info.displayName.toUpperCase(),
+            speakerRole: info.role.toUpperCase(),
+            portraitAsset: info.portraitAsset,
+            text: chapterIndex >= 1
+                ? 'IT Building core LAN is stable! Check your Field Guide for the next campus department.'
+                : 'Check the BSIT Server Room rack and power on BSIT-Server to bring IT Building online.',
+          ),
+        ];
       case 'bea':
         return [
           DialoguePage(
@@ -3721,10 +3942,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'IT DEPARTMENT HEAD · DAY 1 · IT BUILDING',
+          speakerRole: 'IT WING MENTOR · ACT I · FIRST LIGHT',
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
-              'Good timing, intern! Last night\'s storm tripped our main enrollment server right before classes open. Pick a question below or head inside.',
+              'Look alive, Partner! The storm killed our main server, and an unknown MAC (000c.2999.bad1) just flickered on port Fa0/8 before vanishing. Two hours till Enrollment Week!',
           choices: [
             DialogueChoice(
               label: 'Explain the switch and star topology.',
@@ -3775,19 +3996,26 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'MISSION · IT SERVER ROOM (1F-R1 & 1F-R2)',
+          speakerRole: 'GYM TRIAL #1 · IT SERVER ROOM (1F-R1)',
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
-              'Enter IT Server Room behind me, restock cables from a cabinet, then open the IT Rack. Power on BSIT-Server, cable BSIT-Server(Fa0) and BSIT-LabPC(Fa0) to BSIT-SW1, save IP 192.168.10.2 / 255.255.255.0, and ping 192.168.10.2 from BSIT-LabPC.',
+              'Step into IT Server Room (1F-R1) and claim your First Light Badge! Restock cables from a cabinet, power on BSIT-Server, wire BSIT-Server(Fa0) and BSIT-LabPC(Fa0) to BSIT-SW1, save 192.168.10.2 / 255.255.255.0, and ping 192.168.10.2.',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'IT DEPARTMENT HEAD · IT BUILDING',
+          speakerRole: 'IT WING MENTOR · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
-              'BSIT-Server answers pings on 192.168.10.2! Head inside the IT Building next and climb to Computer Lab 1 (2F) to meet Kuya Dodong for protocols and Cisco IOS setup.',
+              'The rack LEDs flare green! BSIT-Server answers on 192.168.10.2. You earned your First Light Badge, intern, though that phantom MAC left a cold trail in our logs.',
+        ),
+        DialoguePage(
+          speakerName: 'ENGR. MARCO DELA CRUZ',
+          speakerRole: 'NEXT UP · IT CONSOLE ROOM (2F-R2)',
+          portraitAsset: 'assets/images/portraits/marco.png',
+          text:
+              'Head upstairs to IT Console Room (2F-R2) next. Kuya Dodong needs help locking our switch banner and raising the Core-R1 gateway before the storm surge hits again!',
         ),
       ],
     ),
@@ -3806,10 +4034,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'KUYA DODONG REYES',
-          speakerRole: 'LAB TECHNICIAN · IT COMPUTER LAB 1 (2F)',
+          speakerRole: 'IT TECH · IT CONSOLE ROOM (2F-R2)',
           portraitAsset: 'assets/images/portraits/dodong.png',
           text:
-              'Lab computers see BSIT-Server, yet frames stop at the room switch because Core-R1 Gi0/0 is down and BSIT-SW1 has no IOS login banner.',
+              'You made it! The LAN breathes again, yet our frames hit a dead end at Core-R1 Gi0/0, and BSIT-SW1 lacks an authorized-access banner.',
           choices: [
             DialogueChoice(
               label: 'Explain encapsulation and Default Gateway.',
@@ -3860,19 +4088,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'KUYA DODONG REYES',
-          speakerRole: 'MISSION · IT RACK (2F-R1 TO 2F-R3)',
+          speakerRole: 'GYM TRIAL #2 · IT CONSOLE ROOM (2F-R2)',
           portraitAsset: 'assets/images/portraits/dodong.png',
           text:
-              'Open BSIT-SW1 CLI and set a login banner ("banner motd #IT Dept Only#"). Next configure Core-R1 Gi0/0 to 192.168.10.1 / 255.255.255.0 with "no shut", set BSIT-Server Default Gateway to 192.168.10.1, and ping 192.168.10.1 from BSIT-LabPC.',
+              'Step into IT Console Room (2F-R2)! Set BSIT-SW1 "banner motd #IT Dept Only#", configure Core-R1 Gi0/0 to 192.168.10.1 / 255.255.255.0 with "no shut", set BSIT-Server gateway to 192.168.10.1, and ping 192.168.10.1.',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'KUYA DODONG REYES',
-          speakerRole: 'LAB TECHNICIAN · IT BUILDING',
+          speakerRole: 'IT TECH · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/dodong.png',
           text:
-              'First Light complete! IT Building banners and gateway encapsulation work. Head west across the campus plaza next to meet Mang Tonyo outside BFPT Building for Day 2.',
+              'Solid command work! You earned the IOS Fundamentals Badge and lit up the entire IT Building. Wait, hear that siren across the plaza? BFPT cold storage is flashing red!',
         ),
       ],
     ),
@@ -3891,10 +4119,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'MANG TONYO',
-          speakerRole: 'MAINTENANCE LEAD · DAY 2 · BFPT BUILDING',
+          speakerRole: 'BFPT WING MENTOR · DAY 2 · COLD CHAIN',
           portraitAsset: 'assets/images/portraits/tonyo.png',
           text:
-              'Cold-room condensation soaked the conduit holding BFPT\'s main copper uplink! Without Layer 1 continuity, BFPT-PC1 sits isolated from Core-R1.',
+              'Hurry, intern! Floodwater chewed through BFPT\'s main copper uplink. If those chiller telemetry alarms go dark for 15 more minutes, a semester of lab samples spoils!',
           choices: [
             DialogueChoice(
               label: 'Explain UTP pinouts and /26 masks.',
@@ -3945,19 +4173,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'MANG TONYO',
-          speakerRole: 'MISSION · BFPT REPAIR WORKSHOP (1F-R1 & 1F-R2)',
+          speakerRole: 'GYM TRIAL #3 · BFPT REPAIR WORKSHOP (1F-R2)',
           portraitAsset: 'assets/images/portraits/tonyo.png',
           text:
-              'Head to the BFPT Repair Workshop cabinet, replace the soaked Core-R1(Gi0/2) to BFPT-SW1(Gi0/1) cable with Straight-Through, set Core-R1 Gi0/2 to 192.168.30.1 / 255.255.255.192 ("no shut"), converge STP (+30S STP), and ping 192.168.30.1 from BFPT-PC1.',
+              'Step into BFPT Repair Workshop (1F-R2) to earn your Cold Chain Badge! Swap the soaked Core-R1(Gi0/2)<->BFPT-SW1(Gi0/1) cord with Straight-Through, set Gi0/2 to 192.168.30.1 / 255.255.255.192 ("no shut"), run +30S STP, and ping 192.168.30.1.',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'MANG TONYO',
-          speakerRole: 'MAINTENANCE LEAD · BFPT BUILDING',
+          speakerRole: 'BFPT WING MENTOR · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/tonyo.png',
           text:
-              'Green link lights across BFPT-SW1! Step inside BFPT Cold Entrance (1F) next and report to Prof. Liza for Layer 2 sensor troubleshooting.',
+              'Link lights blaze bright green! You saved the main riser and earned the Cold Chain Badge. Now rush over to Prof. Liza in BFPT Cold Entrance: someone sabotaged our chiller sensor port!',
         ),
       ],
     ),
@@ -3976,10 +4204,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'PROF. LIZA MENDOZA',
-          speakerRole: 'FOOD SAFETY LAB HEAD · BFPT COLD ENTRANCE (1F)',
+          speakerRole: 'FOOD SAFETY HEAD · BFPT SENSOR CRISIS',
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
-              'BFPT-PC1 reaches the gateway, yet BFPT-Sensor (192.168.30.11) shows zero link and fails ARP checks.',
+              'Look at this rack log, intern! This was no storm leak: someone plugged a Cross-Over cord into BFPT-Sensor and forced port Fa0/2 into shutdown!',
           choices: [
             DialogueChoice(
               label: 'Explain Layer 1 and Layer 2 faults.',
@@ -4030,19 +4258,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'PROF. LIZA MENDOZA',
-          speakerRole: 'MISSION · BFPT RACK (1F-R3 TO 2F-R3)',
+          speakerRole: 'GYM TRIAL #4 · BFPT REPAIR WORKSHOP (1F-R2)',
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
-              'Unplug the faulty Cross-Over cord on BFPT-Sensor(Fa0), wire Straight-Through UTP to BFPT-SW1(Fa0/2), run "int f0/2 -> no shut" on BFPT-SW1 CLI, and verify BFPT-PC1 pings 192.168.30.11 plus BFPT-Sensor pings 192.168.10.2.',
+              'Swap BFPT-Sensor(Fa0) to Straight-Through UTP on BFPT-SW1(Fa0/2), run "int f0/2 -> no shut" on BFPT-SW1 CLI, and prove ARP + reachability by pinging 192.168.30.11 and 192.168.10.2!',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'PROF. LIZA MENDOZA',
-          speakerRole: 'FOOD SAFETY LAB HEAD · BFPT BUILDING',
+          speakerRole: 'FOOD SAFETY HEAD · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
-              'Cold-room telemetry reaches BSIT-Server! Walk north next to meet Sir Benjie outside BTLED Building for Day 3 addressing and dual-stack routing.',
+              'Chiller temperatures stabilized at 3.8 C! You earned the Data Link Guardian Badge. Now sprint north to BTLED Building: Sir Benjie just reported a burnt router and a rogue DHCP hijack!',
         ),
       ],
     ),
@@ -4061,10 +4289,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'SIR BENJIE ALCANTARA',
-          speakerRole: 'ROUTER TECHNICIAN · DAY 3 · BTLED BUILDING',
+          speakerRole: 'BTLED WING MENTOR · DAY 3 · DUAL-STACK',
           portraitAsset: 'assets/images/portraits/benjie.png',
           text:
-              'Power surge melted BTLED\'s router! Grab the Spare 2911 from any supply cabinet so we can rebuild IPv4 subnet routing and enable IPv6.',
+              'Smell that burnt ozone, intern? An electrical spike fried BTLED\'s edge router! Grab the Spare 2911 from any supply cabinet so we can rebuild IPv4 and IPv6 routing.',
           choices: [
             DialogueChoice(
               label: 'Explain /30 links and IPv6.',
@@ -4115,19 +4343,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'SIR BENJIE ALCANTARA',
-          speakerRole: 'MISSION · BTLED ROUTER WORKSHOP (1F-R1 TO 1F-R3)',
+          speakerRole: 'GYM TRIAL #5 · BTLED ROUTER WORKSHOP (1F-R3)',
           portraitAsset: 'assets/images/portraits/benjie.png',
           text:
-              'Mount BTLED-R2, cable Gi0/0 <-> Core-R1(Gi0/3) (Cross-Over) and Gi0/1 <-> BTLED-SW1(Gi0/1) (Straight-Through). Set 10.0.0.1/30 + route to 192.168.40.0/24 on Core-R1, set 10.0.0.2/30 + 192.168.40.1/24 + default route + "ipv6 unicast-routing" (2001:db8:40::1/64 on Gi0/1) on BTLED-R2, and ping 192.168.10.2.',
+              'Mount BTLED-R2 in BTLED Router Workshop (1F-R3), wire Core-R1(Gi0/3) and BTLED-SW1(Gi0/1), set /30 + static routes + "ipv6 unicast-routing" (2001:db8:40::1/64), and ping 192.168.10.2!',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'SIR BENJIE ALCANTARA',
-          speakerRole: 'ROUTER TECHNICIAN · BTLED BUILDING',
+          speakerRole: 'BTLED WING MENTOR · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/benjie.png',
           text:
-              'IPv4 and IPv6 routing run on BTLED-R2! Go upstairs inside BTLED Building to Teaching Lab (2F) next and talk with Ma\'am Rowena about DNS and SSH.',
+              'Dual-stack routing is roaring back to life! You earned the Dual-Stack Pathfinder Badge. Climb to Ma\'am Rowena in Teaching Lab (2F): a fake DHCP trap just hit her student laptops!',
         ),
       ],
     ),
@@ -4146,10 +4374,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'MA\'AM ROWENA CASTRO',
-          speakerRole: 'PEDAGOGY LAB LEAD · BTLED TEACHING LAB (2F)',
+          speakerRole: 'ACT I FINALE · BTLED SERVICES LAB',
           portraitAsset: 'assets/images/portraits/rowena.png',
           text:
-              'Packets travel across both routers, yet BTLED-PC1 fails domain lookups for enroll.oroquieta.edu.ph and BTLED-R2 has zero SSH management security.',
+              'Watch out, intern! A rogue DHCP offer tried pointing our class laptops to `192.168.99.254`! Before Enrollment Week starts, lock down BTLED-R2 with SSH v2 and bring real campus DNS online.',
           choices: [
             DialogueChoice(
               label: 'Compare UDP DNS and TCP SSH v2.',
@@ -4200,19 +4428,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'MA\'AM ROWENA CASTRO',
-          speakerRole: 'MISSION · BTLED LAB (2F-R1 TO 2F-R3)',
+          speakerRole: 'GYM TRIAL #6 · BTLED SERVICES LAB (2F-R2)',
           portraitAsset: 'assets/images/portraits/rowena.png',
           text:
-              'Turn on DNS in BSIT-Server Services with record enroll.oroquieta.edu.ph -> 192.168.10.2. On BTLED-R2 CLI run "enable secret nettrace", "crypto key generate rsa", and "ip ssh version 2", then resolve enroll.oroquieta.edu.ph from BTLED-PC1.',
+              'Enable DNS on BSIT-Server (enroll.oroquieta.edu.ph -> 192.168.10.2). On BTLED-R2 CLI run "enable secret nettrace", "crypto key generate rsa", and "ip ssh version 2", then resolve enroll.oroquieta.edu.ph from BTLED-PC1!',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'MA\'AM ROWENA CASTRO',
-          speakerRole: 'PEDAGOGY LAB LEAD · BTLED BUILDING',
+          speakerRole: 'ACT I FINALE · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/rowena.png',
           text:
-              'Act I complete! IT, BFPT, and BTLED now talk end-to-end with encrypted CLI management. Head to Registrar Building next to meet Ate Cora for Day 4 Networking 2.',
+              'Networking 1 complete! You claimed the Campus Services Badge and shielded BTLED from plaintext snooping. Look outside: the enrollment crowd just reached the Registrar doors!',
         ),
       ],
     ),
@@ -4231,10 +4459,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'CAMPUS REGISTRAR · DAY 4 · REGISTRAR BUILDING',
+          speakerRole: 'REGISTRAR WING MENTOR · ACT II · ENROLLMENT RUSH',
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
-              'Welcome to Act II: Make It Scale! Enrollment kiosks sit in our lobby on the same switch as Registrar-PC. Lock down our switch ports and separate those LANs.',
+              'Students are lining up down the sidewalk, intern! Even worse, sticky logs caught `000c.2999.bad1` trying to spoof a staff kiosk jack! Isolate VLAN 10/20 and lock our ports before queues collapse!',
           choices: [
             DialogueChoice(
               label: 'Explain port security and VLAN isolation.',
@@ -4285,19 +4513,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'MISSION · REGISTRAR RACK (1F-R1 TO 1F-R3)',
+          speakerRole: 'GYM TRIAL #7 · REGISTRAR WIRING CLOSET (2F-R2)',
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
-              'On Reg-SW1 enable sticky port security (max 1) on Fa0/1, create VLAN 10 & VLAN 20 (Fa0/1 -> VLAN 20, Fa0/2 -> VLAN 10), then patch Cross-Over Reg-SW1(Gi0/2) <-> BSIT-SW1(Gi0/3) and set both ports to 802.1Q trunk mode.',
+              'Head to Registrar Wiring Closet (2F-R2)! Enable sticky port security (max 1) on Reg-SW1 Fa0/1, split VLAN 10 & VLAN 20, and link Reg-SW1(Gi0/2) to BSIT-SW1(Gi0/3) as an 802.1Q trunk.',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'CAMPUS REGISTRAR · REGISTRAR BUILDING',
+          speakerRole: 'REGISTRAR WING MENTOR · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
-              'Lobby kiosks sit isolated on VLAN 10 and our trunk glows green! Go inside Registrar Building to Wiring Closet (2F) and meet Mr. Vic for Inter-VLAN routing, STP, and EtherChannel.',
+              'Access locked and tagged trunks humming! You earned the VLAN Shield Badge. Climb to Mr. Vic in Registrar Server Room (2F-R1) next to keep enrollment queues moving at full speed!',
         ),
       ],
     ),
@@ -4316,10 +4544,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'MR. VIC MENDOZA',
-          speakerRole: 'SYSTEMS SPECIALIST · REGISTRAR WIRING CLOSET (2F)',
+          speakerRole: 'REGISTRAR SYSTEMS · SERVER ROOM (2F-R1)',
           portraitAsset: 'assets/images/portraits/vic.png',
           text:
-              'Registrar-PC now sits isolated in VLAN 20, so it needs Core-R1 Gi0/1 routing plus Rapid PVST+ and LACP EtherChannel before queues rush.',
+              'Enrollment packets are piling up! Registrar-PC sits safely in VLAN 20, yet it needs Core-R1 Gi0/1 routing, Rapid PVST+ failover, and LACP EtherChannel before the rush peaks!',
           choices: [
             DialogueChoice(
               label: 'Explain Rapid PVST+ and LACP.',
@@ -4370,19 +4598,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'MR. VIC MENDOZA',
-          speakerRole: 'MISSION · WIRING CLOSET (2F-R1 TO 2F-R3)',
+          speakerRole: 'GYM TRIAL #8 · REGISTRAR SERVER ROOM (2F-R1)',
           portraitAsset: 'assets/images/portraits/vic.png',
           text:
-              'Configure Core-R1 Gi0/1 (192.168.20.1/24, no shut), put Reg-SW1 Gi0/1 in VLAN 20, set Registrar-PC GW (192.168.20.1) & DNS (192.168.10.2), turn on Rapid PVST+ on Reg-SW1, set BSIT-SW1 STP priority 4096, configure LACP channel-group 1 mode active on both switches, and reach enroll.oroquieta.edu.ph.',
+              'Configure Core-R1 Gi0/1 (192.168.20.1/24), Reg-SW1 Gi0/1 (VLAN 20), Rapid PVST+, BSIT-SW1 STP priority 4096, and LACP channel-group 1 mode active, then reach enroll.oroquieta.edu.ph from Registrar-PC!',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'MR. VIC MENDOZA',
-          speakerRole: 'SYSTEMS SPECIALIST · REGISTRAR BUILDING',
+          speakerRole: 'REGISTRAR SYSTEMS · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/vic.png',
           text:
-              'Enrollment queues are flowing! Walk south to the Admin Building next and meet Dr. Alfonso for Day 5 DHCPv4, wireless LANs, OSPF, and NAT.',
+              'Enrollment screens just lit up across every counter! You earned the Redundancy Architect Badge. Walk south to Admin Building next: Dr. Alfonso spotted an unauthorized Wi-Fi signal!',
         ),
       ],
     ),
@@ -4401,10 +4629,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'DR. ALFONSO SORIANO',
-          speakerRole: 'CAMPUS ADMINISTRATOR · DAY 5 · ADMIN BUILDING',
+          speakerRole: 'ADMIN WING MENTOR · DAY 5 · THE SIGNAL INSIDE',
           portraitAsset: 'assets/images/portraits/alfonso.png',
           text:
-              'Admin staff carry laptops between conference halls, BFPT awaits central DHCP leases, and our Admin-R3 WAN port to ISP-R0 remains unconfigured.',
+              'An unapproved open Wi-Fi named `FREE_OROQUIETA_TEST` just started pulsing with OUI `000c.29`! Deploy legitimate WPA2 wireless, central BFPT DHCPv4, and link Admin-R3 to ISP-R0!',
           choices: [
             DialogueChoice(
               label: 'Explain DORA DHCPv4 and WPA2 WLAN.',
@@ -4455,19 +4683,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'DR. ALFONSO SORIANO',
-          speakerRole: 'MISSION · ADMIN LAB (1F-R1 TO 1F-R3)',
+          speakerRole: 'GYM TRIAL #9 · ADMIN CONFERENCE ROOM (1F-R2)',
           portraitAsset: 'assets/images/portraits/alfonso.png',
           text:
-              'Add "ip dhcp pool BFPT" (192.168.30.0/26) on Core-R1 and renew DHCP on BFPT-PC1. Set "wlan SSID OROQUIETA-ADMIN security wpa2" and Gi0/0 (192.168.50.2/24) on Admin-AP. Enable Admin-R3 Gi0/1 (192.168.50.1/24), Gi0/0 (203.177.12.2/30), default route via 203.177.12.1, and ping 203.177.12.1 from Accounting-PC.',
+              'Add "ip dhcp pool BFPT" on Core-R1 and renew BFPT-PC1, set Admin-AP WPA2 SSID "OROQUIETA-ADMIN" (192.168.50.2/24), configure Admin-R3 WAN + default route to 203.177.12.1, and ping 203.177.12.1!',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'DR. ALFONSO SORIANO',
-          speakerRole: 'CAMPUS ADMINISTRATOR · ADMIN BUILDING',
+          speakerRole: 'ADMIN WING MENTOR · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/alfonso.png',
           text:
-              'Admin Wi-Fi, BFPT DHCPv4, and the ISP edge came alive! Go inside Admin Building to Accounting Office (2F) and report to Ms. Grace for OSPF, ACLs, and NAT/PAT.',
+              'Secure WPA2 and WAN links hold steady! You earned the Wireless & DHCP Badge. Hurry upstairs to Ms. Grace in Accounting (2F): a poisoned route just targeted our WAN edge!',
         ),
       ],
     ),
@@ -4486,10 +4714,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'MS. GRACE VILLARUZ',
-          speakerRole: 'ACCOUNTING CHIEF · ADMIN ACCOUNTING OFFICE (2F)',
+          speakerRole: 'ACCOUNTING CHIEF · ADMIN SERVER CLOSET (1F-R1)',
           portraitAsset: 'assets/images/portraits/grace.png',
           text:
-              'Accounting-PC reaches the ISP, yet internal Core-R1 paths remain down and private LAN packets need NAT/PAT overload plus ACL filtering.',
+              'Good catch on that poisoned `0.0.0.0/0` route, intern! Now lock in real campus routing with OSPF Area 0 between Core-R1 and Admin-R3, and enforce ACL 1 plus NAT/PAT overload!',
           choices: [
             DialogueChoice(
               label: 'Explain OSPF Area 0 and NAT/PAT.',
@@ -4540,19 +4768,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'MS. GRACE VILLARUZ',
-          speakerRole: 'MISSION · ADMIN 2F (2F-R1 TO 2F-R3)',
+          speakerRole: 'GYM TRIAL #10 · ADMIN SERVER CLOSET (1F-R1)',
           portraitAsset: 'assets/images/portraits/grace.png',
           text:
-              'Set Core-R1 Gi0/4 (172.16.0.1/30) & Admin-R3 Gi0/2 (172.16.0.2/30), run "router ospf 1" Area 0 on both for 172.16.0.0/30 + LANs, add Admin-R3 "access-list 1 permit 192.168.50.0 0.0.0.255" + NAT inside/outside overload, and ping 192.168.10.2 from Accounting-PC.',
+              'Configure Core-R1 Gi0/4 & Admin-R3 Gi0/2 on 172.16.0.0/30, start OSPF Area 0 on both routers, apply ACL 1 + NAT overload on Admin-R3, and ping 192.168.10.2 from Accounting-PC!',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'MS. GRACE VILLARUZ',
-          speakerRole: 'ACCOUNTING CHIEF · ADMIN BUILDING',
+          speakerRole: 'ACCOUNTING CHIEF · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/grace.png',
           text:
-              'OSPF adjacencies and edge NAT passed! One building remains: head to Instructor Building outside to face Day 6\'s Final Defense tickets with Prof. Elena.',
+              'OSPF converged and NAT overload passed! You earned the Edge Defender Badge. Look at Kuya Gil\'s corkboard: every clue points straight to the Instructor Building!',
         ),
       ],
     ),
@@ -4571,10 +4799,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'PROF. ELENA CRUZ',
-          speakerRole: 'LEAD ASSESSOR · DAY 6 · INSTRUCTOR BUILDING',
+          speakerRole: 'FINALE GATEKEEPER · DAY 6 · THREE TRIALS',
           portraitAsset: 'assets/images/portraits/elena.png',
           text:
-              'Day 6 begins! Before your Final Defense board exam, clear three Networking 1 fault tickets planted across Case Labs A, B, and C.',
+              'Welcome to the Instructor Building, challenger! Before Prof. Isidro lets you into Security Ops to confront the Phantom Signal, prove your fundamentals across Case Labs A, B, and C!',
           choices: [
             DialogueChoice(
               label: 'List the three broken symptoms.',
@@ -4625,19 +4853,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'PROF. ELENA CRUZ',
-          speakerRole: 'MISSION · CASE LABS A, B & C (1F)',
+          speakerRole: 'GYM TRIAL #11 · CASE LABS A, B & C (1F)',
           portraitAsset: 'assets/images/portraits/elena.png',
           text:
-              'Fix CaseA-PC(Fa0) to Straight-Through, set Faculty-PC1 to 192.168.22.10 / 255.255.255.0 / GW 192.168.22.1, point CaseC-PC DNS to 192.168.22.2 so it resolves enroll.oroquieta.edu.ph, and verify all three PCs reach 192.168.22.2.',
+              'Clear all three trials: fix CaseA-PC(Fa0) cable, set Faculty-PC1 to 192.168.22.10 / 255.255.255.0 / GW 192.168.22.1, set CaseC-PC DNS to 192.168.22.2, and ping 192.168.22.2 from all three!',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'PROF. ELENA CRUZ',
-          speakerRole: 'LEAD ASSESSOR · INSTRUCTOR BUILDING',
+          speakerRole: 'FINALE GATEKEEPER · BADGE CEREMONY',
           portraitAsset: 'assets/images/portraits/elena.png',
           text:
-              'All three Networking 1 fault tickets cleared! Head upstairs inside the Instructor Building to the Defense Room (2F) and face Prof. Isidro for Security Ops and the Final Defense.',
+              'Three for three without breaking a sweat! You earned the Triage Master Badge. Climb to Security Ops and the Defense Room (2F): Prof. Isidro is waiting for the final showdown!',
         ),
       ],
     ),
@@ -4656,10 +4884,10 @@ class OroquietaCampaignController extends ChangeNotifier {
       introDialogue: [
         DialoguePage(
           speakerName: 'PROF. ISIDRO NAVARRO',
-          speakerRole: 'SENIOR NETWORK INSTRUCTOR · DEFENSE ROOM (2F)',
+          speakerRole: 'CHAMPION BOARD · THE FINAL DEFENSE',
           portraitAsset: 'assets/images/portraits/isidro.png',
           text:
-              'One final trial stands between you and graduation! An unauthorized Rogue-Rig still clings to BSIT-SW1(Fa0/8), and Faculty-PC1 needs access-port security.',
+              'This is it, intern! Right behind Security Ops sits the source of every storm-night hijack: an unauthorized Rogue-Rig (`000c.2999.bad1`) clinging to BSIT-SW1(Fa0/8)! Shut it down and prove the whole campus runs clean!',
           choices: [
             DialogueChoice(
               label: 'Review Security Ops and Defense criteria.',
@@ -4710,19 +4938,19 @@ class OroquietaCampaignController extends ChangeNotifier {
         ),
         DialoguePage(
           speakerName: 'PROF. ISIDRO NAVARRO',
-          speakerRole: 'MISSION · DESIGN STUDIO, SECURITY OPS & DEFENSE ROOM',
+          speakerRole: 'CHAMPION TRIAL #12 · SECURITY OPS (2F-R2)',
           portraitAsset: 'assets/images/portraits/isidro.png',
           text:
-              'Enable sticky port security (max 1) on Faculty-SW1 Fa0/1, unplug or shut down Rogue-Rig on BSIT-SW1(Fa0/8) inside Security Ops (2F), and verify Registrar, BFPT, BTLED, Accounting, and Instructor wings all reach BSIT-Server.',
+              'Lock Faculty-SW1 Fa0/1 with sticky port security (max 1), unplug or shut down Rogue-Rig on BSIT-SW1(Fa0/8) inside Security Ops (2F-R2), and pass the campus-wide packet audit!',
         ),
       ],
       completionDialogue: [
         DialoguePage(
           speakerName: 'PROF. ISIDRO NAVARRO',
-          speakerRole: 'SENIOR NETWORK INSTRUCTOR · FINAL DEFENSE PASSED',
+          speakerRole: 'CHAMPION BOARD · FINAL DEFENSE PASSED',
           portraitAsset: 'assets/images/portraits/isidro.png',
           text:
-              'Defense unanimous: every layer from copper pinouts to OSPF and port security passed! Oroquieta City Campus stands restored under your engineering.',
+              'Unanimous pass! The Phantom Signal is silenced, every wing reaches BSIT-Server with zero packet loss, and you stand crowned Grand Campus Network Engineer!',
         ),
       ],
     ),

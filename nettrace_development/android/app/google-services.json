@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "64416243371",
+    "project_id": "nettrace-database-flutter",
+    "storage_bucket": "nettrace-database-flutter.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:64416243371:android:d8fc2c3af0c20e3c8b61ee",
+        "android_client_info": {
+          "package_name": "com.example.nettrace_development"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "64416243371-fuiuijuu00vg50ng4net6pnjd86rbu3b.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.nettrace_development",
+            "certificate_hash": "575172179de0d09a171a1fbebc5c59ac47771520"
+          }
+        },
+        {
+          "client_id": "64416243371-rcu4636po7h9pinaq02r5o5iv89tusv9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBglggMrhvDlL-xQVjNl4atAqgAem3_XEw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "64416243371-rcu4636po7h9pinaq02r5o5iv89tusv9.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "64416243371-8vj2j90h8tbdolhprge7eh244ml8rbca.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.nettraceDevelopment"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

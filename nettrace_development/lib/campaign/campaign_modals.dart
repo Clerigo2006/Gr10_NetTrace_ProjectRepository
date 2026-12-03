@@ -529,14 +529,6 @@ class _CampaignDialogueBubbleOverlayState
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (showingChoices || !isLast) ...[
-                              _BubbleActionButton(
-                                label: 'SKIP',
-                                isPrimary: false,
-                                onTap: () => Navigator.of(context).pop(),
-                              ),
-                              if (!showingChoices) const SizedBox(width: 6),
-                            ],
                             if (!showingChoices)
                               _BubbleActionButton(
                                 label: (inBranch &&

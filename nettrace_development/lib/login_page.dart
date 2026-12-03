@@ -1,11 +1,50 @@
 import 'package:flutter/material.dart';
+import 'package:nettrace_development/services/auth_service.dart';
+import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/animated_background.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/nettrace_branding.dart';
 
-class LoginPage extends StatelessWidget {
+class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  String? _activeProvider;
+
+  Future<void> _handleSocialSignIn(
+    String provider,
+    Future<AuthResult> Function() signInFn,
+  ) async {
+    if (_activeProvider != null) return;
+    setState(() => _activeProvider = provider);
+    final result = await signInFn();
+    if (!mounted) return;
+    setState(() => _activeProvider = null);
+
+    if (result.success) {
+      final hasName = (result.user?.displayName ?? '').trim().isNotEmpty;
+      if (result.hasRestoredProfile || hasName) {
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          '/main-menu',
+          (route) => false,
+        );
+      } else {
+        Navigator.of(context).pushNamed('/account-setup');
+      }
+      return;
+    }
+
+    if (!result.cancelled && result.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.errorMessage!)),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,23 +100,29 @@ class LoginPage extends StatelessWidget {
                           const SizedBox(height: 24),
 
                           CyberButton(
-                            label: 'CONTINUE WITH GOOGLE',
+                            label: _activeProvider == 'google'
+                                ? 'CONNECTING...'
+                                : 'CONTINUE WITH GOOGLE',
                             variant: PixelButtonVariant.primary,
                             badgeText: 'G',
                             width: double.infinity,
-                            onTap: () {
-                              Navigator.of(context).pushNamed('/account-setup');
-                            },
+                            onTap: () => _handleSocialSignIn(
+                              'google',
+                              AuthService.instance.signInWithGoogle,
+                            ),
                           ),
                           const SizedBox(height: 12),
 
                           CyberButton(
-                            label: 'CONTINUE WITH FACEBOOK',
+                            label: _activeProvider == 'facebook'
+                                ? 'CONNECTING...'
+                                : 'CONTINUE WITH FACEBOOK',
                             badgeText: 'F',
                             width: double.infinity,
-                            onTap: () {
-                              Navigator.of(context).pushNamed('/account-setup');
-                            },
+                            onTap: () => _handleSocialSignIn(
+                              'facebook',
+                              AuthService.instance.signInWithFacebook,
+                            ),
                           ),
                           const SizedBox(height: 12),
 
@@ -85,8 +130,11 @@ class LoginPage extends StatelessWidget {
                             label: 'PLAY OFFLINE',
                             variant: PixelButtonVariant.secondary,
                             width: double.infinity,
-                            onTap: () {
+                            onTap: () async {
                               NetTraceAppState.instance.signInAsGuest();
+                              await PlayerDatabaseService.instance
+                                  .loadGuestState();
+                              if (!context.mounted) return;
                               Navigator.of(context).pushNamedAndRemoveUntil(
                                 '/main-menu',
                                 (route) => false,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/input_field.dart';
@@ -569,10 +570,11 @@ class _ProfileDialogState extends State<_ProfileDialog> {
     });
 
     if (nameErr == null && nickErr == null) {
-      NetTraceAppState.instance.setProfile(
+      final state = NetTraceAppState.instance;
+      state.setProfile(
         fullName: fullName,
         nickname: nickname,
-        isGuest: false,
+        isGuest: state.isGuest,
       );
       Navigator.of(context).pop();
     }
@@ -672,8 +674,9 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                   height: 38,
                   variant: PixelButtonVariant.secondary,
                   showChevron: false,
-                  onTap: () {
-                    NetTraceAppState.instance.signOut();
+                  onTap: () async {
+                    await AuthService.instance.signOut();
+                    if (!context.mounted) return;
                     Navigator.of(context).pushNamedAndRemoveUntil(
                       '/login',
                       (route) => false,
@@ -833,8 +836,9 @@ class _SettingsDialog extends StatelessWidget {
                       height: 38,
                       variant: PixelButtonVariant.secondary,
                       showChevron: false,
-                      onTap: () {
-                        state.signOut();
+                      onTap: () async {
+                        await AuthService.instance.signOut();
+                        if (!context.mounted) return;
                         Navigator.of(context).pushNamedAndRemoveUntil(
                           '/login',
                           (route) => false,

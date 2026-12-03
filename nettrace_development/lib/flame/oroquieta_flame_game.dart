@@ -35,7 +35,6 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
   _PlayerV3Component? _player;
   final List<Component> _mapScopedEntities = [];
   final Map<String, (_NpcV3Component, _QuestMarkerV3)> _temporaryMentors = {};
-  double _baseZoom = 1.0;
 
   String _loadedFolder = '';
   bool _switchingMap = false;
@@ -81,7 +80,6 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
       final zoom = size.y < 360
           ? 0.90
           : (size.y > 680 ? (size.y / 520.0).clamp(1.0, 1.15) : 1.0);
-      _baseZoom = zoom;
       camera.viewfinder.zoom = zoom;
     }
   }
@@ -486,33 +484,6 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
       }
     }
     return false;
-  }
-
-  /// Plays a doorway swing-open effect and slight zoom-in before map swap.
-  Future<void> playDoorOpenSequence(IsoMapDoor door) async {
-    final mapComp = _isoMap;
-    if (mapComp == null || !isMounted || _switchingMap) return;
-    inputLocked = true;
-    final doorWorld = mapComp.gridToWorld(door.centerX, door.centerY);
-    _player?.faceToward(doorWorld);
-    final doorFx = _DoorOpenEffectComponent(
-      position: Vector2(doorWorld.x, doorWorld.y - 10),
-      priority: 99997,
-    );
-    await mapComp.add(doorFx);
-    const int steps = 8;
-    for (int i = 1; i <= steps; i++) {
-      if (!isMounted || _isoMap != mapComp) break;
-      final t = i / steps;
-      camera.viewfinder.zoom = _baseZoom * (1.0 + 0.09 * t);
-      await Future<void>.delayed(const Duration(milliseconds: 28));
-    }
-    doorFx.removeFromParent();
-  }
-
-  void restoreDefaultCameraZoom() {
-    camera.viewfinder.zoom = _baseZoom;
-    inputLocked = false;
   }
 
   /// Ensures `npcId` is present near the player (spawning temporarily from a
@@ -1515,61 +1486,4 @@ TextPainter _buildTag(String text, Color color) {
     ),
     textDirection: TextDirection.ltr,
   )..layout();
-}
-
-class _DoorOpenEffectComponent extends PositionComponent {
-  _DoorOpenEffectComponent({
-    required super.position,
-    required super.priority,
-  });
-
-  double _elapsed = 0.0;
-  static const double _durationSec = 0.34;
-
-  @override
-  void update(double dt) {
-    super.update(dt);
-    _elapsed = (_elapsed + dt.clamp(0.0, 0.05)).clamp(0.0, _durationSec);
-  }
-
-  @override
-  void render(Canvas canvas) {
-    final double t = (_elapsed / _durationSec).clamp(0.0, 1.0);
-    final double ease = 1.0 - (1.0 - t) * (1.0 - t);
-    const double fullW = 34.0;
-    const double doorH = 44.0;
-    final double leafW = (fullW * 0.5) * (1.0 - 0.84 * ease);
-
-    // Warm threshold beam glowing outward as doors part
-    final double beamAlpha = (0.18 + 0.38 * ease).clamp(0.0, 1.0);
-    canvas.drawRect(
-      Rect.fromLTWH(-fullW * 0.5, -doorH * 0.5, fullW, doorH),
-      Paint()..color = Color.fromRGBO(56, 232, 255, beamAlpha),
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(-fullW * 0.32, -doorH * 0.38, fullW * 0.64, doorH * 0.76),
-      Paint()..color = Color.fromRGBO(243, 168, 51, beamAlpha * 0.85),
-    );
-
-    // Swinging left & right doorway leaves
-    final Paint leafPaint = Paint()..color = const Color(0xFF1E293B);
-    final Paint framePaint = Paint()
-      ..color = const Color(0xFFF3A833)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8;
-
-    final Rect leftLeaf = Rect.fromLTWH(-fullW * 0.5, -doorH * 0.5, leafW, doorH);
-    final Rect rightLeaf = Rect.fromLTWH(
-      fullW * 0.5 - leafW,
-      -doorH * 0.5,
-      leafW,
-      doorH,
-    );
-    canvas.drawRect(leftLeaf, leafPaint);
-    canvas.drawRect(rightLeaf, leafPaint);
-    canvas.drawRect(
-      Rect.fromLTWH(-fullW * 0.5, -doorH * 0.5, fullW, doorH),
-      framePaint,
-    );
-  }
 }

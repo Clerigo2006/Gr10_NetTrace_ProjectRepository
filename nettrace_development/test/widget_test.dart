@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nettrace_development/main.dart';
+import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 
 void main() {
@@ -8,7 +9,12 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 400);
     tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    AuthService.instance.debugGoogleSignInHandler =
+        () async => const AuthResult(success: true);
+    addTearDown(() {
+      AuthService.instance.debugGoogleSignInHandler = null;
+      tester.view.reset();
+    });
 
     await tester.pumpWidget(const MyApp());
 

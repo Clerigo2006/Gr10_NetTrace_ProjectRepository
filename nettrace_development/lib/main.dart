@@ -1,15 +1,22 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nettrace_development/account_setup.dart';
 import 'package:nettrace_development/campaign/isometric_campus_screen.dart';
+import 'package:nettrace_development/firebase_options.dart';
 import 'package:nettrace_development/load_assets_screen.dart';
 import 'package:nettrace_development/login_page.dart';
 import 'package:nettrace_development/main_menu.dart';
 import 'package:nettrace_development/sandbox/sandbox_screen.dart';
+import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  await PlayerDatabaseService.instance.init();
 
   // Bound decoded Flutter image cache to conserve mobile RAM alongside Flame atlases.
   PaintingBinding.instance.imageCache

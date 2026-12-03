@@ -339,6 +339,7 @@ void main() {
     expect(NetTraceAppState.instance.unlockedLessons.length, 12);
 
     // Verify restoring from saved slot reconstructs full 12/12 network state
+    campaign.saveProgress(1);
     final savedSlot = NetTraceAppState.instance.latestSaveSlot!;
     final restored = OroquietaCampaignController(initialSave: savedSlot);
     addTearDown(restored.dispose);
@@ -468,29 +469,24 @@ void main() {
       const Size(800, 400),
     );
 
-    // Opening Cutscene ("DAWN AFTER THE SQUALL") -> SKIP into White Room Tutorial
+    // Opening Cutscene ("DAWN AFTER THE SQUALL") has no SKIP button -> advance to White Room
     expect(find.textContaining('DAWN AFTER THE SQUALL'), findsOneWidget);
-    await tester.tap(find.text('SKIP'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('SKIP'), findsNothing);
+    while (find.text('NEXT').evaluate().isNotEmpty) {
+      await tester.tap(find.text('NEXT'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    if (find.text('CONTINUE').evaluate().isNotEmpty) {
+      await tester.tap(find.text('CONTINUE'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
 
-    // White Room tutorial HUD: step banner + SKIP TUTORIAL button
+    // White Room tutorial HUD: step banner and no SKIP button
     expect(find.text('STEP 1/5 · MOVE'), findsOneWidget);
-    expect(find.byKey(const Key('hud_skip_tutorial_btn')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('hud_skip_tutorial_btn')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
-    // Main Gate arrival welcome from Kuya Gil -> Wuthering Waves choice -> SKIP
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('KUYA GIL'), findsOneWidget);
-    expect(find.text('What happened to the campus?'), findsOneWidget);
-    await tester.tap(find.text('What happened to the campus?'));
-    await tester.pump();
-    expect(find.textContaining('during the storm'), findsOneWidget);
-    await tester.tap(find.text('SKIP'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('hud_skip_tutorial_btn')), findsNothing);
+    expect(find.text('SKIP'), findsNothing);
 
     // Top-left objective box is removed on campus; no idle ACT/STR buttons
     expect(find.byKey(const Key('hud_quest_objective')), findsNothing);
@@ -873,16 +869,21 @@ void main() {
     await tester.pump();
     expect(find.text('PAUSE'), findsOneWidget);
 
-    // Advance scene manually via NEXT
+    // Advance scene manually via NEXT through final CONTINUE (no SKIP button)
+    expect(find.text('SKIP'), findsNothing);
     await tester.tap(find.text('NEXT'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('SCENE 2 / 4'), findsOneWidget);
 
-    // Dismiss via SKIP and confirm dialog tears down cleanly
-    await tester.tap(find.text('SKIP'));
+    while (find.text('NEXT').evaluate().isNotEmpty) {
+      await tester.tap(find.text('NEXT'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.text('CONTINUE'));
     await tester.pumpAndSettle();
-    expect(find.text('SCENE 2 / 4'), findsNothing);
+    expect(find.text('SCENE 4 / 4'), findsNothing);
   });
 
   testWidgets(
@@ -2066,6 +2067,7 @@ void main() {
     expect(c.crossCables, beforeCross + 1);
     expect(c.completedFieldLabs, contains('lab_rj45_crimper'));
 
+    c.saveProgress(1);
     final savedSlot = NetTraceAppState.instance.latestSaveSlot!;
     expect(savedSlot.completedFieldLabs, contains('lab_rj45_crimper'));
 
@@ -2281,6 +2283,172 @@ void main() {
     expect(
       find.text('Second line closes when you tap the bubble.'),
       findsNothing,
+    );
+  });
+
+  test('Main story rack and workstation tasks only unlock in the target mission room', () {
+    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+    addTearDown(c.dispose);
+
+    // Before accepting Mission 1, even IT Server Room asks player to speak with Kuya Marco
+    c.transitionToMap(
+      targetFolder: 'rooms/it_server_room',
+      spawnGx: 1.6,
+      spawnGy: 1.6,
+    );
+    expect(
+      c.storyTaskBlockReasonForCurrentRoom(),
+      contains('Engr. Marco Dela Cruz first'),
+    );
+
+    // Accept Mission 1, then enter wrong BSIT room (Help Desk)
+    c.interactWithNpc('marco');
+    c.transitionToMap(
+      targetFolder: 'rooms/it_help_desk',
+      spawnGx: 1.6,
+      spawnGy: 1.6,
+    );
+    expect(
+      c.storyTaskBlockReasonForCurrentRoom(),
+      contains('Wrong room for Ch.1 rack!'),
+    );
+    expect(
+      c.storyTaskBlockReasonForCurrentRoom(),
+      contains('IT Server Room'),
+    );
+
+    // Entering the target mission room unlocks the rack task, while another room's rack stays blocked
+    c.transitionToMap(
+      targetFolder: 'rooms/it_computer_lab1',
+      spawnGx: 1.6,
+      spawnGy: 1.6,
+    );
+    expect(
+      c.storyTaskBlockReasonForCurrentRoom(isRack: true),
+      contains('Wrong room for Ch.1 rack!'),
+    );
+    expect(c.storyTaskBlockReasonForCurrentRoom(isRack: false), isNull);
+
+    c.transitionToMap(
+      targetFolder: 'rooms/it_server_room',
+      spawnGx: 1.6,
+      spawnGy: 1.6,
+    );
+    expect(c.storyTaskBlockReasonForCurrentRoom(isRack: true), isNull);
+    expect(
+      c.storyTaskBlockReasonForCurrentRoom(isRack: false),
+      contains('Wrong room for Ch.1 workstation!'),
+    );
+
+    // Every chapter defines at least one valid target room
+    for (int ch = 1; ch <= 12; ch++) {
+      expect(
+        OroquietaCampaignController.targetRoomFoldersForChapter(ch),
+        isNotEmpty,
+      );
+    }
+
+    // Completed campaign unlocks free play across all rooms
+    c.chapterIndex = 12;
+    c.transitionToMap(
+      targetFolder: 'rooms/it_help_desk',
+      spawnGx: 1.6,
+      spawnGy: 1.6,
+    );
+    expect(c.storyTaskBlockReasonForCurrentRoom(), isNull);
+  });
+
+  testWidgets('Continuing from a saved slot resumes directly without auto Marco dialogue',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    const saved = CampaignSaveSlot(
+      slotId: 1,
+      chapterIndex: 0,
+      chapterTitle: 'CH.1: FIRST LIGHT IN BSIT',
+      buildingName: 'IT Server Room (1F-R1)',
+      mapFolder: 'rooms/it_server_room',
+      playerCol: 1.6,
+      playerRow: 1.6,
+      hasSpareRouter: false,
+      straightCables: 4,
+      crossCables: 3,
+      hasConsoleCable: true,
+      questPhaseName: 'inProgress',
+      savedAtLabel: '2026-12-03 21:30',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: IsometricCampusScreen(initialSave: saved),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byKey(const Key('dialogue_bubble_tap_area')), findsNothing);
+    expect(find.text('ENGR. MARCO DELA CRUZ'), findsNothing);
+    expect(find.byKey(const Key('hud_exit_btn')), findsOneWidget);
+  });
+
+  test('Each NPC always speaks their own dialogue and portrait', () {
+    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+    addTearDown(c.dispose);
+    c.gateWelcomeShown = true;
+
+    // In Chapter 2, Marco must speak Marco's own lines, not Dodong's
+    c.chapterIndex = 1;
+    final marcoPages = c.dialogueForNpc('marco');
+    expect(marcoPages.first.speakerName, 'ENGR. MARCO DELA CRUZ');
+    expect(marcoPages.first.portraitAsset, contains('marco.png'));
+
+    // Inside IT Server Room, student Nathan must speak Nathan's lines, not roomStoryMap's Marco
+    c.transitionToMap(
+      targetFolder: 'rooms/it_server_room',
+      spawnGx: 1.6,
+      spawnGy: 1.6,
+    );
+    final nathanPages = c.dialogueForNpc('nathan');
+    expect(nathanPages.first.portraitAsset, contains('nathan.png'));
+    expect(nathanPages.first.speakerName, contains('NATHAN'));
+
+    // Inside IT Help Desk, Ate Bea must speak Bea's own lines
+    c.transitionToMap(
+      targetFolder: 'rooms/it_help_desk',
+      spawnGx: 1.6,
+      spawnGy: 1.6,
+    );
+    final beaPages = c.dialogueForNpc('bea');
+    expect(beaPages.first.portraitAsset, contains('bea.png'));
+  });
+
+  test('New games and chapter actions never overwrite existing save slots automatically', () {
+    NetTraceAppState.instance.signOut();
+    final first = OroquietaCampaignController(enforceNpcQuestLoop: true);
+    addTearDown(first.dispose);
+    first.chapterIndex = 3;
+    first.transitionToMap(
+      targetFolder: 'rooms/bfpt_sensor_control',
+      spawnGx: 2.0,
+      spawnGy: 2.0,
+    );
+    first.saveProgress(1);
+    expect(NetTraceAppState.instance.saveSlots[1]?.chapterIndex, 3);
+    expect(
+      NetTraceAppState.instance.saveSlots[1]?.mapFolder,
+      'rooms/bfpt_sensor_control',
+    );
+
+    // Starting a new campaign or completing a field lab must not overwrite Slot 1
+    final fresh = OroquietaCampaignController(enforceNpcQuestLoop: true);
+    addTearDown(fresh.dispose);
+    fresh.completeFieldLab(BeginnerFieldLabSpec.byId('lab_osi_stack')!);
+    expect(NetTraceAppState.instance.saveSlots[1]?.chapterIndex, 3);
+    expect(
+      NetTraceAppState.instance.saveSlots[1]?.mapFolder,
+      'rooms/bfpt_sensor_control',
     );
   });
 }

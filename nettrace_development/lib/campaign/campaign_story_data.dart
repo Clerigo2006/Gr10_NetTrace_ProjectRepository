@@ -422,31 +422,31 @@ class CampaignStoryData {
         speakerName: 'OROQUIETA WEATHER LOG',
         portraitAsset: 'assets/images/portraits/marco.png',
         caption:
-            'Before sunrise over Iligan Bay, squall winds battered the Oroquieta City Campus power lines and flooded the underground network ducts.',
+            'Before sunrise over Iligan Bay, a fierce squall tore across Oroquieta City Campus and flooded the underground fiber ducts.',
       ),
       CutsceneFrame(
-        title: 'CAMPUS WIDE BLACKOUT',
+        title: 'THE PHANTOM SIGNAL',
         sceneKey: 'dark_racks',
         speakerName: 'NOC STATUS MONITOR',
         portraitAsset: 'assets/images/portraits/ping.png',
         caption:
-            'Six campus buildings went silent at once. Enrollment databases, cold-storage alarms, and computer labs wait without network links.',
+            'When backup power kicked in, an unknown MAC address (000c.2999.bad1) spiked across the core, plunging all six buildings into silence.',
       ),
       CutsceneFrame(
-        title: '6:05 AM ARRIVAL',
+        title: '6:05 AM CALL TO ACTION',
         sceneKey: 'morning_shuttle',
         speakerName: 'ENGR. MARCO DELA CRUZ',
         portraitAsset: 'assets/images/portraits/marco.png',
         caption:
-            'Two hours remain before Enrollment Week opens. Today marks your first morning as an IT Intern, and campus staff count on you to restore all six buildings from zero.',
+            'Two hours left before Enrollment Week! You are our newest IT Intern. Earn all six department wing badges, track that phantom signal, and bring the campus back online.',
       ),
       CutsceneFrame(
-        title: 'ORIENTATION READY',
+        title: 'CHOOSE YOUR FIELD KIT',
         sceneKey: 'white_room_boot',
         speakerName: 'PING (CAMPUS CAT)',
         portraitAsset: 'assets/images/portraits/ping.png',
         caption:
-            'Zero networking background needed. Step into the White Room first to test walking, cables, IP numbers, and Ping before arriving at the Main Gate.',
+            'Meow! Every champion starts from zero. Step into the White Room with me, grab your starter cables, and prove your first link before facing the Main Gate!',
       ),
     ],
   );
@@ -456,20 +456,20 @@ class CampaignStoryData {
     header: 'COLD-CHAIN ALARM',
     frames: [
       CutsceneFrame(
-        title: 'BSIT CORE BACK ONLINE',
+        title: 'FIRST LIGHT RESTORED',
         sceneKey: 'dark_racks',
         speakerName: 'ENGR. MARCO DELA CRUZ',
         portraitAsset: 'assets/images/portraits/marco.png',
         caption:
-            'BSIT-Server answers across the local LAN at 192.168.10.2. Emergency alarms chime from the BFPT Building east across the plaza.',
+            'BSIT-Server answers at 192.168.10.2! Wait, what is that red alert flashing across the plaza from BFPT?',
       ),
       CutsceneFrame(
-        title: 'BFPT COLD STORAGE AT RISK',
+        title: 'COLD STORAGE COUNTDOWN',
         sceneKey: 'bfpt_alarm',
         speakerName: 'PROF. LIZA MAGSAYSAY',
         portraitAsset: 'assets/images/portraits/liza.png',
         caption:
-            'Floodwater corroded our riser uplink! Walk over to BFPT with Mang Tonyo before laboratory chiller samples lose telemetry.',
+            'The storm drowned our riser uplink and someone shut down our sensor port! Rush west to BFPT with Mang Tonyo before chiller samples spoil!',
       ),
     ],
   );
@@ -479,20 +479,20 @@ class CampaignStoryData {
     header: 'HALFWAY SUNRISE',
     frames: [
       CutsceneFrame(
-        title: 'NETWORKING 1 COMPLETE',
+        title: 'NETWORKING 1 CONQUERED',
         sceneKey: 'gate_crowd',
         speakerName: 'MA\'AM ROWENA PASCUAL',
         portraitAsset: 'assets/images/portraits/rowena.png',
         caption:
-            'Physical wiring, `/26` and `/30` subnets, BTLED-R2 static routing, and SSH security are green across the lower campus!',
+            'You crushed the rogue DHCP offer, raised BTLED-R2 from burnt metal, and secured Day 3 with SSH! Half the campus shines bright.',
       ),
       CutsceneFrame(
-        title: 'ENROLLMENT CROWD ARRIVES',
+        title: 'THE ENROLLMENT SURGE',
         sceneKey: 'gate_crowd',
         speakerName: 'ATE CORA VILLANUEVA',
         portraitAsset: 'assets/images/portraits/cora.png',
         caption:
-            'Students fill the Registrar hallway! Head south to split Staff, Student, and Printer traffic with VLANs and 802.1Q trunks.',
+            'Hundreds of students just flooded the Registrar doors! Something bridged their kiosks into staff records. Hurry east before queues collapse!',
       ),
     ],
   );
@@ -502,20 +502,20 @@ class CampaignStoryData {
     header: 'SHADOWS ON THE CORKBOARD',
     frames: [
       CutsceneFrame(
-        title: 'CAMPUS INTERNET AUTHORIZED',
+        title: 'EDGE FIREWALL HELD',
         sceneKey: 'corkboard_threads',
         speakerName: 'DR. ALFONSO REYES',
         portraitAsset: 'assets/images/portraits/alfonso.png',
         caption:
-            'OSPF converges, accounting stays shielded by ACLs, and PAT sends traffic out to the ISP. Every department now reaches the open web.',
+            'OSPF converged, ACL 1 blocked the hijack, and Admin NAT routes to the ISP! Now look at the red strings Kuya Gil pinned to the board.',
       ),
       CutsceneFrame(
-        title: 'FIVE CLUES CONVERGE',
+        title: 'THE TRAIL ENDS IN FACULTY',
         sceneKey: 'corkboard_threads',
         speakerName: 'KUYA GIL',
         portraitAsset: 'assets/images/portraits/gil.png',
         caption:
-            'All five Ghost Clues share vendor OUI `000c.29` and point straight toward the Faculty Building. Bring your logs to Security Operations!',
+            'Every ghost MAC flap, fake DHCP offer, open Wi-Fi beacon, and poisoned route shares OUI 000c.29. The source hides inside Instructor Security Ops!',
       ),
     ],
   );
@@ -525,20 +525,20 @@ class CampaignStoryData {
     header: 'OROQUIETA CAMPUS ONLINE',
     frames: [
       CutsceneFrame(
-        title: 'ROGUE RIG DISCONNECTED',
+        title: 'PHANTOM SIGNAL SILENCED',
         sceneKey: 'corkboard_threads',
         speakerName: 'PROF. ISIDRO NAVARRO',
         portraitAsset: 'assets/images/portraits/isidro.png',
         caption:
-            'The phantom MAC flaps, fake DHCP offers, open Wi-Fi beacon, and stray static route came from an old Capstone test rig left plugged in behind Security Operations.',
+            'You tracked down the rogue Capstone test rig in Security Ops, pulled Fa0/8 offline, and locked Faculty-SW1 with sticky port security!',
       ),
       CutsceneFrame(
-        title: 'FINAL DEFENSE PASSED',
+        title: 'CHAMPION OF THE CAMPUS',
         sceneKey: 'campus_online',
         speakerName: 'ENGR. MARCO DELA CRUZ',
         portraitAsset: 'assets/images/portraits/marco.png',
         caption:
-            'Six buildings restored from raw cables to enterprise OSPF, ACLs, and NAT. Zero dropped packets across BSIT, BFPT, BTLED, Registrar, Admin, and Faculty!',
+            'Six wings, twelve badges, zero dropped packets! Enrollment Week opens on schedule because you built every layer from raw copper to OSPF and NAT.',
       ),
       CutsceneFrame(
         title: 'NETTRACE CAMPUS ENGINEER',
@@ -546,7 +546,7 @@ class CampaignStoryData {
         speakerName: 'PING (CAMPUS CAT)',
         portraitAsset: 'assets/images/portraits/ping.png',
         caption:
-            'Mrrrow! Welcome to the Oroquieta Campus Network Operations team. Keep exploring all 48 rooms or launch Sandbox Mode anytime.',
+            'Mrrrow! From total blackout to Grand Campus Engineer! Keep roaming all 48 rooms, finish every Field Lab, or test wild topologies in Sandbox Mode!',
       ),
     ],
   );
@@ -554,24 +554,24 @@ class CampaignStoryData {
   static const List<DialoguePage> whiteRoomPingDialogue = [
     DialoguePage(
       speakerName: 'PING (CAMPUS CAT)',
-      speakerRole: 'WHITE ROOM ORIENTATION GUIDE',
+      speakerRole: 'YOUR PARTNER GUIDE',
       portraitAsset: 'assets/images/portraits/ping.png',
       text:
-          'Meow! Zero networking background? Good, we start from zero together inside this White Room where nothing can break.',
+          'Meow! Welcome, Partner! Zero networking background? Even better, every pro starts with one cable and one clear goal.',
     ),
     DialoguePage(
       speakerName: 'PING (CAMPUS CAT)',
-      speakerRole: 'EVERYDAY CAMPUS ANALOGIES',
+      speakerRole: 'PLAIN-ENGLISH PRIMER',
       portraitAsset: 'assets/images/portraits/ping.png',
       text:
-          'Think of a Cable like a road, a Switch like a multi-socket power strip, an IPv4 number like a room number, and Ping like knocking on a friend\'s door.',
+          'Picture a Cable as a hallway, a Switch as a power strip, an IPv4 address as a room number, and Ping as knocking to see if someone answers.',
     ),
     DialoguePage(
       speakerName: 'PING (CAMPUS CAT)',
-      speakerRole: 'NEXT STEP: RESTOCK & PRACTICE',
+      speakerRole: 'FIRST TRIAL: PRACTICE RACK',
       portraitAsset: 'assets/images/portraits/ping.png',
       text:
-          'Walk left to the Supply Crate to grab a Straight-Through cord, then open the right Practice Rack to wire Practice-PC to Practice-SW1 and send your first PDU PING!',
+          'Grab a Straight-Through cord from the left Supply Crate, open the Practice Rack on the right, wire Practice-PC to Practice-SW1, and fire your first PDU PING!',
     ),
   ];
 
@@ -808,8 +808,10 @@ class CampaignStoryData {
       layerTag: 'L2 · SWITCH',
       location: 'BSIT Server Room (Fa0/8)',
       title: 'Phantom MAC Flapping',
-      evidence: 'Unknown MAC `000c.2999.bad1` appeared twice on port Fa0/8 before dropping.',
-      plainNote: 'Vendor OUI prefix `000c.29` identifies the rogue hardware source.',
+      evidence:
+          'Unknown MAC `000c.2999.bad1` hijacked port Fa0/8 twice during boot before vanishing into the dark.',
+      plainNote:
+          'Vendor OUI prefix `000c.29` stamps every transmission from this rogue device.',
     ),
     GhostClueSpec(
       id: 'clue_2_dhcp',
@@ -817,8 +819,10 @@ class CampaignStoryData {
       layerTag: 'L3/APP · DHCP',
       location: 'BTLED Teaching Lab (BTLED-PC1)',
       title: 'Rogue Gateway Lease Offer',
-      evidence: 'Unofficial DHCP Offer pointed BTLED-PC1 toward unallocated gateway `192.168.99.254`.',
-      plainNote: 'Something connected to the campus LAN runs an active DHCP server daemon.',
+      evidence:
+          'A hidden DHCP server intercepted BTLED-PC1 and handed out trap gateway `192.168.99.254`.',
+      plainNote:
+          'Someone left an active rogue server listening on the campus trunk.',
     ),
     GhostClueSpec(
       id: 'clue_3_portsec',
@@ -826,8 +830,10 @@ class CampaignStoryData {
       layerTag: 'L2 · SECURITY',
       location: 'Registrar Front Counter',
       title: 'Port Security MAC Violation',
-      evidence: 'Sticky Port Security blocked `000c.2999.bad1` on the kiosk switch wall port.',
-      plainNote: 'The rogue source shares the same hardware address seen in BSIT.',
+      evidence:
+          'Sticky Port Security caught `000c.2999.bad1` trying to spoof a staff kiosk wall jack!',
+      plainNote:
+          'Same phantom MAC as BSIT. It is probing every wing one by one.',
     ),
     GhostClueSpec(
       id: 'clue_4_ssid',
@@ -835,8 +841,10 @@ class CampaignStoryData {
       layerTag: 'L1/L2 · WIRELESS',
       location: 'Admin Conference Room',
       title: 'Hidden Open SSID Beacon',
-      evidence: 'Unapproved open Wi-Fi `FREE_OROQUIETA_TEST` broadcasts matching OUI `000c.29`.',
-      plainNote: 'Spectrum triangulation shows the signal bleeding from the west riser.',
+      evidence:
+          'An unapproved open Wi-Fi named `FREE_OROQUIETA_TEST` pulses with matching OUI `000c.29`.',
+      plainNote:
+          'Signal triangulation points west toward the Instructor Building.',
     ),
     GhostClueSpec(
       id: 'clue_5_route',
@@ -844,8 +852,10 @@ class CampaignStoryData {
       layerTag: 'L3 · ROUTING',
       location: 'Admin Mailroom (WAN Edge)',
       title: 'Poisoned Default Next-Hop',
-      evidence: 'Stray `0.0.0.0/0` route sent outbound packets toward `192.168.99.0/24`.',
-      plainNote: 'Subnet `192.168.99.0/24` matches last semester\'s Capstone test bench inside Security Ops.',
+      evidence:
+          'A stray `0.0.0.0/0` route tried to siphon campus web traffic into `192.168.99.0/24`!',
+      plainNote:
+          'Subnet `192.168.99.0/24` matches an old Capstone rig hidden in Instructor Security Ops.',
     ),
   ];
 

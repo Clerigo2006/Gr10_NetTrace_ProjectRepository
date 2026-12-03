@@ -14,11 +14,17 @@ class CampaignSaveSlot {
     required this.hasConsoleCable,
     required this.savedAtLabel,
     this.mapFolder = 'campus',
+    this.questPhaseName = 'inProgress',
+    this.earnedBadges = const <String>{},
+    this.completedSideQuests = const <String>{},
     this.completedFieldLabs = const <String>{},
+    this.discoveredGhostClues = const <String>{},
+    this.visitedLessonRooms = const <String>{},
+    this.updatedAtMs = 0,
   });
 
   final int slotId;
-  final int chapterIndex; // 0..5 active chapter, 6 = completed campaign
+  final int chapterIndex; // 0..11 active chapter, 12 = completed campaign
   final String chapterTitle;
   final String buildingName;
   final String mapFolder;
@@ -29,7 +35,67 @@ class CampaignSaveSlot {
   final int crossCables;
   final bool hasConsoleCable;
   final String savedAtLabel;
+  final String questPhaseName;
+  final Set<String> earnedBadges;
+  final Set<String> completedSideQuests;
   final Set<String> completedFieldLabs;
+  final Set<String> discoveredGhostClues;
+  final Set<String> visitedLessonRooms;
+  final int updatedAtMs;
+
+  Map<String, dynamic> toJson() => {
+    'slotId': slotId,
+    'chapterIndex': chapterIndex,
+    'chapterTitle': chapterTitle,
+    'buildingName': buildingName,
+    'mapFolder': mapFolder,
+    'playerCol': playerCol,
+    'playerRow': playerRow,
+    'hasSpareRouter': hasSpareRouter,
+    'straightCables': straightCables,
+    'crossCables': crossCables,
+    'hasConsoleCable': hasConsoleCable,
+    'savedAtLabel': savedAtLabel,
+    'questPhaseName': questPhaseName,
+    'earnedBadges': earnedBadges.toList(),
+    'completedSideQuests': completedSideQuests.toList(),
+    'completedFieldLabs': completedFieldLabs.toList(),
+    'discoveredGhostClues': discoveredGhostClues.toList(),
+    'visitedLessonRooms': visitedLessonRooms.toList(),
+    'updatedAtMs': updatedAtMs,
+  };
+
+  factory CampaignSaveSlot.fromJson(Map<String, dynamic> json) {
+    Set<String> readSet(String key) {
+      final raw = json[key];
+      if (raw is Iterable) {
+        return raw.map((e) => e.toString()).toSet();
+      }
+      return <String>{};
+    }
+
+    return CampaignSaveSlot(
+      slotId: (json['slotId'] as num?)?.toInt() ?? 1,
+      chapterIndex: (json['chapterIndex'] as num?)?.toInt() ?? 0,
+      chapterTitle: json['chapterTitle'] as String? ?? 'CH.1: FIRST LIGHT IN BSIT',
+      buildingName: json['buildingName'] as String? ?? 'Main Gate',
+      mapFolder: json['mapFolder'] as String? ?? 'campus',
+      playerCol: (json['playerCol'] as num?)?.toDouble() ?? 59.5,
+      playerRow: (json['playerRow'] as num?)?.toDouble() ?? 94.8,
+      hasSpareRouter: json['hasSpareRouter'] as bool? ?? false,
+      straightCables: (json['straightCables'] as num?)?.toInt() ?? 0,
+      crossCables: (json['crossCables'] as num?)?.toInt() ?? 0,
+      hasConsoleCable: json['hasConsoleCable'] as bool? ?? false,
+      savedAtLabel: json['savedAtLabel'] as String? ?? '',
+      questPhaseName: json['questPhaseName'] as String? ?? 'inProgress',
+      earnedBadges: readSet('earnedBadges'),
+      completedSideQuests: readSet('completedSideQuests'),
+      completedFieldLabs: readSet('completedFieldLabs'),
+      discoveredGhostClues: readSet('discoveredGhostClues'),
+      visitedLessonRooms: readSet('visitedLessonRooms'),
+      updatedAtMs: (json['updatedAtMs'] as num?)?.toInt() ?? 0,
+    );
+  }
 }
 
 class UnlockedLessonNote {
@@ -42,6 +108,20 @@ class UnlockedLessonNote {
   final int chapterNumber;
   final String title;
   final String summary;
+
+  Map<String, dynamic> toJson() => {
+    'chapterNumber': chapterNumber,
+    'title': title,
+    'summary': summary,
+  };
+
+  factory UnlockedLessonNote.fromJson(Map<String, dynamic> json) {
+    return UnlockedLessonNote(
+      chapterNumber: (json['chapterNumber'] as num?)?.toInt() ?? 1,
+      title: json['title'] as String? ?? '',
+      summary: json['summary'] as String? ?? '',
+    );
+  }
 }
 
 /// Shared state for player profile, study scratchpad, audio/motion settings, and campaign saves.
@@ -62,6 +142,9 @@ class NetTraceAppState extends ChangeNotifier {
   final Map<int, CampaignSaveSlot> _saveSlots = {};
   int _activeSaveSlot = 1;
   final List<UnlockedLessonNote> _unlockedLessons = [];
+
+  VoidCallback? onPersistRequested;
+  void Function(int slotId)? onDeleteSlotRequested;
 
   String get fullName => _fullName;
   String get nickname => _nickname;
@@ -99,17 +182,20 @@ class NetTraceAppState extends ChangeNotifier {
   void setActiveSlot(int slotId) {
     _activeSaveSlot = slotId.clamp(1, 3);
     notifyListeners();
+    onPersistRequested?.call();
   }
 
   void writeSaveSlot(CampaignSaveSlot save) {
     _saveSlots[save.slotId] = save;
     _activeSaveSlot = save.slotId;
     notifyListeners();
+    onPersistRequested?.call();
   }
 
   void deleteSaveSlot(int slotId) {
     _saveSlots.remove(slotId);
     notifyListeners();
+    onDeleteSlotRequested?.call(slotId);
   }
 
   void unlockLesson(UnlockedLessonNote note) {
@@ -119,6 +205,7 @@ class NetTraceAppState extends ChangeNotifier {
     if (!exists) {
       _unlockedLessons.add(note);
       notifyListeners();
+      onPersistRequested?.call();
     }
   }
 
@@ -131,6 +218,7 @@ class NetTraceAppState extends ChangeNotifier {
     _nickname = nickname.trim();
     _isGuest = isGuest;
     notifyListeners();
+    onPersistRequested?.call();
   }
 
   void signInAsGuest() {
@@ -143,27 +231,93 @@ class NetTraceAppState extends ChangeNotifier {
   void saveScratchpad(String value) {
     _scratchpadText = value;
     notifyListeners();
+    onPersistRequested?.call();
   }
 
   void setMasterVolume(double value) {
     _masterVolume = value.clamp(0.0, 1.0);
     notifyListeners();
+    onPersistRequested?.call();
   }
 
   void setSfxVolume(double value) {
     _sfxVolume = value.clamp(0.0, 1.0);
     notifyListeners();
+    onPersistRequested?.call();
   }
 
   void setBackgroundMotion(bool enabled) {
     if (_backgroundMotion == enabled) return;
     _backgroundMotion = enabled;
     notifyListeners();
+    onPersistRequested?.call();
   }
 
   void setHighQualityShaders(bool enabled) {
     if (_highQualityShaders == enabled) return;
     _highQualityShaders = enabled;
+    notifyListeners();
+    onPersistRequested?.call();
+  }
+
+  Map<String, dynamic> toAccountSnapshotJson() {
+    return {
+      'fullName': _fullName,
+      'nickname': _nickname,
+      'isGuest': _isGuest,
+      'scratchpadText': _scratchpadText,
+      'masterVolume': _masterVolume,
+      'sfxVolume': _sfxVolume,
+      'backgroundMotion': _backgroundMotion,
+      'highQualityShaders': _highQualityShaders,
+      'activeSaveSlot': _activeSaveSlot,
+      'unlockedLessons': _unlockedLessons.map((e) => e.toJson()).toList(),
+      'saveSlots': {
+        for (final entry in _saveSlots.entries)
+          entry.key.toString(): entry.value.toJson(),
+      },
+    };
+  }
+
+  void applyAccountSnapshotJson(Map<String, dynamic> data) {
+    _fullName = (data['fullName'] as String?)?.trim().isNotEmpty == true
+        ? (data['fullName'] as String).trim()
+        : 'Guest Student';
+    _nickname = (data['nickname'] as String?)?.trim().isNotEmpty == true
+        ? (data['nickname'] as String).trim()
+        : 'GUEST';
+    _isGuest = data['isGuest'] as bool? ?? (_nickname == 'GUEST');
+    _scratchpadText = data['scratchpadText'] as String? ?? '';
+    _masterVolume = (data['masterVolume'] as num?)?.toDouble() ?? 0.80;
+    _sfxVolume = (data['sfxVolume'] as num?)?.toDouble() ?? 0.90;
+    _backgroundMotion = data['backgroundMotion'] as bool? ?? true;
+    _highQualityShaders = data['highQualityShaders'] as bool? ?? true;
+    _activeSaveSlot = ((data['activeSaveSlot'] as num?)?.toInt() ?? 1).clamp(1, 3);
+
+    _unlockedLessons.clear();
+    final rawLessons = data['unlockedLessons'];
+    if (rawLessons is Iterable) {
+      for (final item in rawLessons) {
+        if (item is Map) {
+          _unlockedLessons.add(
+            UnlockedLessonNote.fromJson(Map<String, dynamic>.from(item)),
+          );
+        }
+      }
+    }
+
+    _saveSlots.clear();
+    final rawSlots = data['saveSlots'];
+    if (rawSlots is Map) {
+      for (final entry in rawSlots.entries) {
+        if (entry.value is Map) {
+          final slot = CampaignSaveSlot.fromJson(
+            Map<String, dynamic>.from(entry.value as Map),
+          );
+          _saveSlots[slot.slotId] = slot;
+        }
+      }
+    }
     notifyListeners();
   }
 
@@ -171,6 +325,10 @@ class NetTraceAppState extends ChangeNotifier {
     _fullName = 'Guest Student';
     _nickname = 'GUEST';
     _isGuest = true;
+    _scratchpadText = '';
+    _saveSlots.clear();
+    _unlockedLessons.clear();
+    _activeSaveSlot = 1;
     notifyListeners();
   }
 }
