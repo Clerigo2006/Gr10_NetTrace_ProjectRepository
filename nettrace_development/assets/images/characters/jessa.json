@@ -1,0 +1,218 @@
+{
+  "character": "jessa",
+  "display_name": "Jessa",
+  "role": "Student technician (BFPT Sensor Control Room) - named in room headings only",
+  "frame_size": [
+    48,
+    72
+  ],
+  "columns": 8,
+  "rows": 8,
+  "sheet_size": [
+    384,
+    576
+  ],
+  "anchor_feet": [
+    24,
+    66
+  ],
+  "directions": [
+    "SE",
+    "SW",
+    "NE",
+    "NW",
+    "S",
+    "N",
+    "E",
+    "W"
+  ],
+  "note": "Rows 0-3 (SE, SW, NE, NW) are the original isometric diagonals. Rows 4-7 are the screen cardinals: S faces the camera, N faces away, E is a side profile facing screen-right and W is its horizontal mirror.",
+  "input_to_direction": {
+    "up": "N",
+    "down": "S",
+    "left": "W",
+    "right": "E",
+    "up_right": "NE",
+    "down_right": "SE",
+    "down_left": "SW",
+    "up_left": "NW"
+  },
+  "animations": {
+    "idle_SE": {
+      "row": 0,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_SE": {
+      "row": 0,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    },
+    "idle_SW": {
+      "row": 1,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_SW": {
+      "row": 1,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    },
+    "idle_NE": {
+      "row": 2,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_NE": {
+      "row": 2,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    },
+    "idle_NW": {
+      "row": 3,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_NW": {
+      "row": 3,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    },
+    "idle_S": {
+      "row": 4,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_S": {
+      "row": 4,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    },
+    "idle_N": {
+      "row": 5,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_N": {
+      "row": 5,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    },
+    "idle_E": {
+      "row": 6,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_E": {
+      "row": 6,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    },
+    "idle_W": {
+      "row": 7,
+      "frames": [
+        0,
+        1
+      ],
+      "step_time": 0.7,
+      "loop": true
+    },
+    "walk_W": {
+      "row": 7,
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "step_time": 0.11,
+      "loop": true
+    }
+  }
+}

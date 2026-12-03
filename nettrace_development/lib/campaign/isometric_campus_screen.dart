@@ -1,0 +1,2019 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:flame/game.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:nettrace_development/campaign/campaign_controller.dart';
+import 'package:nettrace_development/campaign/campaign_cutscene_modal.dart';
+import 'package:nettrace_development/campaign/campaign_modals.dart';
+import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
+import 'package:nettrace_development/flame/flame_sprite_registry.dart';
+import 'package:nettrace_development/flame/iso_map_component.dart';
+import 'package:nettrace_development/flame/oroquieta_flame_game.dart';
+import 'package:nettrace_development/flame/world_lighting_fx.dart';
+import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
+import 'package:nettrace_development/state/app_state.dart';
+import 'package:nettrace_development/widget/top_bar_modals.dart';
+
+class IsometricCampusScreen extends StatefulWidget {
+  const IsometricCampusScreen({
+    super.key,
+    this.initialSave,
+  });
+
+  final CampaignSaveSlot? initialSave;
+
+  @override
+  State<IsometricCampusScreen> createState() => _IsometricCampusScreenState();
+}
+
+enum _PauseChoice {
+  resume,
+  tutorial,
+  brief,
+  save,
+  mainMenu,
+}
+
+class _IsometricCampusScreenState extends State<IsometricCampusScreen>
+    with WidgetsBindingObserver, TickerProviderStateMixin {
+  late final OroquietaCampaignController _controller;
+  late final OroquietaFlameGame _flameGame;
+  final FocusNode _keyboardFocus = FocusNode();
+  final Set<LogicalKeyboardKey> _heldKeys = <LogicalKeyboardKey>{};
+
+  String? _notificationText;
+  bool _notificationIsReward = false;
+  Timer? _notificationTimer;
+  late final AnimationController _bannerController;
+  late final Animation<Offset> _bannerSlide;
+  double _doorFadeOpacity = 0.0;
+  bool _doorOpening = false;
+  bool _encounterRunning = false;
+  bool _playingBusArrival = false;
+  bool _kitOpen = false;
+  bool _pauseOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _bannerController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+      reverseDuration: const Duration(milliseconds: 220),
+    );
+    _bannerSlide = Tween<Offset>(
+      begin: const Offset(-1.25, 0.0),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _bannerController,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      ),
+    );
+    _controller = OroquietaCampaignController(
+      initialSave: widget.initialSave,
+      enforceNpcQuestLoop: true,
+    );
+    _flameGame = OroquietaFlameGame(controller: _controller)
+      ..onNpcSightEncounter = _handleSightEncounter
+      ..onLockedDoorApproach = _handleLockedDoorApproach;
+    _controller.addListener(_onControllerChanged);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (widget.initialSave == null) {
+        _flameGame.paused = true;
+        await showCampaignCutsceneModal(
+          context: context,
+          cutscene: CampaignStoryData.cutsceneOpening,
+        );
+        if (!mounted) return;
+        _flameGame.paused = false;
+        _controller.enterWhiteRoomTutorial();
+      } else if (!_controller.inWhiteRoom && _controller.shouldAutoShowIntro()) {
+        _controller.markIntroShown();
+        await _showDialogue(_controller.currentChapter.introDialogue);
+      }
+    });
+  }
+
+  Future<String?> _showDialogue(
+    List<DialoguePage> pages, {
+    String? speakerId,
+  }) {
+    return showCampaignDialogueModal(
+      context: context,
+      pages: pages,
+      defaultSpeakerId: speakerId,
+      anchorForSpeaker: _flameGame.screenHeadForNpc,
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _clearMovementInputs();
+      _flameGame.paused = true;
+    } else if (state == AppLifecycleState.resumed) {
+      if (!_pauseOpen) {
+        _flameGame.paused = false;
+      }
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
+  }
+
+  void _clearMovementInputs() {
+    _heldKeys.clear();
+    _flameGame.keyInput.setZero();
+    _flameGame.moveInput.setZero();
+  }
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _notificationTimer?.cancel();
+    _bannerController.dispose();
+    _clearMovementInputs();
+    _controller.removeListener(_onControllerChanged);
+    _controller.dispose();
+    _flameGame.disposeLightingUniforms();
+    _keyboardFocus.dispose();
+    super.dispose();
+  }
+
+  void _setMoveVector(Offset screenDir) {
+    _flameGame.moveInput.setValues(screenDir.dx, screenDir.dy);
+  }
+
+  void _clearNotificationImmediate() {
+    _notificationTimer?.cancel();
+    _bannerController.reset();
+    if (_notificationText != null) {
+      setState(() => _notificationText = null);
+    }
+  }
+
+  Future<void> _hideSlideNotification() async {
+    _notificationTimer?.cancel();
+    if (!mounted || _notificationText == null) return;
+    await _bannerController.reverse();
+    if (mounted) {
+      setState(() => _notificationText = null);
+    }
+  }
+
+  void _showSlideNotification(String text, {required bool isReward}) {
+    _notificationTimer?.cancel();
+    setState(() {
+      _notificationText = text;
+      _notificationIsReward = isReward;
+    });
+    _bannerController.forward(from: 0.0);
+    _notificationTimer = Timer(const Duration(seconds: 3), () {
+      unawaited(_hideSlideNotification());
+    });
+  }
+
+  void _showToast(String text) =>
+      _showSlideNotification(text, isReward: false);
+
+  void _showRewardBanner(String text) =>
+      _showSlideNotification(text, isReward: true);
+
+  Future<void> _handlePostTaskMentorCheckOutAndHandoff() async {
+    if (_encounterRunning ||
+        !mounted ||
+        !_controller.enforceNpcQuestLoop ||
+        _controller.questPhase != ChapterQuestPhase.readyToTurnIn ||
+        _controller.isCampaignCompleted) {
+      return;
+    }
+
+    _encounterRunning = true;
+    _clearMovementInputs();
+    final String finishedMentorId = _controller.currentChapter.targetNpcId;
+    final String finishedTitle = _controller.currentChapter.title;
+    final mentorInfo = FlameSpriteRegistry.infoFor(finishedMentorId);
+
+    try {
+      // 1. Original task mentor walks over to check on the player and ask if done.
+      await _flameGame.spawnAndApproachMentor(
+        finishedMentorId,
+        emote: '?',
+        emoteColor: HudPalette.green,
+      );
+      if (!mounted) return;
+
+      const String confirmLabel = 'Yes, I am done! Check my fix.';
+      const String deferLabel = 'Not yet, let me double-check.';
+      final picked = await _showDialogue(
+        [
+          DialoguePage(
+            speakerName: mentorInfo.displayName.toUpperCase(),
+            speakerRole: mentorInfo.role.toUpperCase(),
+            portraitAsset: mentorInfo.portraitAsset,
+            text:
+                'Checking in on your work for $finishedTitle! Ready for me to verify the fix?',
+            choices: const [
+              DialogueChoice(
+                label: confirmLabel,
+                isQuestion: false,
+                advancesAfter: true,
+              ),
+              DialogueChoice(
+                label: deferLabel,
+                isQuestion: false,
+                advancesAfter: true,
+              ),
+            ],
+          ),
+        ],
+        speakerId: finishedMentorId,
+      );
+      if (!mounted) return;
+
+      if (picked == deferLabel) {
+        await _flameGame.dismissOrReturnMentor(finishedMentorId);
+        return;
+      }
+
+      // 2. Turn in the completed chapter, celebrate, award badge, and clear NPC.
+      final outcome = _controller.interactWithNpc(finishedMentorId);
+      if (outcome.celebrateNpc) {
+        _flameGame.triggerNpcReaction(
+          finishedMentorId,
+          emote: 'GG!',
+          color: const Color(0xFF22C55E),
+        );
+      }
+      await _showDialogue(outcome.dialoguePages, speakerId: finishedMentorId);
+      if (!mounted) return;
+
+      if (outcome.rewardBanner != null) {
+        _showRewardBanner(outcome.rewardBanner!);
+      }
+      await _flameGame.dismissOrReturnMentor(finishedMentorId);
+      if (!mounted) return;
+
+      if (outcome.playChapterTransition) {
+        await _playTransitionCutsceneIfNeeded();
+        if (!mounted) return;
+      }
+
+      // 3. New NPC arrives with an exclamation mark to offer the next task.
+      if (!_controller.isCampaignCompleted &&
+          _controller.questPhase == ChapterQuestPhase.awaitingAccept) {
+        final nextMentorId = _controller.currentChapter.targetNpcId;
+        _controller.markEncounteredChapter(_controller.chapterIndex);
+        await _flameGame.spawnAndApproachMentor(
+          nextMentorId,
+          emote: '!',
+          emoteColor: HudPalette.amber,
+        );
+        if (!mounted) return;
+
+        final acceptOutcome = _controller.interactWithNpc(nextMentorId);
+        await _showDialogue(
+          acceptOutcome.dialoguePages,
+          speakerId: nextMentorId,
+        );
+        if (!mounted) return;
+
+        if (acceptOutcome.rewardBanner != null) {
+          _showRewardBanner(acceptOutcome.rewardBanner!);
+        }
+        await _flameGame.dismissOrReturnMentor(nextMentorId);
+      }
+    } finally {
+      _flameGame.inputLocked = false;
+      _encounterRunning = false;
+    }
+  }
+
+  Future<void> _triggerAction(ContextActionTarget action) async {
+    _clearMovementInputs();
+    switch (action.kind) {
+      case ContextActionKind.enterDoor:
+        if (action.door != null && !_doorOpening) {
+          final lock = _controller.checkDoorAccess(action.door!);
+          if (lock != null) {
+            if (lock.shouldStartCurrentMission) {
+              _controller.markEncounteredChapter(_controller.chapterIndex);
+              await _runNpcStoryEncounter(
+                lock.guardNpcId,
+                approachFirst: true,
+                isTurnIn: false,
+              );
+            } else {
+              await _runDoorLockWarning(action.door!, lock);
+            }
+            return;
+          }
+          _doorOpening = true;
+          try {
+            final wasWhiteRoom = _controller.inWhiteRoom;
+            await _flameGame.playDoorOpenSequence(action.door!);
+            if (!mounted) return;
+            _clearNotificationImmediate();
+            setState(() => _doorFadeOpacity = 0.88);
+            await Future<void>.delayed(const Duration(milliseconds: 110));
+            if (!mounted) return;
+            _controller.enterDoor(action.door!);
+            _flameGame.restoreDefaultCameraZoom();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                setState(() => _doorFadeOpacity = 0.0);
+              }
+            });
+            if (wasWhiteRoom && !_controller.inWhiteRoom && mounted) {
+              await _playBusDropoffThenWelcome();
+            }
+          } finally {
+            _doorOpening = false;
+            _flameGame.restoreDefaultCameraZoom();
+          }
+        }
+        break;
+
+      case ContextActionKind.restockShelf:
+        _controller.restockFromPartsShelf();
+        unawaited(
+          _flameGame.playObjectInteractFx(
+            kind: ContextActionKind.restockShelf,
+            floatingLabel:
+                _controller.inWhiteRoom ? '+2 STR CABLE' : '+4 STR · +3 XVR',
+          ),
+        );
+        break;
+
+      case ContextActionKind.talkNpc:
+        final npcId = action.npcId ?? 'marco';
+        await _runNpcStoryEncounter(
+          npcId,
+          approachFirst: false,
+          isTurnIn: false,
+        );
+        break;
+
+      case ContextActionKind.inspectRack:
+        await _flameGame.playObjectInteractFx(
+          kind: ContextActionKind.inspectRack,
+        );
+        if (!mounted) return;
+        final donePages = await showRackWorkbenchModal(
+          context: context,
+          controller: _controller,
+          rackId: action.rackId,
+        );
+        if (donePages != null && mounted) {
+          if (donePages.isNotEmpty) {
+            await _handleChapterCompletion(donePages);
+          } else if (_controller.questPhase ==
+              ChapterQuestPhase.readyToTurnIn) {
+            await _handlePostTaskMentorCheckOutAndHandoff();
+          }
+        }
+        break;
+
+      case ContextActionKind.openWorkstation:
+        if (action.deviceId != null) {
+          final dev = _controller.topology.getDevice(action.deviceId!);
+          if (dev != null) {
+            await _flameGame.playObjectInteractFx(
+              kind: ContextActionKind.openWorkstation,
+            );
+            if (!mounted) return;
+            await showDeviceInspectorModal(
+              context: context,
+              topology: _controller.topology,
+              device: dev,
+            );
+            if (!mounted) return;
+            if (_controller.enforceNpcQuestLoop) {
+              if (_controller.questPhase == ChapterQuestPhase.inProgress) {
+                final msg = _controller.verifyCurrentChapterTask();
+                if (msg != null &&
+                    _controller.questPhase ==
+                        ChapterQuestPhase.readyToTurnIn) {
+                  await _handlePostTaskMentorCheckOutAndHandoff();
+                }
+              }
+            } else {
+              final donePages = _controller.tryCompleteCurrentChapter();
+              if (donePages != null) {
+                await _handleChapterCompletion(donePages);
+              }
+            }
+          }
+        }
+        break;
+
+      case ContextActionKind.openFieldLab:
+        final lab = action.fieldLabId != null
+            ? BeginnerFieldLabSpec.byId(action.fieldLabId!)
+            : null;
+        if (lab != null) {
+          final beforeCount = _controller.completedFieldLabs.length;
+          await _flameGame.playObjectInteractFx(
+            kind: ContextActionKind.openFieldLab,
+          );
+          if (!mounted) return;
+          final completed = await showBeginnerFieldLabModal(
+            context: context,
+            controller: _controller,
+            lab: lab,
+          );
+          if (completed == true && mounted) {
+            final newlyDone =
+                _controller.completedFieldLabs.length > beforeCount;
+            if (newlyDone) {
+              _showRewardBanner('FIELD LAB CLEAR: ${lab.rewardLabel.toUpperCase()}');
+            } else {
+              _showToast('${lab.title} PRACTICE COMPLETE.');
+            }
+          }
+        }
+        break;
+    }
+  }
+
+  void _handleSightEncounter(String npcId, {required bool isTurnIn}) {
+    unawaited(
+      _runNpcStoryEncounter(
+        npcId,
+        approachFirst: true,
+        isTurnIn: isTurnIn,
+      ),
+    );
+  }
+
+  void _handleLockedDoorApproach(IsoMapDoor door, DoorLockEvent lock) {
+    if (_encounterRunning || !mounted) return;
+    if (lock.shouldStartCurrentMission) {
+      _controller.markEncounteredChapter(_controller.chapterIndex);
+      unawaited(
+        _runNpcStoryEncounter(
+          lock.guardNpcId,
+          approachFirst: true,
+          isTurnIn: false,
+        ),
+      );
+    } else {
+      unawaited(_runDoorLockWarning(door, lock));
+    }
+  }
+
+  Future<void> _runNpcStoryEncounter(
+    String npcId, {
+    required bool approachFirst,
+    required bool isTurnIn,
+  }) async {
+    if (_encounterRunning || !mounted) return;
+    _encounterRunning = true;
+    _clearMovementInputs();
+    try {
+      if (approachFirst) {
+        await _flameGame.approachPlayerWithNpc(
+          npcId,
+          emote: isTurnIn ? '?' : '!',
+          emoteColor: isTurnIn ? HudPalette.green : HudPalette.amber,
+        );
+        if (!mounted) return;
+      } else {
+        _flameGame.faceNpcTowardPlayer(npcId);
+      }
+
+      final outcome = _controller.interactWithNpc(npcId);
+      if (outcome.celebrateNpc) {
+        _flameGame.triggerNpcReaction(
+          npcId,
+          emote: 'GG!',
+          color: const Color(0xFF22C55E),
+        );
+      }
+      await _showDialogue(outcome.dialoguePages, speakerId: npcId);
+      if (!mounted) return;
+
+      if (outcome.sideQuestToOffer != null) {
+        final passed = await showSideQuestModal(
+          context: context,
+          quest: outcome.sideQuestToOffer!,
+        );
+        if (passed && mounted) {
+          _flameGame.triggerNpcReaction(
+            npcId,
+            emote: 'OK!',
+            color: HudPalette.cyan,
+          );
+          final rewardMsg =
+              _controller.completeSideQuest(outcome.sideQuestToOffer!);
+          await _showDialogue(
+            outcome.sideQuestToOffer!.successPages,
+            speakerId: npcId,
+          );
+          if (mounted) _showRewardBanner(rewardMsg);
+        }
+      } else if (outcome.rewardBanner != null) {
+        _showRewardBanner(outcome.rewardBanner!);
+      }
+
+      if (outcome.playChapterTransition && mounted) {
+        await _playTransitionCutsceneIfNeeded();
+      }
+      if (approachFirst && mounted) {
+        await _flameGame.returnNpcHome(npcId);
+      }
+    } finally {
+      _flameGame.inputLocked = false;
+      _encounterRunning = false;
+    }
+  }
+
+  Future<void> _runDoorLockWarning(
+    IsoMapDoor door,
+    DoorLockEvent lock,
+  ) async {
+    if (_encounterRunning || !mounted) return;
+    _encounterRunning = true;
+    _clearMovementInputs();
+    try {
+      await _flameGame.approachPlayerWithNpc(
+        lock.guardNpcId,
+        emote: '!',
+        emoteColor: const Color(0xFFEF4444),
+      );
+      if (!mounted) return;
+      await _showDialogue(
+        lock.dialoguePages,
+        speakerId: lock.guardNpcId,
+      );
+      if (!mounted) return;
+      _flameGame.nudgePlayerBackFromDoor(door);
+      await _flameGame.returnNpcHome(lock.guardNpcId);
+    } finally {
+      _flameGame.inputLocked = false;
+      _encounterRunning = false;
+    }
+  }
+
+  Future<void> _showGateWelcomeIfNeeded() async {
+    if (_controller.gateWelcomeShown || _encounterRunning || !mounted) return;
+    _encounterRunning = true;
+    _controller.gateWelcomeShown = true;
+    _clearMovementInputs();
+    try {
+      await _flameGame.approachPlayerWithNpc(
+        'gil',
+        emote: '!',
+        emoteColor: HudPalette.amber,
+      );
+      if (!mounted) return;
+      await _showDialogue(
+        CampaignStoryData.buildMainGateGilDialogue(
+          NetTraceAppState.instance.nickname,
+        ),
+        speakerId: 'gil',
+      );
+      if (!mounted) return;
+      await _flameGame.returnNpcHome('gil');
+    } finally {
+      _flameGame.inputLocked = false;
+      _encounterRunning = false;
+    }
+  }
+
+  Future<void> _playBusDropoffThenWelcome() async {
+    if (!mounted) return;
+    _clearMovementInputs();
+    setState(() => _playingBusArrival = true);
+    try {
+      await _flameGame.playBusArrivalAtGateSequence();
+    } finally {
+      if (mounted) {
+        setState(() => _playingBusArrival = false);
+      }
+    }
+    if (!mounted) return;
+    await _showGateWelcomeIfNeeded();
+  }
+
+  Future<void> _arriveAtMainGateWithWelcome() async {
+    _clearMovementInputs();
+    _controller.completeWhiteRoomAndArriveAtGate();
+    setState(() {
+      _doorFadeOpacity = 0.85;
+    });
+    _clearNotificationImmediate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() => _doorFadeOpacity = 0.0);
+      }
+    });
+    await _playBusDropoffThenWelcome();
+  }
+
+  Future<void> _playTransitionCutsceneIfNeeded() async {
+    if (!mounted) return;
+    if (_controller.isCampaignCompleted) {
+      _flameGame.paused = true;
+      await showCampaignCutsceneModal(
+        context: context,
+        cutscene: CampaignStoryData.cutsceneEnding,
+      );
+      if (mounted) _flameGame.paused = false;
+      return;
+    }
+
+    final CutsceneSpec? transitionCutscene = switch (_controller.chapterIndex) {
+      2 => CampaignStoryData.cutsceneAct1Clear,
+      6 => CampaignStoryData.cutsceneAct3Clear,
+      10 => CampaignStoryData.cutsceneAct5Clear,
+      _ => null,
+    };
+    if (transitionCutscene != null) {
+      _flameGame.paused = true;
+      await showCampaignCutsceneModal(
+        context: context,
+        cutscene: transitionCutscene,
+      );
+      if (mounted) _flameGame.paused = false;
+    }
+  }
+
+  Future<void> _handleChapterCompletion(
+    List<DialoguePage> completionPages,
+  ) async {
+    await _showDialogue(completionPages);
+    if (!mounted) return;
+    await _playTransitionCutsceneIfNeeded();
+    if (!mounted) return;
+
+    if (!_controller.enforceNpcQuestLoop &&
+        !_controller.isCampaignCompleted &&
+        _controller.shouldAutoShowIntro()) {
+      _controller.markIntroShown();
+      await _showDialogue(_controller.currentChapter.introDialogue);
+    }
+  }
+
+  static bool _isMoveKey(LogicalKeyboardKey k) {
+    return k == LogicalKeyboardKey.keyW ||
+        k == LogicalKeyboardKey.arrowUp ||
+        k == LogicalKeyboardKey.keyS ||
+        k == LogicalKeyboardKey.arrowDown ||
+        k == LogicalKeyboardKey.keyA ||
+        k == LogicalKeyboardKey.arrowLeft ||
+        k == LogicalKeyboardKey.keyD ||
+        k == LogicalKeyboardKey.arrowRight;
+  }
+
+  void _syncKeyInput() {
+    double dx = 0;
+    double dy = 0;
+    if (_heldKeys.contains(LogicalKeyboardKey.keyW) ||
+        _heldKeys.contains(LogicalKeyboardKey.arrowUp)) {
+      dy -= 1;
+    }
+    if (_heldKeys.contains(LogicalKeyboardKey.keyS) ||
+        _heldKeys.contains(LogicalKeyboardKey.arrowDown)) {
+      dy += 1;
+    }
+    if (_heldKeys.contains(LogicalKeyboardKey.keyA) ||
+        _heldKeys.contains(LogicalKeyboardKey.arrowLeft)) {
+      dx -= 1;
+    }
+    if (_heldKeys.contains(LogicalKeyboardKey.keyD) ||
+        _heldKeys.contains(LogicalKeyboardKey.arrowRight)) {
+      dx += 1;
+    }
+    final len = sqrt(dx * dx + dy * dy);
+    if (len > 0.001) {
+      _flameGame.keyInput.setValues(dx / len, dy / len);
+    } else {
+      _flameGame.keyInput.setZero();
+    }
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    final k = event.logicalKey;
+    if (_isMoveKey(k)) {
+      if (event is KeyDownEvent) {
+        if (_heldKeys.add(k)) {
+          _syncKeyInput();
+        }
+      } else if (event is KeyUpEvent) {
+        if (_heldKeys.remove(k)) {
+          _syncKeyInput();
+        }
+      }
+      return KeyEventResult.handled;
+    }
+    if (_playingBusArrival) {
+      if (event is KeyDownEvent &&
+          (k == LogicalKeyboardKey.escape ||
+              k == LogicalKeyboardKey.space ||
+              k == LogicalKeyboardKey.enter)) {
+        _flameGame.skipBusArrivalSequence();
+      }
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        k == LogicalKeyboardKey.escape &&
+        !_pauseOpen) {
+      _showPauseMenu();
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        (k == LogicalKeyboardKey.keyE || k == LogicalKeyboardKey.space)) {
+      final near = _controller.nearestContextAction;
+      if (near != null) {
+        _triggerAction(near);
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Future<void> _openFieldGuide() async {
+    _clearMovementInputs();
+    final donePages = await showRackWorkbenchModal(
+      context: context,
+      controller: _controller,
+    );
+    if (donePages != null && mounted) {
+      if (donePages.isNotEmpty) {
+        await _handleChapterCompletion(donePages);
+      } else if (_controller.questPhase == ChapterQuestPhase.readyToTurnIn) {
+        await _handlePostTaskMentorCheckOutAndHandoff();
+      }
+    }
+  }
+
+  Future<void> _showPauseMenu() async {
+    if (_pauseOpen) return;
+    setState(() {
+      _pauseOpen = true;
+      _kitOpen = false;
+    });
+    _clearMovementInputs();
+    _flameGame.paused = true;
+
+    _PauseChoice? choice;
+    try {
+      choice = await showDialog<_PauseChoice>(
+        context: context,
+        barrierDismissible: true,
+        builder: (_) => _CampaignPauseDialog(
+          chapterNumber: _controller.currentChapter.number,
+          completed: _controller.isCampaignCompleted,
+          locationLabel: _controller.readableLocationLabel,
+          earnedBadges: _controller.earnedBadges,
+        ),
+      );
+    } finally {
+      _flameGame.paused = false;
+      if (mounted) {
+        setState(() => _pauseOpen = false);
+      }
+    }
+
+    if (!mounted || choice == null || choice == _PauseChoice.resume) return;
+    switch (choice) {
+      case _PauseChoice.resume:
+        break;
+      case _PauseChoice.tutorial:
+        _controller.enterWhiteRoomTutorial();
+        _clearNotificationImmediate();
+        break;
+      case _PauseChoice.brief:
+        await _showDialogue(_controller.currentChapter.introDialogue);
+        break;
+      case _PauseChoice.save:
+        final saved = await showSaveSlotsModal(
+          context: context,
+          isSaveMode: true,
+          activeController: _controller,
+        );
+        if (saved != null && mounted) {
+          _showToast('Saved progress to Slot ${saved.slotId}.');
+        }
+        break;
+      case _PauseChoice.mainMenu:
+        _controller.saveProgress();
+        Navigator.of(context).pop();
+        break;
+    }
+  }
+
+  int get _kitItemCount =>
+      _controller.straightCables +
+      _controller.crossCables +
+      (_controller.hasConsoleCable ? 1 : 0) +
+      (_controller.hasSpareRouter ? 1 : 0);
+
+  @override
+  Widget build(BuildContext context) {
+    final nearAction = _controller.nearestContextAction;
+    final notesUnlocked = NetTraceAppState.instance.unlockedLessons.length;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF070D18),
+      body: Focus(
+        focusNode: _keyboardFocus,
+        autofocus: true,
+        onFocusChange: (hasFocus) {
+          if (!hasFocus) _clearMovementInputs();
+        },
+        onKeyEvent: _handleKeyEvent,
+        child: Stack(
+          children: [
+            // Full-screen Flame open-world campus and 48 rooms (edge-to-edge)
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: GameWidget<OroquietaFlameGame>(
+                  game: _flameGame,
+                  loadingBuilder: (_) => const ColoredBox(
+                    color: Color(0xFF070D18),
+                  ),
+                ),
+              ),
+            ),
+
+            // Full-screen GLSL post-atmosphere (sun god-rays, lantern halo, vignette)
+            Positioned.fill(
+              child: CampusAtmosphereShaderOverlay(
+                uniformsListenable: _flameGame.lightingUniforms,
+              ),
+            ),
+
+            // Brief doorway fade-in overlay on map transitions (edge-to-edge)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _doorFadeOpacity,
+                  duration: const Duration(milliseconds: 160),
+                  child: const ColoredBox(color: Color(0xFF070D18)),
+                ),
+              ),
+            ),
+
+            // Keep HUD controls and popups inside safe display cutouts
+            Positioned.fill(
+              child: SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final wideScreen = constraints.maxWidth >= 720;
+                    return Stack(
+                      children: [
+
+                  // White Room orientation strip (hidden once on campus or indoors)
+                  if (_controller.inWhiteRoom && !_playingBusArrival)
+                    Positioned(
+                      left: 12,
+                      top: 10,
+                      child: _WhiteRoomStepPill(
+                        step: _controller.tutorialStep,
+                        maxWidth:
+                            (constraints.maxWidth * 0.42).clamp(210.0, 270.0),
+                      ),
+                    ),
+
+                  // Top-right unified action dock
+                  if (!_playingBusArrival)
+                    Positioned(
+                      right: 12,
+                      top: 10,
+                      child: _TopRightHudBar(
+                        indoors: _controller.currentMapFolder != 'campus',
+                        inWhiteRoom: _controller.inWhiteRoom,
+                        kitCount: _kitItemCount,
+                        kitOpen: _kitOpen,
+                        notesBadge: '$notesUnlocked/12',
+                        onExitToCampus: _controller.exitToCampus,
+                        onSkipTutorial: _arriveAtMainGateWithWelcome,
+                        onOpenFieldGuide: _openFieldGuide,
+                        onToggleKit: () => setState(() => _kitOpen = !_kitOpen),
+                        onOpenNotes: () {
+                          _clearMovementInputs();
+                          showNoteModal(context);
+                        },
+                        onOpenMenu: _showPauseMenu,
+                      ),
+                    ),
+
+                  if (_playingBusArrival) ...[
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      top: 14,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xDE0B1220),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: HudPalette.cyan,
+                                width: 1.2,
+                              ),
+                            ),
+                            child: const Text(
+                              'ARRIVING AT OROQUIETA CITY CAMPUS GATE',
+                              style: TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: HudPalette.cyan,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.7,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 14,
+                      bottom: 14,
+                      child: GestureDetector(
+                        onTap: _flameGame.skipBusArrivalSequence,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xE60B1220),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                              color: HudPalette.amber,
+                              width: 1.4,
+                            ),
+                          ),
+                          child: const Text(
+                            'SKIP ARRIVAL',
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: HudPalette.amber,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  // Anchored Field Kit cable/router drawer
+                  Positioned(
+                    top: 48,
+                    right: 12,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth - 24,
+                      ),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 150),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        child: _kitOpen
+                            ? _FieldKitDrawer(
+                                key: const ValueKey<String>('kit_drawer_open'),
+                                straightCables: _controller.straightCables,
+                                crossCables: _controller.crossCables,
+                                hasConsoleCable: _controller.hasConsoleCable,
+                                hasSpareRouter: _controller.hasSpareRouter,
+                                onSelectTip: _showToast,
+                              )
+                            : const SizedBox.shrink(
+                                key: ValueKey<String>('kit_drawer_closed'),
+                              ),
+                      ),
+                    ),
+                  ),
+
+                  // Bottom-left low-profile virtual thumbstick
+                  if (!_playingBusArrival)
+                    Positioned(
+                      left: 14,
+                      bottom: 14,
+                      child: RepaintBoundary(
+                        child: _VirtualDPad(
+                          onDirectionChanged: _setMoveVector,
+                        ),
+                      ),
+                    ),
+
+                  // Unified 3-second left slide notification banner (toast + milestones)
+                  if (_notificationText != null)
+                    Positioned(
+                      top: 52,
+                      left: 14,
+                      child: SlideTransition(
+                        position: _bannerSlide,
+                        child: FadeTransition(
+                          opacity: _bannerController,
+                          child: GestureDetector(
+                            onTap: () => unawaited(_hideSlideNotification()),
+                            child: _notificationIsReward
+                                ? _RewardFanfareBanner(text: _notificationText!)
+                                : _ToastNotificationBanner(
+                                    text: _notificationText!,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  // Bottom-right pop-in context action trigger
+                  if (!_playingBusArrival)
+                    Positioned(
+                      right: 14,
+                      bottom: 14,
+                      child: _PopInActionButton(
+                        action: nearAction,
+                        showKeyHint: wideScreen,
+                        onTap: nearAction != null
+                            ? () => _triggerAction(nearAction)
+                            : null,
+                      ),
+                    ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WhiteRoomStepPill extends StatelessWidget {
+  const _WhiteRoomStepPill({
+    required this.step,
+    required this.maxWidth,
+  });
+
+  final int step;
+  final double maxWidth;
+
+  (String, String) _tutorialCopy(int s) {
+    switch (s) {
+      case 0:
+        return ('STEP 1/5 · MOVE', 'Drag stick or WASD to the cyan floor ring.');
+      case 1:
+        return ('STEP 2/5 · MEET PING', 'Walk beside Ping and press TALK TO PING.');
+      case 2:
+        return ('STEP 3/5 · SUPPLIES', 'Grab Straight-Through UTP from the left crate.');
+      case 3:
+        return ('STEP 4/5 · PRACTICE LAB', 'Open Practice Rack, wire PC to SW1, set IP, ping.');
+      default:
+        return ('STEP 5/5 · MAIN GATE', 'Exit through OROQUIETA MAIN GATE at top-center.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (badge, text) = _tutorialCopy(step.clamp(0, 4));
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xDE0B1220),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: HudPalette.cyan, width: 1.2),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              badge,
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: HudPalette.cyan,
+                fontSize: 8,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFFE2E8F0),
+                fontSize: 10,
+                height: 1.2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopRightHudBar extends StatelessWidget {
+  const _TopRightHudBar({
+    required this.indoors,
+    required this.inWhiteRoom,
+    required this.kitCount,
+    required this.kitOpen,
+    required this.notesBadge,
+    required this.onExitToCampus,
+    required this.onSkipTutorial,
+    required this.onOpenFieldGuide,
+    required this.onToggleKit,
+    required this.onOpenNotes,
+    required this.onOpenMenu,
+  });
+
+  final bool indoors;
+  final bool inWhiteRoom;
+  final int kitCount;
+  final bool kitOpen;
+  final String notesBadge;
+  final VoidCallback onExitToCampus;
+  final VoidCallback onSkipTutorial;
+  final VoidCallback onOpenFieldGuide;
+  final VoidCallback onToggleKit;
+  final VoidCallback onOpenNotes;
+  final VoidCallback onOpenMenu;
+
+  static const Color _dividerColor = Color(0xFF1F2E46);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 34,
+      decoration: BoxDecoration(
+        color: const Color(0xDE0B1220),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: const Color(0xFF283A56), width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (inWhiteRoom) ...[
+              _DockSegment(
+                key: const Key('hud_skip_tutorial_btn'),
+                icon: PixelIconKind.exitDoor,
+                label: 'SKIP',
+                accentColor: HudPalette.cyan,
+                onTap: onSkipTutorial,
+              ),
+              Container(width: 1, height: 34, color: _dividerColor),
+            ] else if (indoors) ...[
+              _DockSegment(
+                key: const Key('hud_exit_btn'),
+                icon: PixelIconKind.exitDoor,
+                label: 'EXIT',
+                accentColor: HudPalette.cyan,
+                onTap: onExitToCampus,
+              ),
+              Container(width: 1, height: 34, color: _dividerColor),
+            ],
+            _DockSegment(
+              key: const Key('hud_field_guide_btn'),
+              icon: PixelIconKind.wrench,
+              label: 'FIELD GUIDE',
+              accentColor: HudPalette.amber,
+              fillColor: const Color(0x1FF3A833),
+              onTap: onOpenFieldGuide,
+            ),
+            Container(width: 1, height: 34, color: _dividerColor),
+            _DockSegment(
+              key: const Key('hud_kit_toggle'),
+              icon: PixelIconKind.kitBag,
+              label: '$kitCount',
+              accentColor: kitOpen ? HudPalette.amber : HudPalette.cyan,
+              fillColor: kitOpen ? const Color(0x22F3A833) : null,
+              tooltip: 'Field Kit',
+              onTap: onToggleKit,
+            ),
+            Container(width: 1, height: 34, color: _dividerColor),
+            _DockSegment(
+              key: const Key('hud_notes_btn'),
+              icon: PixelIconKind.notebook,
+              label: notesBadge,
+              accentColor: HudPalette.cyan,
+              tooltip: 'Study Notes',
+              onTap: onOpenNotes,
+            ),
+            Container(width: 1, height: 34, color: _dividerColor),
+            _DockSegment(
+              key: const Key('hud_menu_btn'),
+              icon: PixelIconKind.menu,
+              accentColor: HudPalette.textPrimary,
+              tooltip: 'Pause Menu',
+              onTap: onOpenMenu,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DockSegment extends StatelessWidget {
+  const _DockSegment({
+    super.key,
+    required this.icon,
+    required this.accentColor,
+    required this.onTap,
+    this.label,
+    this.fillColor,
+    this.tooltip,
+  });
+
+  final PixelIconKind icon;
+  final Color accentColor;
+  final VoidCallback onTap;
+  final String? label;
+  final Color? fillColor;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 34,
+        color: fillColor ?? Colors.transparent,
+        padding: EdgeInsets.symmetric(
+          horizontal: label != null ? 9 : 10,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PixelHudIcon(kind: icon, color: accentColor, size: 14),
+            if (label != null) ...[
+              const SizedBox(width: 5),
+              Text(
+                label!,
+                style: TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: accentColor,
+                  fontSize: 8,
+                  fontWeight: FontWeight.w700,
+                  height: 1.0,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    return tooltip != null ? Tooltip(message: tooltip!, child: child) : child;
+  }
+}
+
+class _FieldKitDrawer extends StatelessWidget {
+  const _FieldKitDrawer({
+    super.key,
+    required this.straightCables,
+    required this.crossCables,
+    required this.hasConsoleCable,
+    required this.hasSpareRouter,
+    required this.onSelectTip,
+  });
+
+  final int straightCables;
+  final int crossCables;
+  final bool hasConsoleCable;
+  final bool hasSpareRouter;
+  final ValueChanged<String> onSelectTip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xEB0B1220),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: HudPalette.cyan, width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _KitSlot(
+              icon: PixelIconKind.cableStraight,
+              code: 'STR',
+              count: '$straightCables',
+              active: straightCables > 0,
+              accent: HudPalette.green,
+              onTap: () => onSelectTip(
+                'Straight-Through UTP ($straightCables): PC/Server to Switch port.',
+              ),
+            ),
+            const SizedBox(width: 6),
+            _KitSlot(
+              icon: PixelIconKind.cableCross,
+              code: 'XVR',
+              count: '$crossCables',
+              active: crossCables > 0,
+              accent: HudPalette.amber,
+              onTap: () => onSelectTip(
+                'Cross-Over UTP ($crossCables): connects Switch-to-Switch trunks.',
+              ),
+            ),
+            const SizedBox(width: 6),
+            _KitSlot(
+              icon: PixelIconKind.cableConsole,
+              code: 'CON',
+              count: hasConsoleCable ? 'OK' : '0',
+              active: hasConsoleCable,
+              accent: HudPalette.cyan,
+              onTap: () => onSelectTip(
+                'Rollover Console Cord: configures Cisco 2911/2960 CLI.',
+              ),
+            ),
+            const SizedBox(width: 6),
+            _KitSlot(
+              icon: PixelIconKind.router,
+              code: '2911',
+              count: hasSpareRouter ? '1' : '0',
+              active: hasSpareRouter,
+              accent: HudPalette.blue,
+              onTap: () => onSelectTip(
+                'Spare Cisco 2911 Router: replaces damaged BTLED gateway.',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _KitSlot extends StatelessWidget {
+  const _KitSlot({
+    required this.icon,
+    required this.code,
+    required this.count,
+    required this.active,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final PixelIconKind icon;
+  final String code;
+  final String count;
+  final bool active;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        decoration: BoxDecoration(
+          color: active ? HudPalette.bgSlot : HudPalette.bgSlotMuted,
+          border: Border.all(
+            color: active ? accent : HudPalette.borderDim,
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PixelHudIcon(
+              kind: icon,
+              color: active ? accent : HudPalette.borderSlate,
+              size: 13,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              code,
+              style: TextStyle(
+                fontFamily: 'Silkscreen',
+                color: active ? HudPalette.textPrimary : HudPalette.textMuted,
+                fontSize: 8,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              count,
+              style: TextStyle(
+                fontFamily: 'Silkscreen',
+                color: active ? accent : HudPalette.borderSlate,
+                fontSize: 8,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CampaignPauseDialog extends StatelessWidget {
+  const _CampaignPauseDialog({
+    required this.chapterNumber,
+    required this.completed,
+    required this.locationLabel,
+    required this.earnedBadges,
+  });
+
+  final int chapterNumber;
+  final bool completed;
+  final String locationLabel;
+  final Set<String> earnedBadges;
+
+  @override
+  Widget build(BuildContext context) {
+    final screenH = MediaQuery.of(context).size.height;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(20),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 296,
+          maxHeight: (screenH - 32).clamp(240.0, 420.0),
+        ),
+        child: PixelHudPanel(
+          fillColor: HudPalette.bgCard,
+          borderColor: HudPalette.cyan,
+          glowColor: const Color(0x3338E8FF),
+          notchSize: 4,
+          borderWidth: 2,
+          padding: const EdgeInsets.all(14),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Text(
+                      'PAUSED',
+                      style: TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: HudPalette.cyan,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      color: HudPalette.bgSlot,
+                      child: Text(
+                        completed ? '12/12 CLEAR' : 'CH $chapterNumber/12',
+                        style: const TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: HudPalette.amber,
+                          fontSize: 8,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  locationLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Silkscreen',
+                    color: HudPalette.textMuted,
+                    fontSize: 8,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      'BADGES ${earnedBadges.length}/12',
+                      style: const TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: HudPalette.amber,
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    ...CampaignStoryData.campusBadges.map((b) {
+                      final earned = earnedBadges.contains(b.id);
+                      return Container(
+                        width: 10,
+                        height: 9,
+                        margin: const EdgeInsets.only(right: 3),
+                        decoration: BoxDecoration(
+                          color: earned
+                              ? Color(b.colorValue)
+                              : const Color(0xFF142136),
+                          border: Border.all(
+                            color: earned
+                                ? Colors.white
+                                : const Color(0xFF283A56),
+                            width: 1,
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              _PauseMenuOption(
+                label: 'RESUME',
+                highlight: true,
+                onTap: () => Navigator.of(context).pop(_PauseChoice.resume),
+              ),
+              const SizedBox(height: 8),
+              _PauseMenuOption(
+                label: 'WHITE ROOM TUTORIAL',
+                onTap: () => Navigator.of(context).pop(_PauseChoice.tutorial),
+              ),
+              const SizedBox(height: 8),
+              _PauseMenuOption(
+                label: 'STORY BRIEF',
+                onTap: () => Navigator.of(context).pop(_PauseChoice.brief),
+              ),
+              const SizedBox(height: 8),
+              _PauseMenuOption(
+                label: 'SAVE GAME',
+                onTap: () => Navigator.of(context).pop(_PauseChoice.save),
+              ),
+              const SizedBox(height: 8),
+              _PauseMenuOption(
+                label: 'MAIN MENU',
+                onTap: () => Navigator.of(context).pop(_PauseChoice.mainMenu),
+              ),
+            ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PauseMenuOption extends StatelessWidget {
+  const _PauseMenuOption({
+    required this.label,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: PixelHudPanel(
+        fillColor: highlight ? const Color(0xF017253D) : HudPalette.bgSlot,
+        borderColor: highlight ? HudPalette.amber : HudPalette.borderSlate,
+        notchSize: 3,
+        borderWidth: 1.5,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: highlight ? HudPalette.amber : HudPalette.textPrimary,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PopInActionButton extends StatelessWidget {
+  const _PopInActionButton({
+    required this.action,
+    required this.showKeyHint,
+    required this.onTap,
+  });
+
+  final ContextActionTarget? action;
+  final bool showKeyHint;
+  final VoidCallback? onTap;
+
+  PixelIconKind _iconFor(ContextActionKind kind) {
+    switch (kind) {
+      case ContextActionKind.talkNpc:
+        return PixelIconKind.chat;
+      case ContextActionKind.enterDoor:
+        return PixelIconKind.exitDoor;
+      case ContextActionKind.inspectRack:
+        return PixelIconKind.rack;
+      case ContextActionKind.restockShelf:
+        return PixelIconKind.kitBag;
+      case ContextActionKind.openWorkstation:
+        return PixelIconKind.monitor;
+      case ContextActionKind.openFieldLab:
+        return PixelIconKind.wrench;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 160),
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, anim) {
+        final scale = Tween<double>(begin: 0.92, end: 1.0).animate(anim);
+        return FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(scale: scale, child: child),
+        );
+      },
+      child: action == null
+          ? const SizedBox.shrink(key: ValueKey<String>('idle'))
+          : GestureDetector(
+              key: ValueKey<String>(
+                '${action!.kind.name}:${action!.promptLabel}',
+              ),
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: Container(
+                height: 38,
+                constraints: const BoxConstraints(
+                  minWidth: 132,
+                  maxWidth: 248,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xEB0B1220),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: HudPalette.amber, width: 1.4),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x44F3A833),
+                      blurRadius: 10,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        left: BorderSide(color: HudPalette.amber, width: 3),
+                      ),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 11),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PixelHudIcon(
+                          kind: _iconFor(action!.kind),
+                          color: HudPalette.amber,
+                          size: 15,
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            action!.promptLabel,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: HudPalette.textPrimary,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (showKeyHint) ...[
+                          const SizedBox(width: 7),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF142136),
+                              borderRadius: BorderRadius.circular(2),
+                              border: Border.all(
+                                color: HudPalette.cyan,
+                                width: 1,
+                              ),
+                            ),
+                            child: const Text(
+                              'E',
+                              style: TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: HudPalette.cyan,
+                                fontSize: 7.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+class _VirtualDPad extends StatefulWidget {
+  const _VirtualDPad({required this.onDirectionChanged});
+
+  final ValueChanged<Offset> onDirectionChanged;
+
+  @override
+  State<_VirtualDPad> createState() => _VirtualDPadState();
+}
+
+class _VirtualDPadState extends State<_VirtualDPad> {
+  Offset _knobOffset = Offset.zero;
+  static const double _radius = 39.0;
+
+  void _updateStick(Offset localPos) {
+    const center = Offset(_radius, _radius);
+    final delta = localPos - center;
+    final dist = delta.distance;
+    if (dist < 5) {
+      setState(() => _knobOffset = Offset.zero);
+      widget.onDirectionChanged(Offset.zero);
+      return;
+    }
+    final clampedDist = min(dist, _radius - 15);
+    final norm = delta / dist;
+    setState(() => _knobOffset = norm * clampedDist);
+    widget.onDirectionChanged(norm);
+  }
+
+  void _resetStick() {
+    setState(() => _knobOffset = Offset.zero);
+    widget.onDirectionChanged(Offset.zero);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = _knobOffset != Offset.zero;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onPanStart: (d) => _updateStick(d.localPosition),
+      onPanUpdate: (d) => _updateStick(d.localPosition),
+      onPanEnd: (_) => _resetStick(),
+      onPanCancel: _resetStick,
+      child: SizedBox(
+        width: _radius * 2,
+        height: _radius * 2,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CustomPaint(
+              size: const Size(_radius * 2, _radius * 2),
+              painter: _ThumbstickBasePainter(knobOffset: _knobOffset),
+            ),
+            Transform.translate(
+              offset: _knobOffset,
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: active
+                      ? const Color(0xEB101B2E)
+                      : const Color(0xCC0B1220),
+                  border: Border.all(
+                    color: active ? HudPalette.amber : HudPalette.cyan,
+                    width: 1.8,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: active
+                          ? const Color(0x66F3A833)
+                          : const Color(0x4438E8FF),
+                      blurRadius: 8,
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: active ? HudPalette.amber : HudPalette.cyan,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThumbstickBasePainter extends CustomPainter {
+  const _ThumbstickBasePainter({required this.knobOffset});
+
+  final Offset knobOffset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final outerR = size.width / 2 - 2;
+    final active = knobOffset != Offset.zero;
+
+    canvas.drawCircle(
+      center,
+      outerR,
+      Paint()..color = const Color(0x440B1220),
+    );
+    canvas.drawCircle(
+      center,
+      outerR,
+      Paint()
+        ..color = const Color(0x990B1220)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
+    );
+    canvas.drawCircle(
+      center,
+      outerR - 1.5,
+      Paint()
+        ..color = active ? HudPalette.cyan : const Color(0x8838E8FF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+
+    final pipPaint = Paint()
+      ..color = active ? HudPalette.cyan : const Color(0xAA94A3B8);
+    const double pipR = 1.8;
+    canvas.drawCircle(Offset(center.dx, center.dy - outerR + 7), pipR, pipPaint);
+    canvas.drawCircle(Offset(center.dx, center.dy + outerR - 7), pipR, pipPaint);
+    canvas.drawCircle(Offset(center.dx - outerR + 7, center.dy), pipR, pipPaint);
+    canvas.drawCircle(Offset(center.dx + outerR - 7, center.dy), pipR, pipPaint);
+
+    if (active) {
+      final angle = atan2(knobOffset.dy, knobOffset.dx);
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: outerR - 1.5),
+        angle - 0.45,
+        0.90,
+        false,
+        Paint()
+          ..color = HudPalette.amber
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ThumbstickBasePainter oldDelegate) =>
+      oldDelegate.knobOffset != knobOffset;
+}
+
+class _ToastNotificationBanner extends StatelessWidget {
+  const _ToastNotificationBanner({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 320),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: const Color(0xEB0B1220),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: HudPalette.cyan, width: 1.2),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const PixelHudIcon(
+            kind: PixelIconKind.info,
+            color: HudPalette.cyan,
+            size: 12,
+          ),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: HudPalette.textPrimary,
+                fontSize: 8,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RewardFanfareBanner extends StatelessWidget {
+  const _RewardFanfareBanner({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 420),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xF20B1220),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: HudPalette.amber, width: 1.6),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x55F3A833),
+            blurRadius: 12,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const PixelHudIcon(
+            kind: PixelIconKind.check,
+            color: HudPalette.green,
+            size: 14,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: HudPalette.amber,
+                fontSize: 8.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

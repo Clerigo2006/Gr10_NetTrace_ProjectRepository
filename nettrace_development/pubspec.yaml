@@ -1,0 +1,97 @@
+name: nettrace_development
+description: "NetTrace - Interactive CCNA Networking Adventure Game."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flame: ^1.38.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/background_assets/
+    - assets/logo/
+    - assets/sandbox/
+    - assets/images/campus/
+    - assets/images/characters/
+    - assets/images/cutscenes/
+    - assets/images/portraits/
+    - assets/images/ui/
+    - assets/images/rooms/admin_accounting_office/
+    - assets/images/rooms/admin_conference_room/
+    - assets/images/rooms/admin_hall_1f/
+    - assets/images/rooms/admin_hall_2f/
+    - assets/images/rooms/admin_mailroom/
+    - assets/images/rooms/admin_reyes_office/
+    - assets/images/rooms/admin_security_office/
+    - assets/images/rooms/admin_server_closet/
+    - assets/images/rooms/bfpt_cold_entrance/
+    - assets/images/rooms/bfpt_hall_1f/
+    - assets/images/rooms/bfpt_hall_2f/
+    - assets/images/rooms/bfpt_packaging_lab/
+    - assets/images/rooms/bfpt_processing_floor/
+    - assets/images/rooms/bfpt_qc_lab/
+    - assets/images/rooms/bfpt_repair_workshop/
+    - assets/images/rooms/bfpt_sensor_control/
+    - assets/images/rooms/btled_hall_1f/
+    - assets/images/rooms/btled_hall_2f/
+    - assets/images/rooms/btled_math_lab/
+    - assets/images/rooms/btled_router_workshop/
+    - assets/images/rooms/btled_security_lab/
+    - assets/images/rooms/btled_services_lab/
+    - assets/images/rooms/btled_teaching_lab/
+    - assets/images/rooms/btled_transport_room/
+    - assets/images/rooms/instr_case_lab_a/
+    - assets/images/rooms/instr_case_lab_b/
+    - assets/images/rooms/instr_case_lab_c/
+    - assets/images/rooms/instr_defense_room/
+    - assets/images/rooms/instr_design_studio/
+    - assets/images/rooms/instr_hall_1f/
+    - assets/images/rooms/instr_hall_2f/
+    - assets/images/rooms/instr_security_ops/
+    - assets/images/rooms/it_computer_lab1/
+    - assets/images/rooms/it_console_room/
+    - assets/images/rooms/it_hall_1f/
+    - assets/images/rooms/it_hall_2f/
+    - assets/images/rooms/it_help_desk/
+    - assets/images/rooms/it_model_room/
+    - assets/images/rooms/it_noc_office/
+    - assets/images/rooms/it_server_room/
+    - assets/images/rooms/reg_archive_room/
+    - assets/images/rooms/reg_enrollment_hall/
+    - assets/images/rooms/reg_front_counter/
+    - assets/images/rooms/reg_hall_1f/
+    - assets/images/rooms/reg_hall_2f/
+    - assets/images/rooms/reg_records_room/
+    - assets/images/rooms/reg_server_room/
+    - assets/images/rooms/reg_wiring_closet/
+    - assets/images/rooms/tutorial_white_room/
+    - assets/buttons_icon/submit_button/
+    - assets/buttons_icon/continue_buttons/
+    - assets/buttons_icon/load_game_buttons/
+    - assets/buttons_icon/start_game_buttons/
+    - assets/buttons_icon/sandbox_buttons/
+    - assets/buttons_icon/instructor_mode_buttons/
+    - assets/buttons_icon/header_buttons/
+
+  fonts:
+    - family: Silkscreen
+      fonts:
+        - asset: assets/fonts/Silkscreen-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Silkscreen-Bold.ttf
+          weight: 700
+
+  shaders:
+    - shaders/campus_atmosphere.frag

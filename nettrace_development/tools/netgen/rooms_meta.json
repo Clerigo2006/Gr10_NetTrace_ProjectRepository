@@ -1,0 +1,1350 @@
+{
+ "admin_accounting_office": {
+  "name": "ACCOUNTING OFFICE",
+  "building": "ADMIN",
+  "floor_level": "2F",
+  "owner": "grace",
+  "lesson": "OSPF: neighbors and adjacencies",
+  "grid": [
+   22,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/admin_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "grace",
+    "sprite_id": "grace",
+    "dir": "NW"
+   }
+  ]
+ },
+ "admin_conference_room": {
+  "name": "CONFERENCE ROOM",
+  "building": "ADMIN",
+  "floor_level": "1F",
+  "owner": "jo",
+  "lesson": "Wireless LANs: coverage, SSID, WPA2",
+  "grid": [
+   20,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/admin_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "jo",
+    "sprite_id": "jo",
+    "dir": "SE"
+   }
+  ]
+ },
+ "admin_hall_1f": {
+  "name": "ADMIN BUILDING - 1F LOBBY",
+  "building": "ADMIN",
+  "floor_level": "1F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   24,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/admin_server_closet",
+    "label": "CLOSET",
+    "type": "door"
+   },
+   {
+    "to": "rooms/admin_conference_room",
+    "label": "CONF",
+    "type": "door"
+   },
+   {
+    "to": "rooms/admin_mailroom",
+    "label": "MAIL",
+    "type": "door"
+   },
+   {
+    "to": "campus",
+    "label": "ADMIN",
+    "type": "door"
+   },
+   {
+    "to": "rooms/admin_hall_2f",
+    "label": "ELEVATOR 2F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "admin_hall_2f": {
+  "name": "ADMIN BUILDING - 2F EXECUTIVE CORRIDOR",
+  "building": "ADMIN",
+  "floor_level": "2F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   24,
+   8
+  ],
+  "doors": [
+   {
+    "to": "rooms/admin_accounting_office",
+    "label": "ACCT",
+    "type": "door"
+   },
+   {
+    "to": "rooms/admin_security_office",
+    "label": "SECUR",
+    "type": "door"
+   },
+   {
+    "to": "rooms/admin_reyes_office",
+    "label": "REYES",
+    "type": "door"
+   },
+   {
+    "to": "rooms/admin_hall_1f",
+    "label": "ELEVATOR 1F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "admin_mailroom": {
+  "name": "MAILROOM",
+  "building": "ADMIN",
+  "floor_level": "1F",
+  "owner": "tomas",
+  "lesson": "Static routing: default routes and next hop",
+  "grid": [
+   18,
+   10
+  ],
+  "doors": [
+   {
+    "to": "rooms/admin_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "tomas",
+    "sprite_id": "tomas",
+    "dir": "SW"
+   }
+  ]
+ },
+ "admin_reyes_office": {
+  "name": "DR. REYES' OFFICE",
+  "building": "ADMIN",
+  "floor_level": "2F",
+  "owner": "reyes",
+  "lesson": "Checkpoint 5 - Open the Gates",
+  "grid": [
+   20,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/admin_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "reyes",
+    "sprite_id": "alfonso",
+    "dir": "NW"
+   }
+  ]
+ },
+ "admin_security_office": {
+  "name": "SECURITY OFFICE",
+  "building": "ADMIN",
+  "floor_level": "2F",
+  "owner": "gil",
+  "lesson": "ACLs and NAT/PAT",
+  "grid": [
+   18,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/admin_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "gil",
+    "sprite_id": "gil",
+    "dir": "SW"
+   }
+  ]
+ },
+ "admin_server_closet": {
+  "name": "SERVER CLOSET",
+  "building": "ADMIN",
+  "floor_level": "1F",
+  "owner": "grace",
+  "lesson": "DHCPv4: DORA, scopes and relay",
+  "grid": [
+   10,
+   8
+  ],
+  "doors": [
+   {
+    "to": "rooms/admin_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "grace",
+    "sprite_id": "grace",
+    "dir": "SE"
+   }
+  ]
+ },
+ "bfpt_cold_entrance": {
+  "name": "COLD STORAGE ENTRANCE",
+  "building": "BFPT",
+  "floor_level": "1F",
+  "owner": "liza",
+  "lesson": "Physical layer: signals, media, bandwidth and latency",
+  "grid": [
+   26,
+   9
+  ],
+  "doors": [
+   {
+    "to": "rooms/bfpt_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "liza",
+    "sprite_id": "liza",
+    "dir": "SW"
+   }
+  ]
+ },
+ "bfpt_hall_1f": {
+  "name": "BFPT PLANT - 1F CORRIDOR",
+  "building": "BFPT",
+  "floor_level": "1F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   26,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/bfpt_cold_entrance",
+    "label": "COLD",
+    "type": "door"
+   },
+   {
+    "to": "rooms/bfpt_packaging_lab",
+    "label": "PACK",
+    "type": "door"
+   },
+   {
+    "to": "rooms/bfpt_processing_floor",
+    "label": "PROC",
+    "type": "door"
+   },
+   {
+    "to": "campus",
+    "label": "DOCK",
+    "type": "door"
+   },
+   {
+    "to": "rooms/bfpt_hall_2f",
+    "label": "ELEVATOR 2F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "bfpt_hall_2f": {
+  "name": "BFPT PLANT - 2F GALLERY",
+  "building": "BFPT",
+  "floor_level": "2F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   26,
+   10
+  ],
+  "doors": [
+   {
+    "to": "rooms/bfpt_sensor_control",
+    "label": "SENSOR",
+    "type": "door"
+   },
+   {
+    "to": "rooms/bfpt_repair_workshop",
+    "label": "REPAIR",
+    "type": "door"
+   },
+   {
+    "to": "rooms/bfpt_qc_lab",
+    "label": "QC",
+    "type": "door"
+   },
+   {
+    "to": "rooms/bfpt_hall_1f",
+    "label": "ELEVATOR 1F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "bfpt_packaging_lab": {
+  "name": "PACKAGING LAB",
+  "building": "BFPT",
+  "floor_level": "1F",
+  "owner": "tonyo",
+  "lesson": "UTP cabling, RJ-45, T568A/B and crimping",
+  "grid": [
+   24,
+   9
+  ],
+  "doors": [
+   {
+    "to": "rooms/bfpt_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "tonyo",
+    "sprite_id": "tonyo",
+    "dir": "SE"
+   }
+  ]
+ },
+ "bfpt_processing_floor": {
+  "name": "PROCESSING FLOOR",
+  "building": "BFPT",
+  "floor_level": "1F",
+  "owner": "liza",
+  "lesson": "Data link layer: frames, MAC and duplex",
+  "grid": [
+   22,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/bfpt_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "liza",
+    "sprite_id": "liza",
+    "dir": "SE"
+   }
+  ]
+ },
+ "bfpt_qc_lab": {
+  "name": "QUALITY CONTROL LAB",
+  "building": "BFPT",
+  "floor_level": "2F",
+  "owner": "liza",
+  "lesson": "Checkpoint 2 - Keep the Cold Chain Running",
+  "grid": [
+   20,
+   10
+  ],
+  "doors": [
+   {
+    "to": "rooms/bfpt_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "liza",
+    "sprite_id": "liza",
+    "dir": "SE"
+   }
+  ]
+ },
+ "bfpt_repair_workshop": {
+  "name": "REPAIR WORKSHOP",
+  "building": "BFPT",
+  "floor_level": "2F",
+  "owner": "tonyo",
+  "lesson": "Bottom-up troubleshooting: link lights, cables, duplex",
+  "grid": [
+   22,
+   10
+  ],
+  "doors": [
+   {
+    "to": "rooms/bfpt_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "tonyo",
+    "sprite_id": "tonyo",
+    "dir": "SW"
+   }
+  ]
+ },
+ "bfpt_sensor_control": {
+  "name": "SENSOR CONTROL ROOM",
+  "building": "BFPT",
+  "floor_level": "2F",
+  "owner": "jessa",
+  "lesson": "Switches learn: MAC table, flooding, ARP",
+  "grid": [
+   18,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/bfpt_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "jessa",
+    "sprite_id": "jessa",
+    "dir": "NE"
+   }
+  ]
+ },
+ "btled_hall_1f": {
+  "name": "BTLED BUILDING - 1F CORRIDOR",
+  "building": "BTLED",
+  "floor_level": "1F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   26,
+   10
+  ],
+  "doors": [
+   {
+    "to": "rooms/btled_math_lab",
+    "label": "MATH",
+    "type": "door"
+   },
+   {
+    "to": "rooms/btled_teaching_lab",
+    "label": "TEACH",
+    "type": "door"
+   },
+   {
+    "to": "rooms/btled_router_workshop",
+    "label": "ROUTER",
+    "type": "door"
+   },
+   {
+    "to": "campus",
+    "label": "CAMPUS",
+    "type": "door"
+   },
+   {
+    "to": "rooms/btled_hall_2f",
+    "label": "ELEVATOR 2F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "btled_hall_2f": {
+  "name": "BTLED BUILDING - 2F CORRIDOR",
+  "building": "BTLED",
+  "floor_level": "2F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   26,
+   10
+  ],
+  "doors": [
+   {
+    "to": "rooms/btled_transport_room",
+    "label": "TRANS",
+    "type": "door"
+   },
+   {
+    "to": "rooms/btled_services_lab",
+    "label": "SERV",
+    "type": "door"
+   },
+   {
+    "to": "rooms/btled_security_lab",
+    "label": "SECUR",
+    "type": "door"
+   },
+   {
+    "to": "rooms/btled_hall_1f",
+    "label": "ELEVATOR 1F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "btled_math_lab": {
+  "name": "MATH LAB",
+  "building": "BTLED",
+  "floor_level": "1F",
+  "owner": "jay",
+  "lesson": "Number systems: binary, decimal, hex",
+  "grid": [
+   20,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/btled_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "jay",
+    "sprite_id": "jay",
+    "dir": "NE"
+   }
+  ]
+ },
+ "btled_router_workshop": {
+  "name": "ROUTER WORKSHOP",
+  "building": "BTLED",
+  "floor_level": "1F",
+  "owner": "benjie",
+  "lesson": "Network layer: routers, interfaces, ICMP",
+  "grid": [
+   16,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/btled_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "benjie",
+    "sprite_id": "benjie",
+    "dir": "SE"
+   }
+  ]
+ },
+ "btled_security_lab": {
+  "name": "SECURITY LAB",
+  "building": "BTLED",
+  "floor_level": "2F",
+  "owner": "rowena",
+  "lesson": "Checkpoint 3 - Pass the Class",
+  "grid": [
+   20,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/btled_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "rowena",
+    "sprite_id": "rowena",
+    "dir": "SW"
+   }
+  ]
+ },
+ "btled_services_lab": {
+  "name": "SERVICES LAB",
+  "building": "BTLED",
+  "floor_level": "2F",
+  "owner": "cesar",
+  "lesson": "Application layer: HTTP, DNS, DHCP, FTP, email",
+  "grid": [
+   18,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/btled_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "cesar",
+    "sprite_id": "cesar",
+    "dir": "NE"
+   }
+  ]
+ },
+ "btled_teaching_lab": {
+  "name": "TEACHING LAB",
+  "building": "BTLED",
+  "floor_level": "1F",
+  "owner": "rowena",
+  "lesson": "Subnetting like a classroom game",
+  "grid": [
+   22,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/btled_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "rowena",
+    "sprite_id": "rowena",
+    "dir": "SE"
+   }
+  ]
+ },
+ "btled_transport_room": {
+  "name": "TRANSPORT ROOM",
+  "building": "BTLED",
+  "floor_level": "2F",
+  "owner": "aileen",
+  "lesson": "Transport layer: TCP, UDP and ports",
+  "grid": [
+   22,
+   10
+  ],
+  "doors": [
+   {
+    "to": "rooms/btled_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "aileen",
+    "sprite_id": "aileen",
+    "dir": "NE"
+   }
+  ]
+ },
+ "instr_case_lab_a": {
+  "name": "CASE LAB A",
+  "building": "INSTR",
+  "floor_level": "1F",
+  "owner": "elena",
+  "lesson": "Troubleshooting methods and reading a ticket (Layer by Layer)",
+  "grid": [
+   22,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/instr_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "elena",
+    "sprite_id": "elena",
+    "dir": "SW"
+   }
+  ]
+ },
+ "instr_case_lab_b": {
+  "name": "CASE LAB B",
+  "building": "INSTR",
+  "floor_level": "1F",
+  "owner": "marissa",
+  "lesson": "Switch and VLAN faults: four tickets",
+  "grid": [
+   22,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/instr_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "marissa",
+    "sprite_id": "marissa",
+    "dir": "SE"
+   }
+  ]
+ },
+ "instr_case_lab_c": {
+  "name": "CASE LAB C",
+  "building": "INSTR",
+  "floor_level": "1F",
+  "owner": "marissa",
+  "lesson": "Routing and access faults: OSPF, static route, ACL, NAT",
+  "grid": [
+   24,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/instr_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "marissa",
+    "sprite_id": "marissa",
+    "dir": "SE"
+   }
+  ]
+ },
+ "instr_defense_room": {
+  "name": "DEFENSE ROOM",
+  "building": "INSTR",
+  "floor_level": "2F",
+  "owner": "navarro",
+  "lesson": "Final defense: theory + bring the campus up from clean",
+  "grid": [
+   24,
+   13
+  ],
+  "doors": [
+   {
+    "to": "rooms/instr_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "navarro",
+    "sprite_id": "isidro",
+    "dir": "SE"
+   },
+   {
+    "id": "marco",
+    "sprite_id": "marco",
+    "dir": "NW"
+   }
+  ]
+ },
+ "instr_design_studio": {
+  "name": "DESIGN STUDIO",
+  "building": "INSTR",
+  "floor_level": "2F",
+  "owner": "navarro",
+  "lesson": "Plan a network: requirements, VLSM and cable choices",
+  "grid": [
+   22,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/instr_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "navarro",
+    "sprite_id": "isidro",
+    "dir": "NE"
+   }
+  ]
+ },
+ "instr_hall_1f": {
+  "name": "INSTRUCTOR BUILDING - 1F ATRIUM",
+  "building": "INSTR",
+  "floor_level": "1F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   26,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/instr_case_lab_a",
+    "label": "CASE A",
+    "type": "door"
+   },
+   {
+    "to": "rooms/instr_case_lab_b",
+    "label": "CASE B",
+    "type": "door"
+   },
+   {
+    "to": "rooms/instr_case_lab_c",
+    "label": "CASE C",
+    "type": "door"
+   },
+   {
+    "to": "campus",
+    "label": "FACULTY",
+    "type": "door"
+   },
+   {
+    "to": "rooms/instr_hall_2f",
+    "label": "ELEVATOR 2F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "instr_hall_2f": {
+  "name": "INSTRUCTOR BUILDING - 2F GALLERY",
+  "building": "INSTR",
+  "floor_level": "2F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   22,
+   10
+  ],
+  "doors": [
+   {
+    "to": "rooms/instr_design_studio",
+    "label": "STUDIO",
+    "type": "door"
+   },
+   {
+    "to": "rooms/instr_security_ops",
+    "label": "SEC OPS",
+    "type": "door"
+   },
+   {
+    "to": "rooms/instr_defense_room",
+    "label": "DEFENSE",
+    "type": "door"
+   },
+   {
+    "to": "rooms/instr_hall_1f",
+    "label": "ELEVATOR 1F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "instr_security_ops": {
+  "name": "SECURITY OPERATIONS",
+  "building": "INSTR",
+  "floor_level": "2F",
+  "owner": "gil",
+  "lesson": "The Ghost Hunt: trace the five clues layer by layer",
+  "grid": [
+   20,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/instr_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "gil",
+    "sprite_id": "gil",
+    "dir": "SE"
+   },
+   {
+    "id": "navarro",
+    "sprite_id": "isidro",
+    "dir": "SE"
+   }
+  ]
+ },
+ "it_computer_lab1": {
+  "name": "COMPUTER LAB 1",
+  "building": "IT",
+  "floor_level": "1F",
+  "owner": "dodong",
+  "lesson": "Devices and links: PC, switch, cable, NIC",
+  "grid": [
+   18,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/it_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "dodong",
+    "sprite_id": "dodong",
+    "dir": "SW"
+   }
+  ]
+ },
+ "it_console_room": {
+  "name": "CONSOLE ROOM",
+  "building": "IT",
+  "floor_level": "2F",
+  "owner": "marco",
+  "lesson": "CLI basics: ipconfig, ping, tracert",
+  "grid": [
+   16,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/it_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "marco",
+    "sprite_id": "marco",
+    "dir": "SE"
+   }
+  ]
+ },
+ "it_hall_1f": {
+  "name": "IT BUILDING - 1F HALLWAY",
+  "building": "IT",
+  "floor_level": "1F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   26,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/it_help_desk",
+    "label": "HELP",
+    "type": "door"
+   },
+   {
+    "to": "rooms/it_computer_lab1",
+    "label": "LAB 1",
+    "type": "door"
+   },
+   {
+    "to": "rooms/it_server_room",
+    "label": "SERVER",
+    "type": "door"
+   },
+   {
+    "to": "campus",
+    "label": "CAMPUS",
+    "type": "door"
+   },
+   {
+    "to": "rooms/it_hall_2f",
+    "label": "ELEVATOR 2F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "it_hall_2f": {
+  "name": "IT BUILDING - 2F HALLWAY",
+  "building": "IT",
+  "floor_level": "2F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   26,
+   7
+  ],
+  "doors": [
+   {
+    "to": "rooms/it_model_room",
+    "label": "MODEL",
+    "type": "door"
+   },
+   {
+    "to": "rooms/it_console_room",
+    "label": "CONSOLE",
+    "type": "door"
+   },
+   {
+    "to": "rooms/it_noc_office",
+    "label": "NOC",
+    "type": "door"
+   },
+   {
+    "to": "rooms/it_hall_1f",
+    "label": "ELEVATOR 1F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "it_help_desk": {
+  "name": "HELP DESK LOBBY",
+  "building": "IT",
+  "floor_level": "1F",
+  "owner": "bea",
+  "lesson": "Intro: what is a network, symptoms of the outage",
+  "grid": [
+   18,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/it_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "bea",
+    "sprite_id": "bea",
+    "dir": "SE"
+   }
+  ]
+ },
+ "it_model_room": {
+  "name": "MODEL ROOM",
+  "building": "IT",
+  "floor_level": "2F",
+  "owner": "elena",
+  "lesson": "OSI & TCP/IP models, encapsulation",
+  "grid": [
+   18,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/it_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "elena",
+    "sprite_id": "elena",
+    "dir": "SW"
+   }
+  ]
+ },
+ "it_noc_office": {
+  "name": "NOC OFFICE",
+  "building": "IT",
+  "floor_level": "2F",
+  "owner": "marco",
+  "lesson": "Checkpoint 1 - bring the IT Building network online",
+  "grid": [
+   20,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/it_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "marco",
+    "sprite_id": "marco",
+    "dir": "SE"
+   }
+  ]
+ },
+ "it_server_room": {
+  "name": "SERVER ROOM",
+  "building": "IT",
+  "floor_level": "1F",
+  "owner": "marco",
+  "lesson": "Servers, racks, switches and the dead uplink",
+  "grid": [
+   17,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/it_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "marco",
+    "sprite_id": "marco",
+    "dir": "SE"
+   }
+  ]
+ },
+ "reg_archive_room": {
+  "name": "ARCHIVE ROOM",
+  "building": "REG",
+  "floor_level": "2F",
+  "owner": "cora",
+  "lesson": "Spanning tree and loops",
+  "grid": [
+   22,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/reg_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "cora",
+    "sprite_id": "cora",
+    "dir": "SE"
+   }
+  ]
+ },
+ "reg_enrollment_hall": {
+  "name": "ENROLLMENT HALL",
+  "building": "REG",
+  "floor_level": "2F",
+  "owner": "cora",
+  "lesson": "Checkpoint 4 - Enrollment Day Ready",
+  "grid": [
+   24,
+   13
+  ],
+  "doors": [
+   {
+    "to": "rooms/reg_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "cora",
+    "sprite_id": "cora",
+    "dir": "NE"
+   }
+  ]
+ },
+ "reg_front_counter": {
+  "name": "FRONT COUNTER",
+  "building": "REG",
+  "floor_level": "1F",
+  "owner": "cora",
+  "lesson": "Switch port security",
+  "grid": [
+   20,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/reg_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "cora",
+    "sprite_id": "cora",
+    "dir": "SE"
+   }
+  ]
+ },
+ "reg_hall_1f": {
+  "name": "REGISTRAR - 1F LOBBY",
+  "building": "REG",
+  "floor_level": "1F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   22,
+   10
+  ],
+  "doors": [
+   {
+    "to": "rooms/reg_front_counter",
+    "label": "COUNTER",
+    "type": "door"
+   },
+   {
+    "to": "rooms/reg_records_room",
+    "label": "RECORDS",
+    "type": "door"
+   },
+   {
+    "to": "rooms/reg_wiring_closet",
+    "label": "WIRING",
+    "type": "door"
+   },
+   {
+    "to": "campus",
+    "label": "REGISTR",
+    "type": "door"
+   },
+   {
+    "to": "rooms/reg_hall_2f",
+    "label": "ELEVATOR 2F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "reg_hall_2f": {
+  "name": "REGISTRAR - 2F CORRIDOR",
+  "building": "REG",
+  "floor_level": "2F",
+  "owner": null,
+  "lesson": null,
+  "grid": [
+   24,
+   5
+  ],
+  "doors": [
+   {
+    "to": "rooms/reg_server_room",
+    "label": "SERVER",
+    "type": "door"
+   },
+   {
+    "to": "rooms/reg_archive_room",
+    "label": "ARCHIVE",
+    "type": "door"
+   },
+   {
+    "to": "rooms/reg_enrollment_hall",
+    "label": "ENROLL",
+    "type": "door"
+   },
+   {
+    "to": "rooms/reg_hall_1f",
+    "label": "ELEVATOR 1F",
+    "type": "elevator"
+   }
+  ],
+  "npcs": []
+ },
+ "reg_records_room": {
+  "name": "RECORDS ROOM",
+  "building": "REG",
+  "floor_level": "1F",
+  "owner": "lito",
+  "lesson": "VLANs: Staff, Students, Printers",
+  "grid": [
+   14,
+   12
+  ],
+  "doors": [
+   {
+    "to": "rooms/reg_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "lito",
+    "sprite_id": "lito",
+    "dir": "SE"
+   }
+  ]
+ },
+ "reg_server_room": {
+  "name": "REGISTRAR SERVER ROOM",
+  "building": "REG",
+  "floor_level": "2F",
+  "owner": "vic",
+  "lesson": "Inter-VLAN routing (router-on-a-stick)",
+  "grid": [
+   18,
+   11
+  ],
+  "doors": [
+   {
+    "to": "rooms/reg_hall_2f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "vic",
+    "sprite_id": "vic",
+    "dir": "SE"
+   }
+  ]
+ },
+ "reg_wiring_closet": {
+  "name": "WIRING CLOSET",
+  "building": "REG",
+  "floor_level": "1F",
+  "owner": "vic",
+  "lesson": "Trunks, tagging and the closet switches",
+  "grid": [
+   11,
+   9
+  ],
+  "doors": [
+   {
+    "to": "rooms/reg_hall_1f",
+    "label": "HALL",
+    "type": "door"
+   }
+  ],
+  "npcs": [
+   {
+    "id": "vic",
+    "sprite_id": "vic",
+    "dir": "SW"
+   }
+  ]
+ }
+}

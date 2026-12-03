@@ -1,0 +1,1575 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui';
+import 'package:flame/components.dart';
+import 'package:flame/events.dart';
+import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
+import 'package:nettrace_development/campaign/campaign_controller.dart';
+import 'package:nettrace_development/flame/campus_surroundings.dart';
+import 'package:nettrace_development/flame/flame_sprite_registry.dart';
+import 'package:nettrace_development/flame/iso_map_component.dart';
+import 'package:nettrace_development/flame/world_ambient_fx.dart';
+import 'package:nettrace_development/flame/world_lighting_fx.dart';
+import 'package:nettrace_development/state/app_state.dart';
+
+/// Flutter Flame overworld & multi-room interior renderer using the rebuilt
+/// 120x100 campus, 48 interior rooms, and `nettrace_sprites_v3` cast.
+class OroquietaFlameGame extends FlameGame with TapCallbacks {
+  OroquietaFlameGame({required this.controller});
+
+  final OroquietaCampaignController controller;
+  late final FlameSpriteRegistry registry;
+
+  /// Normalized touch thumbstick and held-key vectors in screen space (`dx`, `dy`),
+  /// stepped at standard walk speed inside `update(dt)`. No run/sprint movement.
+  final Vector2 moveInput = Vector2.zero();
+  final Vector2 keyInput = Vector2.zero();
+
+  void Function(String npcId, {required bool isTurnIn})? onNpcSightEncounter;
+  void Function(IsoMapDoor door, DoorLockEvent lock)? onLockedDoorApproach;
+  bool inputLocked = false;
+
+  IsoMapComponent? _isoMap;
+  _PlayerV3Component? _player;
+  final List<Component> _mapScopedEntities = [];
+  final Map<String, (_NpcV3Component, _QuestMarkerV3)> _temporaryMentors = {};
+  double _baseZoom = 1.0;
+
+  String _loadedFolder = '';
+  bool _switchingMap = false;
+  bool _everLoadedMap = false;
+  bool _playingArrivalCutscene = false;
+  Completer<void>? _mountCompleter;
+  ArrivalBusComponent? _activeArrivalBus;
+  String? _lastBlockedDoorFolder;
+  double _dustCooldown = 0.0;
+  double _prevGx = double.nan;
+  double _prevGy = double.nan;
+
+  final ValueNotifier<CampusLightingUniforms> lightingUniforms =
+      ValueNotifier<CampusLightingUniforms>(const CampusLightingUniforms());
+  double _shaderTime = 0.0;
+  double _shaderSyncAccum = 0.0;
+  double _lastPublishedMode = -1.0;
+  double _lastPublishedOnline = -1.0;
+
+  void disposeLightingUniforms() {
+    lightingUniforms.dispose();
+  }
+
+  @override
+  Color backgroundColor() {
+    if (controller.inWhiteRoom) return const Color(0xFFEAF2FA);
+    if (controller.currentMapFolder == 'campus') return const Color(0xFF4B7F3D);
+    return const Color(0xFF070D18);
+  }
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    registry = FlameSpriteRegistry(images);
+    camera.viewfinder.anchor = Anchor.center;
+    await _mountMap(controller.currentMapFolder);
+  }
+
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    if (size.y > 0) {
+      final zoom = size.y < 360
+          ? 0.90
+          : (size.y > 680 ? (size.y / 520.0).clamp(1.0, 1.15) : 1.0);
+      _baseZoom = zoom;
+      camera.viewfinder.zoom = zoom;
+    }
+  }
+
+  @override
+  void onRemove() {
+    _activeArrivalBus?.finishImmediately();
+    _activeArrivalBus = null;
+    if (_mountCompleter != null && !_mountCompleter!.isCompleted) {
+      _mountCompleter!.complete();
+    }
+    _isoMap?.evictImages(images);
+    super.onRemove();
+  }
+
+  Future<void> _mountMap(String folder) async {
+    _switchingMap = true;
+    final completer = Completer<void>();
+    _mountCompleter = completer;
+    try {
+
+    // Remove previous map & free its atlas textures from GPU memory.
+    final prevMap = _isoMap;
+    if (prevMap != null) {
+      prevMap.removeFromParent();
+      prevMap.evictImages(images);
+      _isoMap = null;
+    }
+    for (final c in _mapScopedEntities) {
+      c.removeFromParent();
+    }
+    _mapScopedEntities.clear();
+    _temporaryMentors.clear();
+
+    final mapComp = IsoMapComponent(folder);
+    _isoMap = mapComp;
+    await world.add(mapComp);
+
+    mapComp.npcSpawns.removeWhere(
+      (sp) => !controller.shouldSpawnNpcInMap(sp.spriteId, folder),
+    );
+    if (folder == 'campus') {
+      final pingIdx = mapComp.npcSpawns.indexWhere(
+        (sp) => FlameSpriteRegistry.infoFor(sp.spriteId).id == 'ping',
+      );
+      if (pingIdx >= 0) {
+        mapComp.npcSpawns[pingIdx] = IsoNpcSpawn(
+          rawId: 'ping_cat',
+          spriteId: 'ping',
+          gx: 62.0,
+          gy: 90.0,
+          dir: 'SW',
+        );
+      }
+    }
+
+    final playerAnims = await registry.loadCharacterAnimations('player');
+    final player = _PlayerV3Component(animationsMap: playerAnims);
+    _player = player;
+    await mapComp.add(player);
+
+    // Spawn all single-home NPCs for this room/campus from `map.json`.
+    for (final sp in mapComp.npcSpawns) {
+      final info = FlameSpriteRegistry.infoFor(sp.spriteId);
+      final anims = await registry.loadCharacterAnimations(info.id);
+      final idleState = FlameSpriteRegistry.idleStateForDir(sp.dir);
+      final worldPos = mapComp.gridToWorld(sp.gx, sp.gy);
+      final prio = mapComp.priorityFor(sp.gx, sp.gy);
+
+      final marker = _QuestMarkerV3(
+        npcId: info.id,
+        baseY: worldPos.y - 68,
+        position: Vector2(worldPos.x, worldPos.y - 68),
+        priority: prio + 3,
+      );
+      final strollTarget = folder == 'campus'
+          ? _campusStrollTargetForNpc(info.id)
+          : null;
+      final npcComp = _NpcV3Component(
+        npcId: info.id,
+        label: info.displayName,
+        animationsMap: anims,
+        initialState: idleState,
+        mapRef: mapComp,
+        spawnRef: sp,
+        marker: marker,
+        gx: sp.gx,
+        gy: sp.gy,
+        strollTarget: strollTarget,
+        position: worldPos,
+        priority: prio,
+      );
+      await mapComp.add(npcComp);
+      await mapComp.add(marker);
+      _mapScopedEntities.add(npcComp);
+      _mapScopedEntities.add(marker);
+    }
+
+    // Door floating labels inside rooms and campus.
+    for (final door in mapComp.doors) {
+      if (door.toFolder == null) continue;
+      final dPos = mapComp.gridToWorld(door.centerX, door.centerY);
+      final sign = _DoorTagComponent(
+        text: door.label.toUpperCase(),
+        position: Vector2(dPos.x, dPos.y - 34),
+        priority: 99995,
+      );
+      await mapComp.add(sign);
+      _mapScopedEntities.add(sign);
+    }
+
+    if (folder == 'campus') {
+      final extGround = CampusSurroundingsGroundComponent(mapRef: mapComp);
+      final extBackProps = CampusSurroundingsPropsComponent(
+        mapRef: mapComp,
+        foreground: false,
+      );
+      final extFrontProps = CampusSurroundingsPropsComponent(
+        mapRef: mapComp,
+        foreground: true,
+      );
+      await mapComp.addAll([extGround, extBackProps, extFrontProps]);
+      _mapScopedEntities.addAll([extGround, extBackProps, extFrontProps]);
+    }
+
+    final shadows = IsoWorldShadowLayer(
+      mapRef: mapComp,
+      isCampus: folder == 'campus',
+    );
+    await mapComp.add(shadows);
+    _mapScopedEntities.add(shadows);
+
+    final ambient = IsoMapAmbientOverlayComponent(
+      mapRef: mapComp,
+      isCampus: folder == 'campus',
+      isRoomOnline: () =>
+          controller.isZoneRepaired(controller.zoneForFolder(folder)),
+    );
+    await mapComp.add(ambient);
+    _mapScopedEntities.add(ambient);
+
+    final bloom = IsoWorldBloomLayer(
+      mapRef: mapComp,
+      isCampus: folder == 'campus',
+      isRoomOnline: () =>
+          controller.isZoneRepaired(controller.zoneForFolder(folder)),
+    );
+    await mapComp.add(bloom);
+    _mapScopedEntities.add(bloom);
+
+    _loadedFolder = folder;
+    if (mapComp.blocked(controller.playerCol, controller.playerRow)) {
+      final fallback = mapComp.playerStartCoord;
+      if (fallback != null) {
+        controller.playerCol = fallback[0];
+        controller.playerRow = fallback[1];
+      }
+    }
+    controller.attachActiveMap(mapComp);
+    _lastBlockedDoorFolder = null;
+    _prevGx = double.nan;
+    _prevGy = double.nan;
+    _syncPlayerInMap(0);
+
+    camera.follow(player, snap: true);
+    _everLoadedMap = true;
+    _switchingMap = false;
+    _publishLightingUniforms(force: true);
+    if (!completer.isCompleted) {
+      completer.complete();
+    }
+    } finally {
+      _switchingMap = false;
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    }
+  }
+
+  @override
+  void update(double dt) {
+    if (_switchingMap) {
+      super.update(dt);
+      return;
+    }
+
+    if (_loadedFolder != controller.currentMapFolder) {
+      super.update(dt);
+      _mountMap(controller.currentMapFolder);
+      return;
+    }
+
+    // Step movement and sync player + camera BEFORE super.update(dt) so the
+    // camera locks onto the current frame position with zero 1-frame lag.
+    if (!inputLocked) {
+      final inputX = moveInput.x + keyInput.x;
+      final inputY = moveInput.y + keyInput.y;
+      if (inputX.abs() > 0.001 || inputY.abs() > 0.001) {
+        final stepDt = dt.clamp(0.0, 0.05);
+        var dCol = inputX + inputY;
+        var dRow = inputY - inputX;
+        final len = math.sqrt(dCol * dCol + dRow * dRow);
+        if (len > 0.001) {
+          const walkSpeedTilesPerSec = 4.8;
+          final dist = walkSpeedTilesPerSec * stepDt;
+          dCol = (dCol / len) * dist;
+          dRow = (dRow / len) * dist;
+          controller.movePlayerStep(dCol, dRow);
+        }
+      }
+    }
+
+    if (!_playingArrivalCutscene) {
+      _syncPlayerInMap(dt);
+    }
+    _syncQuestMarkers();
+    _checkLockedDoorProximity();
+    _tickLightingUniforms(dt);
+    super.update(dt);
+  }
+
+  void _tickLightingUniforms(double dt) {
+    if (!NetTraceAppState.instance.highQualityShaders) return;
+    final double step = dt.clamp(0.0, 0.05);
+    _shaderTime += NetTraceAppState.instance.backgroundMotion ? step : step * 0.25;
+    _shaderSyncAccum += step;
+    final double mode = _lightingModeForFolder(_loadedFolder);
+    final double online = controller.isZoneRepaired(
+      controller.zoneForFolder(_loadedFolder),
+    )
+        ? 1.0
+        : 0.0;
+    if (_shaderSyncAccum >= 0.033 ||
+        mode != _lastPublishedMode ||
+        online != _lastPublishedOnline) {
+      _publishLightingUniforms();
+    }
+  }
+
+  double _lightingModeForFolder(String folder) {
+    if (folder == 'campus') return 0.0;
+    if (folder == 'rooms/tutorial_white_room') return 2.0;
+    return 1.0;
+  }
+
+  void _publishLightingUniforms({bool force = false}) {
+    _shaderSyncAccum = 0.0;
+    final String activeFolder =
+        _loadedFolder.isNotEmpty ? _loadedFolder : controller.currentMapFolder;
+    final double mode = _lightingModeForFolder(activeFolder);
+    final double online = controller.isZoneRepaired(
+      controller.zoneForFolder(activeFolder),
+    )
+        ? 1.0
+        : 0.0;
+    if (!force && !NetTraceAppState.instance.highQualityShaders) return;
+    _lastPublishedMode = mode;
+    _lastPublishedOnline = online;
+
+    final Vector2 cam = camera.viewfinder.position;
+    final Offset camOffset = Offset(cam.x / 640.0, cam.y / 640.0);
+    Offset playerUv = const Offset(0.5, 0.5);
+    final _PlayerV3Component? p = _player;
+    if (p != null && size.x > 1.0 && size.y > 1.0) {
+      final double zoom = camera.viewfinder.zoom;
+      final double sx = size.x * 0.5 + (p.position.x - cam.x) * zoom;
+      final double sy = size.y * 0.5 + ((p.position.y - 28.0) - cam.y) * zoom;
+      playerUv = Offset(
+        (sx / size.x).clamp(0.1, 0.9),
+        (sy / size.y).clamp(0.1, 0.9),
+      );
+    }
+
+    lightingUniforms.value = CampusLightingUniforms(
+      time: _shaderTime,
+      mode: mode,
+      online: online,
+      camOffset: camOffset,
+      playerUv: playerUv,
+    );
+  }
+
+  void _syncPlayerInMap(double dt) {
+    final mapComp = _isoMap;
+    final p = _player;
+    if (mapComp == null || !mapComp.isLoadedMap || p == null) return;
+
+    if (_dustCooldown > 0) {
+      _dustCooldown = math.max(0.0, _dustCooldown - dt);
+    }
+
+    final gx = controller.playerCol;
+    final gy = controller.playerRow;
+    if (_prevGx == gx && _prevGy == gy) {
+      p.tickIdleHold(dt);
+      return;
+    }
+
+    final dGx = _prevGx.isNaN ? 0.0 : gx - _prevGx;
+    final dGy = _prevGy.isNaN ? 0.0 : gy - _prevGy;
+    _prevGx = gx;
+    _prevGy = gy;
+
+    final worldPos = mapComp.gridToWorld(gx, gy);
+    p.position.setFrom(worldPos);
+    camera.viewfinder.position.setFrom(worldPos);
+    final newPrio = mapComp.priorityFor(gx, gy);
+    if (p.priority != newPrio) {
+      p.priority = newPrio;
+    }
+    p.updateDirectionAndMotion(dGx, dGy);
+
+    if (dt > 0 &&
+        controller.currentMapFolder == 'campus' &&
+        NetTraceAppState.instance.backgroundMotion &&
+        _dustCooldown <= 0 &&
+        (dGx.abs() > 0.002 || dGy.abs() > 0.002)) {
+      _dustCooldown = 0.24;
+      mapComp.add(FootstepDustComponent(position: Vector2(worldPos.x, worldPos.y - 2)));
+    }
+
+    final playerBox = Rect.fromLTWH(worldPos.x - 24, worldPos.y - 66, 48, 72);
+    mapComp.setPlayer(gx, gy, playerBox);
+  }
+
+  void _syncQuestMarkers() {
+    for (final comp in _mapScopedEntities) {
+      if (comp is _QuestMarkerV3) {
+        final kind = controller.markerKindForNpc(comp.npcId);
+        comp.kind = kind;
+        if (inputLocked ||
+            _switchingMap ||
+            controller.inWhiteRoom ||
+            controller.isCampaignCompleted ||
+            !controller.gateWelcomeShown) {
+          continue;
+        }
+        final isAccept = kind == QuestMarkerKind.mainAccept &&
+            !controller.hasEncounteredChapter(controller.chapterIndex);
+        final isTurnIn = kind == QuestMarkerKind.mainTurnIn &&
+            !controller.hasTurnInEncounteredChapter(controller.chapterIndex);
+        if (isAccept || isTurnIn) {
+          final npc = _findNpcComponent(comp.npcId);
+          if (npc != null) {
+            final dx = controller.playerCol - npc.gx;
+            final dy = controller.playerRow - npc.gy;
+            if (dx * dx + dy * dy <= 3.6 * 3.6) {
+              if (isAccept) {
+                controller.markEncounteredChapter(controller.chapterIndex);
+              } else {
+                controller.markTurnInEncounteredChapter(controller.chapterIndex);
+              }
+              onNpcSightEncounter?.call(npc.npcId, isTurnIn: isTurnIn);
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  static (double, double)? _campusStrollTargetForNpc(String npcId) {
+    switch (npcId) {
+      case 'joshua':
+        return (61.5, 79.0);
+      case 'hazel':
+        return (64.8, 70.5);
+      case 'ryan':
+        return (63.0, 44.5);
+      case 'troy':
+        return (52.5, 21.5);
+      case 'jerome':
+        return (48.0, 25.5);
+      case 'ivan':
+        return (50.2, 68.5);
+      default:
+        return null;
+    }
+  }
+
+  _NpcV3Component? _findNpcComponent(String? npcId) {
+    if (npcId == null) return null;
+    final targetId = npcId.toLowerCase();
+    final temp = _temporaryMentors[targetId];
+    if (temp != null) return temp.$1;
+    for (final comp in _mapScopedEntities) {
+      if (comp is _NpcV3Component && comp.npcId == targetId) {
+        return comp;
+      }
+    }
+    return null;
+  }
+
+  /// True when `npcId` has a permanent home station on the currently loaded map.
+  bool hasPermanentNpc(String npcId) {
+    final targetId = npcId.toLowerCase();
+    for (final comp in _mapScopedEntities) {
+      if (comp is _NpcV3Component &&
+          comp.npcId == targetId &&
+          !_temporaryMentors.containsKey(targetId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Plays a doorway swing-open effect and slight zoom-in before map swap.
+  Future<void> playDoorOpenSequence(IsoMapDoor door) async {
+    final mapComp = _isoMap;
+    if (mapComp == null || !isMounted || _switchingMap) return;
+    inputLocked = true;
+    final doorWorld = mapComp.gridToWorld(door.centerX, door.centerY);
+    _player?.faceToward(doorWorld);
+    final doorFx = _DoorOpenEffectComponent(
+      position: Vector2(doorWorld.x, doorWorld.y - 10),
+      priority: 99997,
+    );
+    await mapComp.add(doorFx);
+    const int steps = 8;
+    for (int i = 1; i <= steps; i++) {
+      if (!isMounted || _isoMap != mapComp) break;
+      final t = i / steps;
+      camera.viewfinder.zoom = _baseZoom * (1.0 + 0.09 * t);
+      await Future<void>.delayed(const Duration(milliseconds: 28));
+    }
+    doorFx.removeFromParent();
+  }
+
+  void restoreDefaultCameraZoom() {
+    camera.viewfinder.zoom = _baseZoom;
+    inputLocked = false;
+  }
+
+  /// Ensures `npcId` is present near the player (spawning temporarily from a
+  /// nearby doorway if stationed elsewhere) and walks over face-to-face.
+  Future<void> spawnAndApproachMentor(
+    String npcId, {
+    String emote = '?',
+    Color emoteColor = const Color(0xFF22C55E),
+  }) async {
+    final id = npcId.toLowerCase();
+    if (_findNpcComponent(id) != null) {
+      await approachPlayerWithNpc(
+        id,
+        emote: emote,
+        emoteColor: emoteColor,
+      );
+      return;
+    }
+
+    final mapComp = _isoMap;
+    if (mapComp == null || !isMounted || _switchingMap) return;
+    inputLocked = true;
+
+    double spawnGx = controller.playerCol;
+    double spawnGy = controller.playerRow + 2.6;
+    if (mapComp.doors.isNotEmpty) {
+      IsoMapDoor nearest = mapComp.doors.first;
+      double bestDist = double.infinity;
+      for (final d in mapComp.doors) {
+        final dx = d.centerX - controller.playerCol;
+        final dy = d.centerY - controller.playerRow;
+        final dist = dx * dx + dy * dy;
+        if (dist < bestDist) {
+          bestDist = dist;
+          nearest = d;
+        }
+      }
+      spawnGx = nearest.centerX;
+      spawnGy = nearest.centerY;
+    }
+
+    final info = FlameSpriteRegistry.infoFor(id);
+    final anims = await registry.loadCharacterAnimations(id);
+    final startWorld = mapComp.gridToWorld(spawnGx, spawnGy);
+    final prio = mapComp.priorityFor(spawnGx, spawnGy);
+    final marker = _QuestMarkerV3(
+      npcId: id,
+      baseY: startWorld.y - 68,
+      position: Vector2(startWorld.x, startWorld.y - 68),
+      priority: prio + 3,
+    )..kind = emote == '?'
+        ? QuestMarkerKind.mainTurnIn
+        : QuestMarkerKind.mainAccept;
+
+    final npcComp = _NpcV3Component(
+      npcId: id,
+      label: info.displayName,
+      animationsMap: anims,
+      initialState: IsoCharAnimState.idleS,
+      mapRef: mapComp,
+      spawnRef: IsoNpcSpawn(
+        rawId: id,
+        spriteId: id,
+        gx: spawnGx,
+        gy: spawnGy,
+        dir: 'S',
+      ),
+      marker: marker,
+      gx: spawnGx,
+      gy: spawnGy,
+      position: startWorld,
+      priority: prio,
+    );
+
+    _temporaryMentors[id] = (npcComp, marker);
+    await mapComp.add(npcComp);
+    await mapComp.add(marker);
+
+    await approachPlayerWithNpc(
+      id,
+      emote: emote,
+      emoteColor: emoteColor,
+    );
+  }
+
+  /// Returns a permanent NPC to their post or walks out and removes a visitor.
+  Future<void> dismissOrReturnMentor(String npcId) async {
+    final id = npcId.toLowerCase();
+    final temp = _temporaryMentors[id];
+    if (temp == null) {
+      await returnNpcHome(id);
+      return;
+    }
+    final (npc, marker) = temp;
+    if (isMounted && !_switchingMap && _isoMap == npc.mapRef) {
+      await npc.walkToGrid(
+        npc.homeGx,
+        npc.homeGy,
+        endFacing: npc.homeIdleState,
+        timeout: const Duration(milliseconds: 950),
+      );
+    }
+    _temporaryMentors.remove(id);
+    npc.removeFromParent();
+    marker.removeFromParent();
+    inputLocked = false;
+  }
+
+  /// Plays the animated bus ride -> Main Gate drop-off -> walk into campus
+  /// right after completing or skipping the White Room tutorial.
+  Future<void> playBusArrivalAtGateSequence() async {
+    if (!isMounted || !_everLoadedMap || _playingArrivalCutscene) return;
+
+    if (_switchingMap && _mountCompleter != null) {
+      await _mountCompleter!.future;
+    } else if (_loadedFolder != 'campus') {
+      await _mountMap('campus');
+    }
+    if (!isMounted ||
+        _loadedFolder != 'campus' ||
+        _isoMap == null ||
+        _player == null) {
+      return;
+    }
+
+    final mapComp = _isoMap!;
+    final p = _player!;
+    _playingArrivalCutscene = true;
+    inputLocked = true;
+    p.hiddenInBus = true;
+
+    const double dropGx = 59.5;
+    const double dropGy = 99.6;
+    const double endGx = 59.5;
+    const double endGy = 94.8;
+    double stepDustAccum = 0.0;
+
+    final doneCompleter = Completer<void>();
+    final bus = ArrivalBusComponent(
+      mapRef: mapComp,
+      onFrameUpdate: (busGx, walkT, inWalkPhase) {
+        if (!isMounted || _isoMap != mapComp) return;
+        if (!inWalkPhase) {
+          if (p.hiddenInBus) {
+            final busCam = mapComp.gridToWorld(busGx + 1.1, 100.4);
+            p.position.setFrom(busCam);
+            camera.viewfinder.position.setFrom(busCam);
+          }
+          return;
+        }
+        final gx = dropGx + (endGx - dropGx) * walkT;
+        final gy = dropGy + (endGy - dropGy) * walkT;
+        final worldPos = mapComp.gridToWorld(gx, gy);
+        p.position.setFrom(worldPos);
+        camera.viewfinder.position.setFrom(worldPos);
+        p.priority = mapComp.priorityFor(gx, gy);
+        p.updateDirectionAndMotion(0.0, -1.0);
+        mapComp.setPlayer(
+          gx,
+          gy,
+          Rect.fromLTWH(worldPos.x - 24, worldPos.y - 66, 48, 72),
+        );
+        controller.playerCol = gx;
+        controller.playerRow = gy;
+        _prevGx = gx;
+        _prevGy = gy;
+        stepDustAccum += 0.016;
+        if (NetTraceAppState.instance.backgroundMotion &&
+            stepDustAccum >= 0.22) {
+          stepDustAccum = 0.0;
+          mapComp.add(
+            FootstepDustComponent(position: Vector2(worldPos.x, worldPos.y - 2)),
+          );
+        }
+      },
+      onDropOff: () {
+        if (!isMounted || _isoMap != mapComp) return;
+        p.hiddenInBus = false;
+        final worldPos = mapComp.gridToWorld(dropGx, dropGy);
+        p.position.setFrom(worldPos);
+        camera.viewfinder.position.setFrom(worldPos);
+        p.priority = mapComp.priorityFor(dropGx, dropGy);
+        p.updateDirectionAndMotion(0.0, -1.0);
+        p.tickIdleHold(0.20);
+        controller.playerCol = dropGx;
+        controller.playerRow = dropGy;
+        _prevGx = dropGx;
+        _prevGy = dropGy;
+        if (NetTraceAppState.instance.backgroundMotion) {
+          mapComp.add(
+            FootstepDustComponent(position: Vector2(worldPos.x, worldPos.y - 2)),
+          );
+        }
+      },
+      onWalkComplete: () {
+        if (!doneCompleter.isCompleted) {
+          doneCompleter.complete();
+        }
+      },
+    );
+
+    _activeArrivalBus = bus;
+    // Start camera at approaching bus on highway before first frame draws
+    final startPos = mapComp.gridToWorld(bus.startGx + 1.1, 100.4);
+    p.position.setFrom(startPos);
+    camera.viewfinder.position.setFrom(startPos);
+    await mapComp.add(bus);
+    _mapScopedEntities.add(bus);
+
+    try {
+      await doneCompleter.future;
+    } finally {
+      _activeArrivalBus = null;
+      p.hiddenInBus = false;
+      controller.playerCol = endGx;
+      controller.playerRow = endGy;
+      _prevGx = double.nan;
+      _prevGy = double.nan;
+      _playingArrivalCutscene = false;
+      _syncPlayerInMap(0);
+      p.faceToward(mapComp.gridToWorld(endGx, endGy - 3.0));
+    }
+  }
+
+  void skipBusArrivalSequence() {
+    _activeArrivalBus?.finishImmediately();
+  }
+
+  /// Alerts `npcId`, walks them over to the player, and turns both face-to-face.
+  Future<void> approachPlayerWithNpc(
+    String npcId, {
+    String emote = '!',
+    Color emoteColor = const Color(0xFFF3A833),
+  }) async {
+    final npc = _findNpcComponent(npcId);
+    if (npc == null || _switchingMap || _isoMap == null) return;
+
+    inputLocked = true;
+    if (_player != null) {
+      npc.faceToward(_player!.position);
+    }
+    npc.triggerReaction(emote, emoteColor, bounce: false);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (!isMounted || _switchingMap) {
+      inputLocked = false;
+      return;
+    }
+
+    final dx = npc.gx - controller.playerCol;
+    final dy = npc.gy - controller.playerRow;
+    final dist = math.sqrt(dx * dx + dy * dy);
+    if (dist > 1.55) {
+      final stopGx = controller.playerCol + (dx / dist) * 1.35;
+      final stopGy = controller.playerRow + (dy / dist) * 1.35;
+      await npc.walkToGrid(stopGx, stopGy);
+    }
+    if (_player != null) {
+      npc.faceToward(_player!.position);
+      _player!.faceToward(npc.position);
+    }
+  }
+
+  /// Walks `npcId` back to their fixed post and unlocks player movement.
+  Future<void> returnNpcHome(String npcId) async {
+    final npc = _findNpcComponent(npcId);
+    if (npc != null && isMounted && !_switchingMap) {
+      await npc.walkToGrid(
+        npc.homeGx,
+        npc.homeGy,
+        endFacing: npc.homeIdleState,
+      );
+    }
+    inputLocked = false;
+  }
+
+  void _checkLockedDoorProximity() {
+    if (inputLocked ||
+        _switchingMap ||
+        controller.inWhiteRoom ||
+        controller.currentMapFolder != 'campus') {
+      return;
+    }
+    final nearDoor = _isoMap?.doorNear(
+      controller.playerCol,
+      controller.playerRow,
+      margin: 1.15,
+    );
+    if (nearDoor == null || nearDoor.toFolder != _lastBlockedDoorFolder) {
+      _lastBlockedDoorFolder = null;
+    }
+    if (nearDoor == null ||
+        nearDoor.toFolder == null ||
+        nearDoor.toFolder == _lastBlockedDoorFolder) {
+      return;
+    }
+    final lock = controller.checkDoorAccess(nearDoor);
+    if (lock == null) return;
+    _lastBlockedDoorFolder = nearDoor.toFolder;
+    onLockedDoorApproach?.call(nearDoor, lock);
+  }
+
+  /// Steps the player back from a sealed doorway onto the walkway after an off-limits warning.
+  void nudgePlayerBackFromDoor(IsoMapDoor door) {
+    final bool southFacing = door.rect[2] > door.rect[3];
+    final double dirX = southFacing ? 0.0 : 1.0;
+    final double dirY = southFacing ? 1.0 : 0.0;
+    for (int i = 0; i < 8; i++) {
+      controller.movePlayerBy(dirX * 0.26, dirY * 0.26);
+    }
+    _syncPlayerInMap(0);
+  }
+
+  /// Rotates `npcId` to face the player sprite during dialogue.
+  void faceNpcTowardPlayer(String? npcId) {
+    if (npcId == null || _player == null) return;
+    final targetId = npcId.toLowerCase();
+    for (final comp in _mapScopedEntities) {
+      if (comp is _NpcV3Component && comp.npcId == targetId) {
+        comp.faceToward(_player!.position);
+        break;
+      }
+    }
+  }
+
+  /// Plays a celebratory bounce or alert bubble over `npcId`.
+  void triggerNpcReaction(
+    String? npcId, {
+    required String emote,
+    required Color color,
+    bool bounce = true,
+  }) {
+    if (npcId == null) return;
+    final targetId = npcId.toLowerCase();
+    for (final comp in _mapScopedEntities) {
+      if (comp is _NpcV3Component && comp.npcId == targetId) {
+        comp.triggerReaction(emote, color, bounce: bounce);
+        break;
+      }
+    }
+  }
+
+  /// Plays squash-and-stretch bounce plus sparkle/scan burst on interacted prop.
+  Future<void> playObjectInteractFx({
+    required ContextActionKind kind,
+    String? floatingLabel,
+  }) async {
+    final mapComp = _isoMap;
+    if (mapComp == null || !mapComp.isLoadedMap || _switchingMap) return;
+
+    final Set<String> names;
+    final Color primary;
+    final Color secondary;
+    final bool scanRing;
+    final String? label;
+
+    switch (kind) {
+      case ContextActionKind.restockShelf:
+        names = OroquietaCampaignController.supplyPropNames;
+        primary = const Color(0xFFF3A833);
+        secondary = const Color(0xFF38E8FF);
+        scanRing = false;
+        label = floatingLabel;
+        break;
+      case ContextActionKind.inspectRack:
+        names = OroquietaCampaignController.rackPropNames;
+        primary = const Color(0xFF38E8FF);
+        secondary = const Color(0xFF22C55E);
+        scanRing = true;
+        label = floatingLabel ?? 'LINKING RACK';
+        break;
+      case ContextActionKind.openWorkstation:
+        names = OroquietaCampaignController.pcPropNames;
+        primary = const Color(0xFF38E8FF);
+        secondary = const Color(0xFFFFFFFF);
+        scanRing = true;
+        label = floatingLabel ?? 'BOOTING PC';
+        break;
+      case ContextActionKind.openFieldLab:
+        names = OroquietaCampaignController.fieldLabPropNames;
+        primary = const Color(0xFF4ADE80);
+        secondary = const Color(0xFFF3A833);
+        scanRing = true;
+        label = floatingLabel ?? 'OPENING LAB';
+        break;
+      default:
+        return;
+    }
+
+    final obj = mapComp.bounceNearestEquipment(
+      controller.playerCol,
+      controller.playerRow,
+      matchingNames: names,
+    );
+    final Vector2 burstPos = obj != null
+        ? Vector2(
+            obj.basePos.x,
+            obj.basePos.y - obj.sprite.size.y * 0.55,
+          )
+        : mapComp.gridToWorld(controller.playerCol, controller.playerRow) -
+            Vector2(0, 30);
+
+    mapComp.add(
+      InteractionBurstEffectComponent(
+        position: burstPos,
+        primaryColor: primary,
+        secondaryColor: secondary,
+        showScanRing: scanRing,
+        floatingLabel: label,
+      ),
+    );
+
+    if (scanRing && isMounted) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
+  }
+
+  /// Projects a speaking character's head position into Flame widget coordinates.
+  Offset? screenHeadForNpc(String? npcId) {
+    if (_switchingMap ||
+        npcId == null ||
+        _loadedFolder != controller.currentMapFolder ||
+        size.x <= 0 ||
+        size.y <= 0) {
+      return null;
+    }
+
+    final targetId = npcId.toLowerCase();
+    Vector2? feetWorld;
+    if (targetId == 'player' && _player != null) {
+      feetWorld = _player!.position;
+    } else {
+      for (final comp in _mapScopedEntities) {
+        if (comp is _NpcV3Component && comp.npcId == targetId) {
+          feetWorld = comp.position;
+          break;
+        }
+      }
+    }
+    if (feetWorld == null) return null;
+
+    final camPos = camera.viewfinder.position;
+    final zoom = camera.viewfinder.zoom;
+    final sx = size.x * 0.5 + (feetWorld.x - camPos.x) * zoom;
+    final sy = size.y * 0.5 + ((feetWorld.y - 66.0) - camPos.y) * zoom;
+    if (sx < 0 || sx > size.x || sy < 0 || sy > size.y) {
+      return null;
+    }
+    return Offset(sx, sy);
+  }
+
+  @override
+  void onTapUp(TapUpEvent event) {
+    if (_switchingMap || inputLocked) return;
+    final center = size / 2;
+    final delta = event.canvasPosition - center;
+    if (delta.length > 18) {
+      final norm = delta.normalized();
+      controller.movePlayerBy(
+        (norm.x + norm.y) * 0.55,
+        (norm.y - norm.x) * 0.55,
+      );
+    }
+  }
+}
+
+enum _IsoFacing { se, sw, ne, nw, s, n, e, w }
+
+_IsoFacing _facingFromWorldDelta(double vx, double vy) {
+  final deg = math.atan2(vy, vx) * 180.0 / math.pi;
+  if (deg >= -22.5 && deg < 22.5) return _IsoFacing.e;
+  if (deg >= 22.5 && deg < 67.5) return _IsoFacing.se;
+  if (deg >= 67.5 && deg < 112.5) return _IsoFacing.s;
+  if (deg >= 112.5 && deg < 157.5) return _IsoFacing.sw;
+  if (deg >= -67.5 && deg < -22.5) return _IsoFacing.ne;
+  if (deg >= -112.5 && deg < -67.5) return _IsoFacing.n;
+  if (deg >= -157.5 && deg < -112.5) return _IsoFacing.nw;
+  return _IsoFacing.w;
+}
+
+IsoCharAnimState _animStateForFacing(
+  _IsoFacing facing, {
+  required bool walking,
+}) {
+  switch (facing) {
+    case _IsoFacing.se:
+      return walking ? IsoCharAnimState.walkSE : IsoCharAnimState.idleSE;
+    case _IsoFacing.sw:
+      return walking ? IsoCharAnimState.walkSW : IsoCharAnimState.idleSW;
+    case _IsoFacing.ne:
+      return walking ? IsoCharAnimState.walkNE : IsoCharAnimState.idleNE;
+    case _IsoFacing.nw:
+      return walking ? IsoCharAnimState.walkNW : IsoCharAnimState.idleNW;
+    case _IsoFacing.s:
+      return walking ? IsoCharAnimState.walkS : IsoCharAnimState.idleS;
+    case _IsoFacing.n:
+      return walking ? IsoCharAnimState.walkN : IsoCharAnimState.idleN;
+    case _IsoFacing.e:
+      return walking ? IsoCharAnimState.walkE : IsoCharAnimState.idleE;
+    case _IsoFacing.w:
+      return walking ? IsoCharAnimState.walkW : IsoCharAnimState.idleW;
+  }
+}
+
+class _PlayerV3Component
+    extends SpriteAnimationGroupComponent<IsoCharAnimState> {
+  _PlayerV3Component({
+    required Map<IsoCharAnimState, SpriteAnimation> animationsMap,
+  }) : super(
+          animations: animationsMap,
+          current: IsoCharAnimState.idleS,
+          size: Vector2(48, 72),
+          anchor: FlameSpriteRegistry.characterFeetAnchor,
+          paint: FlameSpriteRegistry.pixelPaint(),
+        );
+
+  static final Paint _ringPaint = Paint()
+    ..color = const Color(0xAA38E8FF)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.8;
+
+  _IsoFacing _facing = _IsoFacing.s;
+  double _walkHoldSec = 0;
+  bool hiddenInBus = false;
+  String? _cachedName;
+  TextPainter? _cachedTag;
+
+  void tickIdleHold(double dt) {
+    if (_walkHoldSec > 0) {
+      _walkHoldSec = math.max(0.0, _walkHoldSec - dt);
+      if (_walkHoldSec == 0) {
+        current = _animStateForFacing(_facing, walking: false);
+      }
+    }
+  }
+
+  void faceToward(Vector2 targetPos) {
+    final dx = targetPos.x - position.x;
+    final dy = targetPos.y - position.y;
+    if (dx.abs() < 1.0 && dy.abs() < 1.0) return;
+    _facing = _facingFromWorldDelta(dx, dy);
+    _walkHoldSec = 0;
+    current = _animStateForFacing(_facing, walking: false);
+  }
+
+  void updateDirectionAndMotion(double dGx, double dGy) {
+    final moving = dGx.abs() > 0.001 || dGy.abs() > 0.001;
+    if (moving) {
+      _walkHoldSec = 0.12;
+      _facing = _facingFromWorldDelta(dGx - dGy, (dGx + dGy) * 0.5);
+    }
+    current = _animStateForFacing(_facing, walking: moving || _walkHoldSec > 0);
+  }
+
+  @override
+  void render(Canvas canvas) {
+    if (hiddenInBus) return;
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(17.5, 65.5), width: 20, height: 6.5),
+      _charCastShadowPaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(24, 65.5), width: 19, height: 7.5),
+      _charContactShadowPaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(24, 66), width: 30, height: 12),
+      _ringPaint,
+    );
+    super.render(canvas);
+    final nick = NetTraceAppState.instance.nickname.toUpperCase();
+    if (_cachedName != nick || _cachedTag == null) {
+      _cachedName = nick;
+      _cachedTag = _buildTag(nick, const Color(0xFF38E8FF));
+    }
+    _cachedTag!.paint(canvas, Offset(24 - _cachedTag!.width / 2, 70));
+  }
+}
+
+class _NpcV3Component extends SpriteAnimationGroupComponent<IsoCharAnimState> {
+  _NpcV3Component({
+    required this.npcId,
+    required String label,
+    required Map<IsoCharAnimState, SpriteAnimation> animationsMap,
+    required IsoCharAnimState initialState,
+    required this.mapRef,
+    required this.spawnRef,
+    required this.marker,
+    required this.gx,
+    required this.gy,
+    this.strollTarget,
+    required Vector2 position,
+    required super.priority,
+  })  : homeGx = gx,
+        homeGy = gy,
+        homeIdleState = initialState,
+        _tag = _buildTag(label, const Color(0xFFFFFFFF)),
+        _baseY = position.y,
+        _strollPauseSec = 1.4 + ((gx + gy) % 2.0),
+        super(
+          animations: animationsMap,
+          current: initialState,
+          size: Vector2(48, 72),
+          anchor: FlameSpriteRegistry.characterFeetAnchor,
+          position: position,
+          paint: FlameSpriteRegistry.pixelPaint(),
+        );
+
+  final String npcId;
+  final IsoMapComponent mapRef;
+  final IsoNpcSpawn spawnRef;
+  final _QuestMarkerV3? marker;
+  final double homeGx;
+  final double homeGy;
+  final (double, double)? strollTarget;
+  final IsoCharAnimState homeIdleState;
+  double gx;
+  double gy;
+  double _baseY;
+  final TextPainter _tag;
+
+  double _reactionSec = 0.0;
+  bool _reactionBounce = false;
+  String? _reactionEmote;
+  Color _reactionColor = const Color(0xFFF3A833);
+  double _idleTime = 0.0;
+  double _ambientEmoteCooldown = 4.5;
+  int _ambientEmoteIdx = 0;
+
+  double _strollPauseSec;
+  bool _strollingToAlt = true;
+  bool _strollActive = false;
+
+  double? _walkTargetGx;
+  double? _walkTargetGy;
+  double _walkRemainingSec = 0.0;
+  IsoCharAnimState? _walkEndState;
+  Completer<void>? _walkCompleter;
+
+  void faceToward(Vector2 targetPos) {
+    final dx = targetPos.x - position.x;
+    final dy = targetPos.y - _baseY;
+    if (dx.abs() < 1.0 && dy.abs() < 1.0) return;
+    current = _animStateForFacing(
+      _facingFromWorldDelta(dx, dy),
+      walking: false,
+    );
+  }
+
+  void triggerReaction(String emote, Color color, {bool bounce = true}) {
+    _reactionEmote = emote;
+    _reactionColor = color;
+    _reactionBounce = bounce;
+    _reactionSec = 0.75;
+  }
+
+  Future<void> walkToGrid(
+    double targetGx,
+    double targetGy, {
+    IsoCharAnimState? endFacing,
+    Duration timeout = const Duration(milliseconds: 1400),
+  }) {
+    _finishWalk();
+    _walkTargetGx = targetGx;
+    _walkTargetGy = targetGy;
+    _walkEndState = endFacing;
+    _walkRemainingSec = timeout.inMilliseconds / 1000.0;
+    final completer = Completer<void>();
+    _walkCompleter = completer;
+    return completer.future;
+  }
+
+  void _finishWalk({bool snapToTarget = false}) {
+    final targetGx = _walkTargetGx;
+    final targetGy = _walkTargetGy;
+    if (snapToTarget && targetGx != null && targetGy != null) {
+      gx = targetGx;
+      gy = targetGy;
+      spawnRef.gx = gx;
+      spawnRef.gy = gy;
+      final worldPos = mapRef.gridToWorld(gx, gy);
+      position.setFrom(worldPos);
+      _baseY = worldPos.y;
+      priority = mapRef.priorityFor(gx, gy);
+      marker?.syncTo(worldPos, priority + 3);
+    }
+    if (_walkEndState != null) {
+      current = _walkEndState!;
+    }
+    _walkTargetGx = null;
+    _walkTargetGy = null;
+    _walkEndState = null;
+    _walkRemainingSec = 0.0;
+    final completer = _walkCompleter;
+    _walkCompleter = null;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+  }
+
+  @override
+  void onRemove() {
+    _finishWalk();
+    super.onRemove();
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    final tGx = _walkTargetGx;
+    final tGy = _walkTargetGy;
+    if (tGx != null && tGy != null) {
+      final stepDt = dt.clamp(0.0, 0.05);
+      _walkRemainingSec -= stepDt;
+      final dGx = tGx - gx;
+      final dGy = tGy - gy;
+      final dist = math.sqrt(dGx * dGx + dGy * dGy);
+      const npcWalkSpeed = 3.6;
+      final maxStep = npcWalkSpeed * stepDt;
+      if (dist <= 0.08 || _walkRemainingSec <= 0) {
+        final facing = _walkEndState ??
+            (dist > 0.01
+                ? _animStateForFacing(
+                    _facingFromWorldDelta(dGx - dGy, (dGx + dGy) * 0.5),
+                    walking: false,
+                  )
+                : current);
+        _walkEndState = facing;
+        _finishWalk(snapToTarget: true);
+      } else {
+        final step = math.min(dist, maxStep);
+        gx += (dGx / dist) * step;
+        gy += (dGy / dist) * step;
+        spawnRef.gx = gx;
+        spawnRef.gy = gy;
+        final worldPos = mapRef.gridToWorld(gx, gy);
+        position.setFrom(worldPos);
+        _baseY = worldPos.y;
+        priority = mapRef.priorityFor(gx, gy);
+        marker?.syncTo(worldPos, priority + 3);
+        current = _animStateForFacing(
+          _facingFromWorldDelta(dGx - dGy, (dGx + dGy) * 0.5),
+          walking: true,
+        );
+      }
+    }
+    if (_reactionSec > 0) {
+      _reactionSec = math.max(0.0, _reactionSec - dt);
+      if (_reactionBounce) {
+        final t = _reactionSec / 0.75;
+        position.y = _baseY - math.sin(t * math.pi * 2).abs() * 7.0;
+      }
+      if (_reactionSec == 0) {
+        position.y = _baseY;
+        _reactionEmote = null;
+      }
+    }
+
+    final bool motion = NetTraceAppState.instance.backgroundMotion;
+    final parentGame = findParent<FlameGame>();
+    final bool locked = parentGame is OroquietaFlameGame && parentGame.inputLocked;
+    final patrol = strollTarget;
+
+    if (_walkTargetGx == null && patrol != null && motion && !locked) {
+      final pdx = mapRef.playerFeet.x - gx;
+      final pdy = mapRef.playerFeet.y - gy;
+      final playerTooClose = pdx * pdx + pdy * pdy < 2.4 * 2.4;
+      final stepDt = dt.clamp(0.0, 0.05);
+
+      if (playerTooClose) {
+        if (_strollActive) {
+          _strollActive = false;
+          faceToward(mapRef.gridToWorld(mapRef.playerFeet.x, mapRef.playerFeet.y));
+        }
+      } else if (_strollPauseSec > 0) {
+        _strollPauseSec = math.max(0.0, _strollPauseSec - stepDt);
+      } else {
+        final (tx, ty) = _strollingToAlt ? patrol : (homeGx, homeGy);
+        final dGx = tx - gx;
+        final dGy = ty - gy;
+        final dist = math.sqrt(dGx * dGx + dGy * dGy);
+        if (dist <= 0.1) {
+          _strollActive = false;
+          _strollingToAlt = !_strollingToAlt;
+          _strollPauseSec = 2.4;
+          current = _animStateForFacing(
+            _facingFromWorldDelta(dGx - dGy, (dGx + dGy) * 0.5),
+            walking: false,
+          );
+        } else {
+          final step = math.min(dist, 1.55 * stepDt);
+          final nextGx = gx + (dGx / dist) * step;
+          final nextGy = gy + (dGy / dist) * step;
+          if (mapRef.blocked(nextGx, nextGy)) {
+            _strollActive = false;
+            _strollingToAlt = !_strollingToAlt;
+            _strollPauseSec = 2.0;
+          } else {
+            _strollActive = true;
+            gx = nextGx;
+            gy = nextGy;
+            spawnRef.gx = gx;
+            spawnRef.gy = gy;
+            final worldPos = mapRef.gridToWorld(gx, gy);
+            position.setFrom(worldPos);
+            _baseY = worldPos.y;
+            priority = mapRef.priorityFor(gx, gy);
+            marker?.syncTo(worldPos, priority + 3);
+            current = _animStateForFacing(
+              _facingFromWorldDelta(dGx - dGy, (dGx + dGy) * 0.5),
+              walking: true,
+            );
+          }
+        }
+      }
+    }
+
+    if (_walkTargetGx == null && !_strollActive && motion) {
+      _idleTime += dt.clamp(0.0, 0.05);
+      scale.y = 1.0 + math.sin(_idleTime * 2.4 + gx + gy) * 0.018;
+      if (npcId == 'ping' && _reactionSec <= 0) {
+        _ambientEmoteCooldown -= dt.clamp(0.0, 0.05);
+        if (_ambientEmoteCooldown <= 0) {
+          _ambientEmoteCooldown = 6.5;
+          _ambientEmoteIdx++;
+          triggerReaction(
+            _ambientEmoteIdx.isEven ? '♪' : '...',
+            const Color(0xFF38E8FF),
+            bounce: false,
+          );
+        }
+      }
+    } else if (scale.y != 1.0) {
+      scale.y = 1.0;
+    }
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final bool isCat = npcId == 'ping';
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(isCat ? 19.0 : 17.5, 65.5),
+        width: isCat ? 15.0 : 20.0,
+        height: isCat ? 5.0 : 6.5,
+      ),
+      _charCastShadowPaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: const Offset(24, 65.5),
+        width: isCat ? 14.0 : 19.0,
+        height: isCat ? 5.5 : 7.5,
+      ),
+      _charContactShadowPaint,
+    );
+    super.render(canvas);
+    _tag.paint(canvas, Offset(24 - _tag.width / 2, 70));
+    if (_reactionSec > 0 && _reactionEmote != null) {
+      final bubble = RRect.fromRectAndRadius(
+        const Rect.fromLTWH(13, -18, 22, 15),
+        const Radius.circular(3),
+      );
+      canvas.drawRRect(bubble, Paint()..color = const Color(0xEE0B1220));
+      canvas.drawRRect(
+        bubble,
+        Paint()
+          ..color = _reactionColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+      final tp = TextPainter(
+        text: TextSpan(
+          text: _reactionEmote,
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: _reactionColor,
+            fontSize: 8.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(24 - tp.width / 2, -10.5 - tp.height / 2));
+    }
+  }
+}
+
+class _QuestMarkerV3 extends PositionComponent {
+  _QuestMarkerV3({
+    required this.npcId,
+    required this.baseY,
+    required super.position,
+    required super.priority,
+  }) : super(
+          size: Vector2(22, 22),
+          anchor: Anchor.bottomCenter,
+        );
+
+  final String npcId;
+  double baseY;
+  QuestMarkerKind kind = QuestMarkerKind.none;
+  double _bobSec = 0.0;
+
+  void syncTo(Vector2 npcWorldPos, int newPriority) {
+    baseY = npcWorldPos.y - 68;
+    position.x = npcWorldPos.x;
+    if (kind == QuestMarkerKind.none) {
+      position.y = baseY;
+    }
+    priority = newPriority;
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (kind == QuestMarkerKind.none) return;
+    _bobSec += dt;
+    position.y = baseY - math.sin(_bobSec * 4.5) * 3.0;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    if (kind == QuestMarkerKind.none) return;
+    final (String symbol, Color accent) = switch (kind) {
+      QuestMarkerKind.mainAccept => ('!', const Color(0xFFF3A833)),
+      QuestMarkerKind.mainTurnIn => ('?', const Color(0xFF22C55E)),
+      QuestMarkerKind.sideQuest => ('!', const Color(0xFF38E8FF)),
+      QuestMarkerKind.none => ('', const Color(0xFF000000)),
+    };
+    final rrect = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(3, 2, 16, 16),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(rrect, Paint()..color = const Color(0xEE0B1220));
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8,
+    );
+    final tp = TextPainter(
+      text: TextSpan(
+        text: symbol,
+        style: TextStyle(
+          fontFamily: 'Silkscreen',
+          color: accent,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(11 - tp.width / 2, 10 - tp.height / 2));
+  }
+}
+
+class _DoorTagComponent extends PositionComponent {
+  _DoorTagComponent({
+    required String text,
+    required super.position,
+    required super.priority,
+  }) : _tp = TextPainter(
+          text: TextSpan(
+            text: ' [$text] ',
+            style: const TextStyle(
+              fontFamily: 'Silkscreen',
+              color: Color(0xFFF3A833),
+              backgroundColor: Color(0xCC090E1A),
+              fontSize: 7.5,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+
+  final TextPainter _tp;
+
+  @override
+  void render(Canvas canvas) {
+    _tp.paint(canvas, Offset(-_tp.width / 2, -_tp.height / 2));
+  }
+}
+
+final Paint _charContactShadowPaint = Paint()
+  ..color = const Color(0x6E040814);
+
+final Paint _charCastShadowPaint = Paint()
+  ..color = const Color(0x32040814);
+
+TextPainter _buildTag(String text, Color color) {
+  return TextPainter(
+    text: TextSpan(
+      text: ' $text ',
+      style: TextStyle(
+        fontFamily: 'Silkscreen',
+        color: color,
+        backgroundColor: const Color(0xC2090E1A),
+        fontSize: 7.5,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+}
+
+class _DoorOpenEffectComponent extends PositionComponent {
+  _DoorOpenEffectComponent({
+    required super.position,
+    required super.priority,
+  });
+
+  double _elapsed = 0.0;
+  static const double _durationSec = 0.34;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _elapsed = (_elapsed + dt.clamp(0.0, 0.05)).clamp(0.0, _durationSec);
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final double t = (_elapsed / _durationSec).clamp(0.0, 1.0);
+    final double ease = 1.0 - (1.0 - t) * (1.0 - t);
+    const double fullW = 34.0;
+    const double doorH = 44.0;
+    final double leafW = (fullW * 0.5) * (1.0 - 0.84 * ease);
+
+    // Warm threshold beam glowing outward as doors part
+    final double beamAlpha = (0.18 + 0.38 * ease).clamp(0.0, 1.0);
+    canvas.drawRect(
+      Rect.fromLTWH(-fullW * 0.5, -doorH * 0.5, fullW, doorH),
+      Paint()..color = Color.fromRGBO(56, 232, 255, beamAlpha),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(-fullW * 0.32, -doorH * 0.38, fullW * 0.64, doorH * 0.76),
+      Paint()..color = Color.fromRGBO(243, 168, 51, beamAlpha * 0.85),
+    );
+
+    // Swinging left & right doorway leaves
+    final Paint leafPaint = Paint()..color = const Color(0xFF1E293B);
+    final Paint framePaint = Paint()
+      ..color = const Color(0xFFF3A833)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8;
+
+    final Rect leftLeaf = Rect.fromLTWH(-fullW * 0.5, -doorH * 0.5, leafW, doorH);
+    final Rect rightLeaf = Rect.fromLTWH(
+      fullW * 0.5 - leafW,
+      -doorH * 0.5,
+      leafW,
+      doorH,
+    );
+    canvas.drawRect(leftLeaf, leafPaint);
+    canvas.drawRect(rightLeaf, leafPaint);
+    canvas.drawRect(
+      Rect.fromLTWH(-fullW * 0.5, -doorH * 0.5, fullW, doorH),
+      framePaint,
+    );
+  }
+}
