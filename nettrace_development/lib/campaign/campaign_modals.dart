@@ -267,8 +267,33 @@ class _CampaignDialogueBubbleOverlayState
     final double maxLeft =
         math.max(safeLeft, screen.width - rightReserve - bubbleW);
 
+    final double safeTop = media.padding.top + 8.0;
+    final double safeBottom = media.padding.bottom + 12.0;
     final bool hasAnchor = anchor != null;
     final bool placeBelow = anchor != null && anchor.dy < 178.0;
+    final double? topPos = (hasAnchor && placeBelow)
+        ? (anchor.dy + 72.0).clamp(
+            safeTop,
+            math.max(safeTop, screen.height - safeBottom - 190.0),
+          )
+        : null;
+    final double? bottomPos = topPos == null
+        ? (hasAnchor
+            ? (screen.height - anchor.dy + 2.0).clamp(
+                safeBottom,
+                math.max(safeBottom, screen.height - safeTop - 160.0),
+              )
+            : (media.padding.bottom + 18.0))
+        : null;
+    final double maxBubbleBodyH = topPos != null
+        ? math.max(68.0, screen.height - topPos - safeBottom - 96.0)
+        : math.max(
+            68.0,
+            math.min(
+              (screen.height * 0.44).clamp(115.0, 210.0),
+              screen.height - safeTop - (bottomPos ?? safeBottom) - 96.0,
+            ),
+          );
     final double left = hasAnchor
         ? (anchor.dx - bubbleW * 0.5).clamp(safeLeft, maxLeft)
         : ((screen.width - rightReserve - safeLeft - bubbleW) * 0.5 + safeLeft)
@@ -297,34 +322,38 @@ class _CampaignDialogueBubbleOverlayState
           Stack(
             clipBehavior: Clip.none,
             children: [
-              // Pearl rounded dialogue bubble
-              Container(
-                margin: const EdgeInsets.only(top: 12),
-                padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xF5F2F6FC),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: const Color(0xFF1E293B),
-                    width: 2,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x55000000),
-                      blurRadius: 14,
-                      offset: Offset(0, 5),
+              // Pearl rounded dialogue bubble (tap anywhere when not choosing to proceed)
+              GestureDetector(
+                key: const Key('dialogue_bubble_tap_area'),
+                behavior: HitTestBehavior.opaque,
+                onTap: showingChoices ? null : _next,
+                child: Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xF5F2F6FC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFF1E293B),
+                      width: 2,
                     ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: (screen.height * 0.44).clamp(115.0, 210.0),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x55000000),
+                        blurRadius: 14,
+                        offset: Offset(0, 5),
                       ),
-                      child: SingleChildScrollView(
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: maxBubbleBodyH,
+                        ),
+                        child: SingleChildScrollView(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -525,6 +554,7 @@ class _CampaignDialogueBubbleOverlayState
                     ),
                   ],
                 ),
+                ),
               ),
 
               // Perched top-left speaker name tab
@@ -609,26 +639,17 @@ class _CampaignDialogueBubbleOverlayState
 
     return Stack(
       children: [
-        if (!hasAnchor)
+        if (topPos != null)
           Positioned(
             left: left,
-            bottom: media.padding.bottom + 18.0,
-            width: bubbleW,
-            child: dockedContent,
-          )
-        else if (placeBelow)
-          Positioned(
-            left: left,
-            top: (anchor.dy + 72.0)
-                .clamp(media.padding.top + 8.0, screen.height - 170.0),
+            top: topPos,
             width: bubbleW,
             child: dockedContent,
           )
         else
           Positioned(
             left: left,
-            bottom: (screen.height - anchor.dy + 2.0)
-                .clamp(media.padding.bottom + 12.0, screen.height - 150.0),
+            bottom: bottomPos!,
             width: bubbleW,
             child: dockedContent,
           ),

@@ -2221,4 +2221,66 @@ void main() {
     expect(find.text('FIELD LABS (1/6)'), findsOneWidget);
     expect(c.completedFieldLabs, contains('lab_port_gatekeeper'));
   });
+
+  testWidgets('Dialogue bubble taps to proceed and keeps NEXT button inside mobile viewport',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 390);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    const pages = [
+      DialoguePage(
+        speakerName: 'KUYA MARCO',
+        speakerRole: 'IT LAB LEAD',
+        portraitAsset: 'assets/images/portraits/marco.png',
+        text: 'First line of a tall anchored dialogue box near the top.',
+      ),
+      DialoguePage(
+        speakerName: 'KUYA MARCO',
+        speakerRole: 'IT LAB LEAD',
+        portraitAsset: 'assets/images/portraits/marco.png',
+        text: 'Second line closes when you tap the bubble.',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () => showCampaignDialogueModal(
+                context: context,
+                pages: pages,
+                anchorForSpeaker: (_) => const Offset(400, 140),
+              ),
+              child: const Text('OPEN DIALOGUE'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('OPEN DIALOGUE'));
+    await tester.pumpAndSettle();
+
+    // NEXT button stays inside the 390px viewport even when anchored below a near-top speaker
+    final nextRect = tester.getRect(find.text('NEXT'));
+    expect(nextRect.bottom, lessThanOrEqualTo(390.0));
+
+    // Tapping the dialogue bubble advances from page 1 to page 2
+    await tester.tap(find.byKey(const Key('dialogue_bubble_tap_area')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Second line closes when you tap the bubble.'),
+      findsOneWidget,
+    );
+
+    // Tapping the dialogue bubble on the last page closes it
+    await tester.tap(find.byKey(const Key('dialogue_bubble_tap_area')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Second line closes when you tap the bubble.'),
+      findsNothing,
+    );
+  });
 }
