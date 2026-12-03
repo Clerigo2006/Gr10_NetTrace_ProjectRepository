@@ -163,8 +163,8 @@ class _CampaignDialogueBubbleOverlayState
               onTap: () => _selectChoice(choice),
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xEB0B1220),
-                  borderRadius: BorderRadius.circular(5),
+                  color: HudPalette.bgDark,
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: accent.withValues(alpha: asked ? 0.45 : 0.9),
                     width: 1.4,
@@ -172,13 +172,13 @@ class _CampaignDialogueBubbleOverlayState
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x66000000),
-                      blurRadius: 8,
+                      blurRadius: 10,
                       offset: Offset(0, 3),
                     ),
                   ],
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(9),
                   child: Container(
                     decoration: BoxDecoration(
                       border: Border(
@@ -1569,10 +1569,11 @@ class _GuideTabChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF17253D) : const Color(0xFF141C2E),
+          color: active ? const Color(0xFF17253D) : HudPalette.bgSlotMuted,
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: active ? HudPalette.amber : const Color(0xFF475569),
-            width: 1.5,
+            color: active ? HudPalette.amber : HudPalette.borderSlate,
+            width: 1.3,
           ),
         ),
         child: Text(

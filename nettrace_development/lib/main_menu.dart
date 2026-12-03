@@ -325,10 +325,10 @@ class _MainMenuState extends State<MainMenu> {
 
                         const CustomPaint(
                           painter: PixelChamferPainter(
-                            fillColor: Color(0xAA0E1422),
-                            borderColor: Color(0xFF546082),
+                            fillColor: Color(0xD90B1220),
+                            borderColor: Color(0xFF3B4D6B),
                             notchSize: 2,
-                            borderWidth: 1.5,
+                            borderWidth: 1.3,
                           ),
                           child: Padding(
                             padding: EdgeInsets.symmetric(
@@ -395,7 +395,10 @@ class _RailDivider extends StatelessWidget {
       child: Container(
         width: 36,
         height: 1.5,
-        color: const Color(0xFF2B3550),
+        decoration: BoxDecoration(
+          color: const Color(0xFF334155),
+          borderRadius: BorderRadius.circular(1),
+        ),
       ),
     );
   }

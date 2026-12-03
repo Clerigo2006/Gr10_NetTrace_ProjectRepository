@@ -393,9 +393,9 @@ class _SandboxScreenState extends State<SandboxScreen>
       height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: const BoxDecoration(
-        color: Color(0xFF101726),
+        color: Color(0xFF0B1220),
         border: Border(
-          bottom: BorderSide(color: Color(0xFF2B3550), width: 2),
+          bottom: BorderSide(color: Color(0xFF233047), width: 1.5),
         ),
       ),
       child: SingleChildScrollView(
@@ -660,9 +660,9 @@ class _SandboxScreenState extends State<SandboxScreen>
       height: 68,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: const BoxDecoration(
-        color: Color(0xFF101726),
+        color: Color(0xFF0B1220),
         border: Border(
-          top: BorderSide(color: Color(0xFF2B3550), width: 2),
+          top: BorderSide(color: Color(0xFF233047), width: 1.5),
         ),
       ),
       child: Row(
@@ -808,7 +808,8 @@ class _ToolbarButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 9),
         decoration: BoxDecoration(
           color: fillColor,
-          border: Border.all(color: borderColor, width: 1.5),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: borderColor, width: 1.3),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -857,10 +858,11 @@ class _CategoryTab extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF1E293B) : const Color(0xFF141C2E),
+          color: active ? const Color(0xFF1E293B) : const Color(0xFF0F182B),
+          borderRadius: BorderRadius.circular(7),
           border: Border.all(
-            color: active ? const Color(0xFFF3A833) : const Color(0xFF546082),
-            width: 1.5,
+            color: active ? const Color(0xFFFBBF24) : const Color(0xFF3B4D6B),
+            width: 1.3,
           ),
         ),
         child: Text(

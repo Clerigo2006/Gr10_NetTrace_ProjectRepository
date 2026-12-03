@@ -102,8 +102,26 @@ class _AccountSetupState extends State<AccountSetup> {
                       Flexible(
                         flex: 6,
                         child: Container(
-                          constraints: const BoxConstraints(maxWidth: 360),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          constraints: const BoxConstraints(maxWidth: 372),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 16,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xD90B1220),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: const Color(0xFF334155),
+                              width: 1.3,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x66000000),
+                                blurRadius: 20,
+                                offset: Offset(0, 8),
+                              ),
+                            ],
+                          ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,

@@ -36,12 +36,12 @@ class _CyberButtonState extends State<CyberButton> {
   bool _isHovered = false;
   bool _isPressed = false;
 
-  static const Color _navyFill = Color(0xFF141C2E);
-  static const Color _slateBorder = Color(0xFF546082);
-  static const Color _goldBorder = Color(0xFFF3A833);
-  static const Color _goldPressedFill = Color(0xFFEEA538);
-  static const Color _goldPressedBorder = Color(0xFFA76D1A);
-  static const Color _cyanNode = Color(0xFF38E8FF);
+  static const Color _navyFill = Color(0xFF121B2E);
+  static const Color _slateBorder = Color(0xFF3E4E6E);
+  static const Color _goldBorder = Color(0xFFF59E0B);
+  static const Color _goldPressedFill = Color(0xFFF59E0B);
+  static const Color _goldPressedBorder = Color(0xFFB45309);
+  static const Color _cyanNode = Color(0xFF38BDF8);
 
   @override
   Widget build(BuildContext context) {
@@ -171,12 +171,13 @@ class _CyberButtonState extends State<CyberButton> {
     final Color border = pressed ? _navyFill : _slateBorder;
 
     return Container(
-      width: 20,
-      height: 20,
+      width: 22,
+      height: 22,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: pressed ? Colors.transparent : const Color(0xFF1E293B),
-        border: Border.all(color: border, width: 1.5),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: border, width: 1.4),
       ),
       child: Text(
         text,
@@ -192,28 +193,26 @@ class _CyberButtonState extends State<CyberButton> {
   }
 
   Widget _buildPixelIndicator({required bool active, required bool pressed}) {
-    if (pressed) {
-      return Container(
-        width: 10,
-        height: 10,
-        color: _navyFill,
-      );
-    }
     return Container(
-      width: 10,
-      height: 10,
+      width: 9,
+      height: 9,
       decoration: BoxDecoration(
-        color: active ? _cyanNode : const Color(0xFF2B3550),
+        shape: BoxShape.circle,
+        color: pressed
+            ? _navyFill
+            : (active ? _cyanNode : const Color(0xFF334155)),
         border: Border.all(
-          color: active ? _navyFill : _slateBorder,
-          width: 1.5,
+          color: pressed
+              ? _navyFill
+              : (active ? const Color(0xFF7DD3FC) : _slateBorder),
+          width: 1.2,
         ),
       ),
     );
   }
 }
 
-/// Shared painter for 2px stepped pixel-art corners without blur shadows.
+/// Shared painter for smooth modern rounded panels with soft shadow and sheen.
 class PixelChamferPainter extends CustomPainter {
   const PixelChamferPainter({
     required this.fillColor,
@@ -227,43 +226,51 @@ class PixelChamferPainter extends CustomPainter {
   final double notchSize;
   final double borderWidth;
 
-  Path _buildSteppedPath(Size size, double inset) {
-    final double n = notchSize;
-    final double l = inset;
-    final double t = inset;
-    final double r = size.width - inset;
-    final double b = size.height - inset;
-
-    return Path()
-      ..moveTo(l + n, t)
-      ..lineTo(r - n, t)
-      ..lineTo(r - n, t + n)
-      ..lineTo(r, t + n)
-      ..lineTo(r, b - n)
-      ..lineTo(r - n, b - n)
-      ..lineTo(r - n, b)
-      ..lineTo(l + n, b)
-      ..lineTo(l + n, b - n)
-      ..lineTo(l, b - n)
-      ..lineTo(l, t + n)
-      ..lineTo(l + n, t + n)
-      ..close();
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
-    final Path path = _buildSteppedPath(size, borderWidth / 2);
+    final double radius = notchSize >= 4 ? 14.0 : (notchSize >= 3 ? 10.0 : 7.0);
+    final double inset = borderWidth / 2;
+    final RRect rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        inset,
+        inset,
+        (size.width - borderWidth).clamp(0.0, size.width),
+        (size.height - borderWidth).clamp(0.0, size.height),
+      ),
+      Radius.circular(radius),
+    );
 
-    final Paint fillPaint = Paint()
-      ..color = fillColor
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(path, fillPaint);
+    canvas.drawRRect(
+      rrect.shift(const Offset(0, 3)),
+      Paint()
+        ..color = const Color(0x55000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+    );
 
-    final Paint borderPaint = Paint()
-      ..color = borderColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = borderWidth;
-    canvas.drawPath(path, borderPaint);
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = fillColor
+        ..style = PaintingStyle.fill,
+    );
+
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = borderWidth,
+    );
+
+    if (size.width > radius * 2 + 8) {
+      canvas.drawLine(
+        Offset(radius, inset + 1.0),
+        Offset(size.width - radius, inset + 1.0),
+        Paint()
+          ..color = const Color(0x1EFFFFFF)
+          ..strokeWidth = 1.0,
+      );
+    }
   }
 
   @override

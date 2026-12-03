@@ -901,9 +901,9 @@ class _CampaignRackWorkbenchScreenState
       height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: const BoxDecoration(
-        color: Color(0xFF101726),
+        color: Color(0xFF0B1220),
         border: Border(
-          bottom: BorderSide(color: Color(0xFF2B3550), width: 2),
+          bottom: BorderSide(color: Color(0xFF233047), width: 1.5),
         ),
       ),
       child: Row(
@@ -921,7 +921,10 @@ class _CampaignRackWorkbenchScreenState
               constraints: const BoxConstraints(maxWidth: 88),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                color: const Color(0xFF162238),
+                decoration: BoxDecoration(
+                  color: HudPalette.bgSlot,
+                  borderRadius: BorderRadius.circular(6),
+                ),
                 child: Text(
                   _rackBadgeTitle,
                   overflow: TextOverflow.ellipsis,
@@ -1328,9 +1331,9 @@ class _CampaignRackWorkbenchScreenState
     return Container(
       width: width,
       decoration: const BoxDecoration(
-        color: Color(0xFF0E1525),
+        color: Color(0xFF0B1220),
         border: Border(
-          left: BorderSide(color: Color(0xFF2B3550), width: 2),
+          left: BorderSide(color: Color(0xFF233047), width: 1.5),
         ),
       ),
       child: Column(
@@ -1521,9 +1524,9 @@ class _CampaignRackWorkbenchScreenState
         height: 68,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: const BoxDecoration(
-          color: Color(0xFF101726),
+          color: Color(0xFF0B1220),
           border: Border(
-            top: BorderSide(color: Color(0xFF2B3550), width: 2),
+            top: BorderSide(color: Color(0xFF233047), width: 1.5),
           ),
         ),
         child: Row(
@@ -1561,9 +1564,9 @@ class _CampaignRackWorkbenchScreenState
       height: 68,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: const BoxDecoration(
-        color: Color(0xFF101726),
+        color: Color(0xFF0B1220),
         border: Border(
-          top: BorderSide(color: Color(0xFF2B3550), width: 2),
+          top: BorderSide(color: Color(0xFF233047), width: 1.5),
         ),
       ),
       child: Row(
@@ -1767,7 +1770,8 @@ class _ToolbarIconButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 5),
           decoration: BoxDecoration(
             color: fillColor,
-            border: Border.all(color: borderColor, width: 1.5),
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: borderColor, width: 1.3),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1821,10 +1825,11 @@ class _TrayCategoryTab extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF1E293B) : const Color(0xFF141C2E),
+          color: active ? const Color(0xFF1E293B) : HudPalette.bgSlotMuted,
+          borderRadius: BorderRadius.circular(7),
           border: Border.all(
-            color: active ? HudPalette.amber : const Color(0xFF546082),
-            width: 1.5,
+            color: active ? HudPalette.amber : HudPalette.borderSlate,
+            width: 1.3,
           ),
         ),
         child: Text(

@@ -1115,19 +1115,19 @@ class _TopRightHudBar extends StatelessWidget {
     return Container(
       height: 34,
       decoration: BoxDecoration(
-        color: const Color(0xDE0B1220),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: const Color(0xFF283A56), width: 1),
+        color: HudPalette.bgDark,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: HudPalette.borderSlate, width: 1.2),
         boxShadow: const [
           BoxShadow(
             color: Color(0x66000000),
-            blurRadius: 10,
-            offset: Offset(0, 2),
+            blurRadius: 12,
+            offset: Offset(0, 3),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(11),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1258,14 +1258,14 @@ class _FieldKitDrawer extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xEB0B1220),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: HudPalette.cyan, width: 1),
+        color: HudPalette.bgDark,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: HudPalette.cyan, width: 1.2),
         boxShadow: const [
           BoxShadow(
             color: Color(0x66000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
+            blurRadius: 12,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -1629,19 +1629,19 @@ class _PopInActionButton extends StatelessWidget {
                   maxWidth: 248,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xEB0B1220),
-                  borderRadius: BorderRadius.circular(4),
+                  color: HudPalette.bgDark,
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: HudPalette.amber, width: 1.4),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x44F3A833),
-                      blurRadius: 10,
-                      offset: Offset(0, 2),
+                      color: Color(0x44FBBF24),
+                      blurRadius: 12,
+                      offset: Offset(0, 3),
                     ),
                   ],
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(11),
                   child: Container(
                     decoration: const BoxDecoration(
                       border: Border(
@@ -1679,8 +1679,8 @@ class _PopInActionButton extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF142136),
-                              borderRadius: BorderRadius.circular(2),
+                              color: HudPalette.bgSlot,
+                              borderRadius: BorderRadius.circular(5),
                               border: Border.all(
                                 color: HudPalette.cyan,
                                 width: 1,

@@ -4,15 +4,15 @@ import 'package:flutter/material.dart';
 class HudPalette {
   const HudPalette._();
 
-  static const Color bgDark = Color(0xE60D1526);
-  static const Color bgCard = Color(0xEE111B30);
-  static const Color bgSlot = Color(0xFF162238);
-  static const Color bgSlotMuted = Color(0xFF0E1628);
-  static const Color borderSlate = Color(0xFF475569);
-  static const Color borderDim = Color(0xFF283548);
-  static const Color cyan = Color(0xFF38E8FF);
-  static const Color amber = Color(0xFFF3A833);
-  static const Color green = Color(0xFF4ADE80);
+  static const Color bgDark = Color(0xEB0B1220);
+  static const Color bgCard = Color(0xF0111B2E);
+  static const Color bgSlot = Color(0xFF17243B);
+  static const Color bgSlotMuted = Color(0xFF0F182B);
+  static const Color borderSlate = Color(0xFF3B4D6B);
+  static const Color borderDim = Color(0xFF233047);
+  static const Color cyan = Color(0xFF38BDF8);
+  static const Color amber = Color(0xFFFBBF24);
+  static const Color green = Color(0xFF34D399);
   static const Color blue = Color(0xFF60A5FA);
   static const Color textPrimary = Color(0xFFF8FAFC);
   static const Color textMuted = Color(0xFF94A3B8);
@@ -77,91 +77,78 @@ class _PixelBevelPainter extends CustomPainter {
   final Color? accentColor;
   final Color? glowColor;
 
-  Path _steppedPath(Size size, double inset, {double dy = 0}) {
-    final double n = notchSize;
-    final double l = inset;
-    final double t = inset + dy;
-    final double r = size.width - inset;
-    final double b = size.height - inset + dy;
-
-    return Path()
-      ..moveTo(l + n, t)
-      ..lineTo(r - n, t)
-      ..lineTo(r - n, t + n)
-      ..lineTo(r, t + n)
-      ..lineTo(r, b - n)
-      ..lineTo(r - n, b - n)
-      ..lineTo(r - n, b)
-      ..lineTo(l + n, b)
-      ..lineTo(l + n, b - n)
-      ..lineTo(l, b - n)
-      ..lineTo(l, t + n)
-      ..lineTo(l + n, t + n)
-      ..close();
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.width <= notchSize * 2 || size.height <= notchSize * 2) return;
+    if (size.width <= 8 || size.height <= 8) return;
 
-    final Path framePath = _steppedPath(size, borderWidth / 2);
+    final double bw = borderWidth;
+    final double radius = (notchSize * 2.5).clamp(8.0, 16.0);
+    final Rect rect = Rect.fromLTWH(
+      bw / 2,
+      bw / 2,
+      size.width - bw,
+      size.height - bw,
+    );
+    final RRect frameRRect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(radius),
+    );
 
     if (glowColor != null) {
-      canvas.drawPath(
-        framePath,
+      canvas.drawRRect(
+        frameRRect,
         Paint()
           ..color = glowColor!
-          ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 6),
+          ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 8),
       );
     }
 
-    // 2 px bottom pixel drop shadow
-    final Path shadowPath = _steppedPath(size, borderWidth / 2, dy: 2);
-    canvas.drawPath(
-      shadowPath,
+    // Soft ambient drop shadow
+    canvas.drawRRect(
+      frameRRect.shift(const Offset(0, 4)),
       Paint()
-        ..color = const Color(0x66000000)
-        ..style = PaintingStyle.fill,
+        ..color = const Color(0x55000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
     );
 
-    canvas.drawPath(
-      framePath,
+    canvas.drawRRect(
+      frameRRect,
       Paint()
         ..color = fillColor
         ..style = PaintingStyle.fill,
     );
 
-    // 1 px inner top highlight rim
-    final double n = notchSize;
-    final double bw = borderWidth;
-    if (size.width > (n + bw + 2) * 2) {
+    // Subtle top sheen
+    if (size.width > (radius + bw) * 2) {
       canvas.drawLine(
-        Offset(n + bw, bw + 0.5),
-        Offset(size.width - n - bw, bw + 0.5),
+        Offset(radius + bw, bw + 0.5),
+        Offset(size.width - radius - bw, bw + 0.5),
         Paint()
-          ..color = const Color(0x28FFFFFF)
+          ..color = const Color(0x26FFFFFF)
           ..strokeWidth = 1.0,
       );
     }
 
-    if (accentColor != null && size.height > (n + bw) * 2 + 2) {
-      canvas.drawRect(
-        Rect.fromLTWH(
-          bw + 1,
-          n + bw,
-          3.0,
-          size.height - (n + bw) * 2,
-        ),
-        Paint()..color = accentColor!,
-      );
+    if (accentColor != null && size.height > 20) {
+      final double barTop = (radius * 0.65).clamp(6.0, 14.0);
+      final double barHeight = size.height - barTop * 2;
+      if (barHeight > 4) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(bw + 4, barTop, 3.5, barHeight),
+            const Radius.circular(2),
+          ),
+          Paint()..color = accentColor!,
+        );
+      }
     }
 
-    canvas.drawPath(
-      framePath,
+    canvas.drawRRect(
+      frameRRect,
       Paint()
         ..color = borderColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = borderWidth,
+        ..strokeWidth = bw,
     );
   }
 
