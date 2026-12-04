@@ -140,7 +140,10 @@ class _CampaignDialogueBubbleOverlayState
     return widget.defaultSpeakerId;
   }
 
-  Widget _buildChoiceStack(List<DialogueChoice> choices) {
+  Widget _buildChoiceStack(DialoguePage page) {
+    final choices = page.choices;
+    final isQuiz = page.isQuiz;
+    const quizLetters = ['A', 'B', 'C', 'D'];
     return Material(
       type: MaterialType.transparency,
       child: Column(
@@ -149,12 +152,14 @@ class _CampaignDialogueBubbleOverlayState
         children: List.generate(choices.length, (i) {
           final choice = choices[i];
           final asked = _askedChoices.contains(choice.label);
-          final Color accent = choice.isQuestion
+          final Color accent = isQuiz
               ? (asked ? const Color(0xFF64748B) : HudPalette.cyan)
-              : HudPalette.amber;
-          final String marker = asked
-              ? '[OK]'
-              : (choice.isQuestion ? '◇' : '◆');
+              : (choice.isQuestion
+                  ? (asked ? const Color(0xFF64748B) : HudPalette.cyan)
+                  : HudPalette.amber);
+          final String marker = isQuiz
+              ? (asked ? '[X]' : '${i < quizLetters.length ? quizLetters[i] : i + 1}.')
+              : (asked ? '[OK]' : (choice.isQuestion ? '◇' : '◆'));
           return Padding(
             padding: EdgeInsets.only(bottom: i + 1 < choices.length ? 6 : 0),
             child: GestureDetector(
@@ -238,6 +243,8 @@ class _CampaignDialogueBubbleOverlayState
     final bool showingChoices = !inBranch && page.choices.isNotEmpty;
     final bool isWide = screen.width >= 600.0;
     final bool sideChoiceDock = showingChoices && isWide;
+    final bool showSideExample =
+        page.exampleCard != null && !sideChoiceDock && isWide;
     final bool isLast = inBranch
         ? (!_returnToHubAfterBranch &&
             _branchIndex == _branchPages!.length - 1 &&
@@ -257,7 +264,7 @@ class _CampaignDialogueBubbleOverlayState
 
     final double choiceW = math.min(screen.width * 0.40, 290.0);
     final double safeLeft = media.padding.left + 14.0;
-    final double rightReserve = sideChoiceDock
+    final double rightReserve = (sideChoiceDock || showSideExample)
         ? (choiceW + media.padding.right + 26.0)
         : (media.padding.right + 14.0);
     final double bubbleW = math.max(
@@ -607,27 +614,38 @@ class _CampaignDialogueBubbleOverlayState
       ),
     );
 
-    final Widget dockedContent = (showingChoices && !sideChoiceDock)
-        ? ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: math.max(
-                180.0,
-                screen.height - media.padding.top - media.padding.bottom - 24.0,
-              ),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  bubbleCard,
-                  const SizedBox(height: 8),
-                  _buildChoiceStack(page.choices),
-                ],
-              ),
-            ),
-          )
-        : bubbleCard;
+    final Widget dockedContent =
+        ((showingChoices && !sideChoiceDock) ||
+                (page.exampleCard != null && !showSideExample))
+            ? ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: math.max(
+                    180.0,
+                    screen.height -
+                        media.padding.top -
+                        media.padding.bottom -
+                        24.0,
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (page.exampleCard != null && !showSideExample) ...[
+                        _VisualExampleCard(card: page.exampleCard!),
+                        const SizedBox(height: 8),
+                      ],
+                      bubbleCard,
+                      if (showingChoices && !sideChoiceDock) ...[
+                        const SizedBox(height: 8),
+                        _buildChoiceStack(page),
+                      ],
+                    ],
+                  ),
+                ),
+              )
+            : bubbleCard;
 
     return Stack(
       children: [
@@ -645,6 +663,26 @@ class _CampaignDialogueBubbleOverlayState
             width: bubbleW,
             child: dockedContent,
           ),
+        if (showSideExample)
+          Positioned(
+            right: media.padding.right + 16.0,
+            bottom: media.padding.bottom + 18.0,
+            width: choiceW,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(
+                  160.0,
+                  screen.height -
+                      media.padding.top -
+                      media.padding.bottom -
+                      36.0,
+                ),
+              ),
+              child: SingleChildScrollView(
+                child: _VisualExampleCard(card: page.exampleCard!),
+              ),
+            ),
+          ),
         if (sideChoiceDock)
           Positioned(
             right: media.padding.right + 16.0,
@@ -661,7 +699,7 @@ class _CampaignDialogueBubbleOverlayState
                 ),
               ),
               child: SingleChildScrollView(
-                child: _buildChoiceStack(page.choices),
+                child: _buildChoiceStack(page),
               ),
             ),
           ),
@@ -1548,6 +1586,638 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
       },
     );
   }
+}
+
+class _VisualExampleCard extends StatelessWidget {
+  const _VisualExampleCard({required this.card});
+
+  final DialogueExampleCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: const Key('dialogue_example_card'),
+      type: MaterialType.transparency,
+      child: Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: HudPalette.bgDark,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: HudPalette.cyan, width: 1.4),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0x2638BDF8),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: HudPalette.cyan, width: 1),
+                  ),
+                  child: Text(
+                    card.badge,
+                    style: const TextStyle(
+                      fontFamily: 'Silkscreen',
+                      color: HudPalette.cyan,
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              card.title,
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: HudPalette.amber,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 7),
+            _RealisticVisualDiagram(card: card),
+            const SizedBox(height: 7),
+            ...card.rows.map((row) {
+              final accent = Color(row.accentHex);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: HudPalette.bgSlot,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border(
+                    left: BorderSide(color: accent, width: 3),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row.tag,
+                      style: TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: accent,
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      row.detail,
+                      style: const TextStyle(
+                        color: HudPalette.textPrimary,
+                        fontSize: 11,
+                        height: 1.25,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+            if (card.footer != null) ...[
+              const SizedBox(height: 3),
+              Text(
+                card.footer!,
+                style: const TextStyle(
+                  color: HudPalette.textMuted,
+                  fontSize: 10.5,
+                  height: 1.25,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RealisticVisualDiagram extends StatelessWidget {
+  const _RealisticVisualDiagram({required this.card});
+
+  final DialogueExampleCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('dialogue_realistic_visual'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF070D18),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: HudPalette.borderSlate, width: 1),
+      ),
+      child: switch (card.visualKind) {
+        DialogueVisualKind.topology => _buildTopologyDiagram(),
+        DialogueVisualKind.cabling => _buildCablingDiagram(),
+        DialogueVisualKind.rj45Pinout => _buildRj45PinoutDiagram(),
+        DialogueVisualKind.binaryBits => _buildBinaryLedDiagram(),
+        DialogueVisualKind.iosTerminal => _buildIosTerminalDiagram(),
+        DialogueVisualKind.osiStack => _buildOsiStackDiagram(),
+        DialogueVisualKind.wifiSpectrum => _buildWifiSpectrumDiagram(),
+        DialogueVisualKind.vlanTrunk => _buildVlanTrunkDiagram(),
+      },
+    );
+  }
+
+  Widget _hwNode(String asset, String label, {Color led = HudPalette.green}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Image.asset(
+              asset,
+              width: 30,
+              height: 30,
+              filterQuality: FilterQuality.none,
+            ),
+            Positioned(
+              right: -2,
+              top: -2,
+              child: Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: led,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(color: led.withValues(alpha: 0.7), blurRadius: 4),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'Silkscreen',
+            color: HudPalette.textPrimary,
+            fontSize: 6.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _wireLink(Color color, String label) {
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: color,
+              fontSize: 6,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Container(
+                width: 5,
+                height: 5,
+                decoration: const BoxDecoration(
+                  color: HudPalette.green,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              Expanded(child: Container(height: 2, color: color)),
+              Container(
+                width: 5,
+                height: 5,
+                decoration: const BoxDecoration(
+                  color: HudPalette.green,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopologyDiagram() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _hwNode('assets/sandbox/pc_desktop.png', 'HOST PC'),
+        _wireLink(HudPalette.green, 'UTP'),
+        _hwNode('assets/sandbox/switch_2960.png', 'SWITCH'),
+        _wireLink(HudPalette.cyan, 'Gi0/0'),
+        _hwNode('assets/sandbox/router_2911.png', 'ROUTER', led: HudPalette.amber),
+      ],
+    );
+  }
+
+  Widget _buildCablingDiagram() {
+    Widget item(String asset, String tag, String pair) {
+      return Expanded(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 3),
+          decoration: BoxDecoration(
+            color: HudPalette.bgSlot,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(asset, width: 24, height: 24, filterQuality: FilterQuality.none),
+              const SizedBox(height: 2),
+              Text(
+                tag,
+                style: const TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: HudPalette.cyan,
+                  fontSize: 6,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                pair,
+                style: const TextStyle(
+                  color: HudPalette.textMuted,
+                  fontSize: 8.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        item('assets/sandbox/cable_straight.png', 'STRAIGHT', 'PC - SW'),
+        item('assets/sandbox/cable_cross.png', 'CROSS', 'SW - SW'),
+        item('assets/sandbox/cable_console.png', 'CONSOLE', 'PC - CLI'),
+      ],
+    );
+  }
+
+  Widget _buildRj45PinoutDiagram() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 54,
+          width: double.infinity,
+          child: CustomPaint(painter: _Rj45PlugPainter()),
+        ),
+        const SizedBox(height: 3),
+        const Text(
+          '1:WO  2:O  3:WG  4:B  5:WB  6:G  7:WBr  8:Br',
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: HudPalette.textMuted,
+            fontSize: 6,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBinaryLedDiagram() {
+    const weights = [128, 64, 32, 16, 8, 4, 2, 1];
+    const bits = [1, 1, 0, 0, 0, 0, 0, 0];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(8, (i) {
+            final on = bits[i] == 1;
+            return Expanded(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(
+                  color: on ? const Color(0xFF0E3A2F) : HudPalette.bgSlot,
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: on ? HudPalette.green : HudPalette.borderDim,
+                    width: 1,
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${weights[i]}',
+                      style: const TextStyle(
+                        color: HudPalette.textMuted,
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${bits[i]}',
+                      style: TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: on ? HudPalette.green : HudPalette.textMuted,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          '128 + 64 = 192  (11000000)',
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: HudPalette.green,
+            fontSize: 7,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIosTerminalDiagram() {
+    final preview = card.rows.take(2).map((r) => 'Router(config)# ${r.tag}').join('\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFFF87171), shape: BoxShape.circle)),
+            const SizedBox(width: 4),
+            Container(width: 6, height: 6, decoration: const BoxDecoration(color: HudPalette.amber, shape: BoxShape.circle)),
+            const SizedBox(width: 4),
+            Container(width: 6, height: 6, decoration: const BoxDecoration(color: HudPalette.green, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            const Text(
+              'CISCO IOS TERMINAL',
+              style: TextStyle(
+                fontFamily: 'Silkscreen',
+                color: HudPalette.textMuted,
+                fontSize: 6.5,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        Text(
+          preview,
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            color: HudPalette.green,
+            fontSize: 9.5,
+            height: 1.3,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOsiStackDiagram() {
+    Widget box(String label, Color color) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: color, width: 1),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: color,
+            fontSize: 6.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        box('DATA', const Color(0xFFA855F7)),
+        const Text('>', style: TextStyle(color: HudPalette.textMuted, fontSize: 10)),
+        box('SEG', HudPalette.cyan),
+        const Text('>', style: TextStyle(color: HudPalette.textMuted, fontSize: 10)),
+        box('PKT', HudPalette.green),
+        const Text('>', style: TextStyle(color: HudPalette.textMuted, fontSize: 10)),
+        box('FRM', HudPalette.amber),
+        const Text('>', style: TextStyle(color: HudPalette.textMuted, fontSize: 10)),
+        box('BITS', const Color(0xFFF87171)),
+      ],
+    );
+  }
+
+  Widget _buildWifiSpectrumDiagram() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 52,
+          width: double.infinity,
+          child: CustomPaint(painter: _WifiSpectrumPainter()),
+        ),
+        const SizedBox(height: 2),
+        const Text(
+          'CLEAN: CH 1, 6, 11   |   COLLISION: CH 3',
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: HudPalette.textMuted,
+            fontSize: 6,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVlanTrunkDiagram() {
+    Widget tag(String text, Color color) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: color, width: 1),
+          ),
+          child: Text(
+            text,
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: color,
+              fontSize: 6,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        );
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _hwNode('assets/sandbox/switch_2960.png', 'SW-A'),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  tag('V10', HudPalette.green),
+                  const SizedBox(width: 3),
+                  tag('V20', HudPalette.cyan),
+                  const SizedBox(width: 3),
+                  tag('V30', HudPalette.amber),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Container(height: 2.5, color: HudPalette.amber),
+              const SizedBox(height: 2),
+              const Text(
+                '802.1Q TRUNK',
+                style: TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: HudPalette.amber,
+                  fontSize: 6,
+                ),
+              ),
+            ],
+          ),
+        ),
+        _hwNode('assets/sandbox/switch_2960.png', 'SW-B'),
+      ],
+    );
+  }
+}
+
+class _Rj45PlugPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final plugRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(size.width * 0.14, 4, size.width * 0.72, size.height - 8),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(
+      plugRect,
+      Paint()..color = const Color(0xFF17243B),
+    );
+    canvas.drawRRect(
+      plugRect,
+      Paint()
+        ..color = const Color(0xFF64748B)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    const wireColors = [
+      Color(0xFFFED7AA), // 1 W/O
+      Color(0xFFF97316), // 2 O
+      Color(0xFFBBF7D0), // 3 W/G
+      Color(0xFF3B82F6), // 4 Bl
+      Color(0xFFBFDBFE), // 5 W/Bl
+      Color(0xFF22C55E), // 6 G
+      Color(0xFFD6D3D1), // 7 W/Br
+      Color(0xFF92400E), // 8 Br
+    ];
+    final double startX = size.width * 0.20;
+    final double spacing = (size.width * 0.60) / 7;
+    for (int i = 0; i < 8; i++) {
+      final double x = startX + i * spacing;
+      // Copper wire
+      canvas.drawLine(
+        Offset(x, size.height - 6),
+        Offset(x, 12),
+        Paint()
+          ..color = wireColors[i]
+          ..strokeWidth = 3.2
+          ..strokeCap = StrokeCap.round,
+      );
+      // Gold pin at top
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x - 2, 6, 4, 8),
+          const Radius.circular(1),
+        ),
+        Paint()..color = const Color(0xFFFBBF24),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _WifiSpectrumPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double baseY = size.height - 6;
+    canvas.drawLine(
+      Offset(8, baseY),
+      Offset(size.width - 8, baseY),
+      Paint()
+        ..color = HudPalette.borderSlate
+        ..strokeWidth = 1,
+    );
+
+    void drawBell(double centerFrac, Color color) {
+      final cx = size.width * centerFrac;
+      final w = size.width * 0.22;
+      final path = Path()
+        ..moveTo(cx - w, baseY)
+        ..quadraticBezierTo(cx, 4, cx + w, baseY);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: 0.18)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
+    }
+
+    drawBell(0.22, HudPalette.green); // Ch 1
+    drawBell(0.36, const Color(0xFFF87171)); // Ch 3 overlap
+    drawBell(0.50, HudPalette.cyan); // Ch 6
+    drawBell(0.78, HudPalette.amber); // Ch 11
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _GuideTabChip extends StatelessWidget {

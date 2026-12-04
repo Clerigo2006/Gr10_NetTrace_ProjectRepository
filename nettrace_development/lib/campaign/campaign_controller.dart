@@ -301,6 +301,7 @@ class OroquietaCampaignController extends ChangeNotifier {
   final Set<String> _playerPlacedLinks = <String>{};
   final Set<String> discoveredGhostClues = <String>{};
   final Set<String> visitedLessonRooms = <String>{};
+  final Set<String> completedRoomLessons = <String>{};
   final Set<String> earnedBadges = <String>{};
   final Set<String> completedSideQuests = <String>{};
   final Set<String> completedFieldLabs = <String>{};
@@ -1518,6 +1519,171 @@ class OroquietaCampaignController extends ChangeNotifier {
     return null;
   }
 
+  /// Ordered 3-room lesson sequence for each chapter (1..12).
+  /// Odd chapters end with a Semi-Boss rack exam; even chapters end with a Final Boss rack exam.
+  static List<String> lessonRoomSlugsForChapter(int chapterNumber) {
+    switch (chapterNumber) {
+      case 1:
+        return const ['it_help_desk', 'it_computer_lab1', 'it_server_room'];
+      case 2:
+        return const ['it_model_room', 'it_console_room', 'it_noc_office'];
+      case 3:
+        return const [
+          'bfpt_cold_entrance',
+          'bfpt_packaging_lab',
+          'bfpt_processing_floor',
+        ];
+      case 4:
+        return const [
+          'bfpt_sensor_control',
+          'bfpt_repair_workshop',
+          'bfpt_qc_lab',
+        ];
+      case 5:
+        return const [
+          'btled_math_lab',
+          'btled_teaching_lab',
+          'btled_router_workshop',
+        ];
+      case 6:
+        return const [
+          'btled_transport_room',
+          'btled_services_lab',
+          'btled_security_lab',
+        ];
+      case 7:
+        return const [
+          'reg_records_room',
+          'reg_wiring_closet',
+          'reg_front_counter',
+        ];
+      case 8:
+        return const [
+          'reg_server_room',
+          'reg_archive_room',
+          'reg_enrollment_hall',
+        ];
+      case 9:
+        return const [
+          'admin_server_closet',
+          'admin_conference_room',
+          'admin_mailroom',
+        ];
+      case 10:
+        return const [
+          'admin_accounting_office',
+          'admin_security_office',
+          'admin_reyes_office',
+        ];
+      case 11:
+        return const [
+          'instr_case_lab_a',
+          'instr_case_lab_b',
+          'instr_case_lab_c',
+        ];
+      case 12:
+        return const [
+          'instr_design_studio',
+          'instr_security_ops',
+          'instr_defense_room',
+        ];
+      default:
+        return const [];
+    }
+  }
+
+  bool get isCurrentChapterSemiBoss => currentChapter.number.isOdd;
+
+  String get currentBossLabel =>
+      isCurrentChapterSemiBoss ? 'SEMI-BOSS' : 'FINAL BOSS';
+
+  List<String> get currentChapterLessonSlugs =>
+      lessonRoomSlugsForChapter(currentChapter.number);
+
+  int get completedLessonsInCurrentChapter => currentChapterLessonSlugs
+      .where(completedRoomLessons.contains)
+      .length;
+
+  String? get nextLessonRoomSlug {
+    for (final slug in currentChapterLessonSlugs) {
+      if (!completedRoomLessons.contains(slug)) return slug;
+    }
+    return null;
+  }
+
+  bool get areCurrentChapterLessonsComplete =>
+      isCampaignCompleted || nextLessonRoomSlug == null;
+
+  bool isRoomLessonUnlocked(String roomSlug) {
+    if (isCampaignCompleted) return true;
+    for (int ch = 1; ch < currentChapter.number; ch++) {
+      if (lessonRoomSlugsForChapter(ch).contains(roomSlug)) {
+        return true;
+      }
+    }
+    if (completedRoomLessons.contains(roomSlug)) return true;
+    return nextLessonRoomSlug == roomSlug;
+  }
+
+  void completeRoomLesson(String roomSlug) {
+    visitedLessonRooms.add(roomSlug);
+    completedRoomLessons.add(roomSlug);
+    notifyListeners();
+  }
+
+  void completeCurrentChapterLessonsForTest() {
+    for (final slug in currentChapterLessonSlugs) {
+      visitedLessonRooms.add(slug);
+      completedRoomLessons.add(slug);
+    }
+    notifyListeners();
+  }
+
+  /// Returns the lesson dialogue pages for [roomSlug], or a reminder if an
+  /// earlier lesson in the current chapter must be completed first.
+  List<DialoguePage> roomLessonDialoguePages(String roomSlug) {
+    final roomEntry = CampaignStoryData.roomStoryMap[roomSlug];
+    if (roomEntry == null) return const [];
+    if (!isRoomLessonUnlocked(roomSlug)) {
+      final nextSlug = nextLessonRoomSlug;
+      final nextEntry =
+          nextSlug != null ? CampaignStoryData.roomStoryMap[nextSlug] : null;
+      final nextTitle = nextEntry?.title ?? 'the previous lesson room';
+      final firstPage = roomEntry.dialoguePages.first;
+      return [
+        DialoguePage(
+          speakerName: firstPage.speakerName,
+          speakerRole: 'LESSON LOCKED · ${roomEntry.title}',
+          portraitAsset: firstPage.portraitAsset,
+          text:
+              'Hold on! We cover "${roomEntry.lessonTopic}" right after you finish Lesson ${completedLessonsInCurrentChapter + 1}/3 in $nextTitle. Head there first so the concepts build step by step!',
+        ),
+      ];
+    }
+    visitedLessonRooms.add(roomSlug);
+    if (roomEntry.ghostClueId != null) {
+      discoveredGhostClues.add(roomEntry.ghostClueId!);
+    }
+    notifyListeners();
+    return roomEntry.dialoguePages;
+  }
+
+  String currentObjectiveBannerLabel() {
+    if (isCampaignCompleted) {
+      return 'CAMPUS ONLINE · ALL 12 BOSSES CLEARED';
+    }
+    final nextSlug = nextLessonRoomSlug;
+    if (nextSlug != null) {
+      final entry = CampaignStoryData.roomStoryMap[nextSlug];
+      final roomTitle = entry?.title ?? nextSlug;
+      return 'LESSON ${completedLessonsInCurrentChapter + 1}/3: $roomTitle';
+    }
+    if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.readyToTurnIn) {
+      return 'REPORT TO ${currentChapterMentorName.toUpperCase()}';
+    }
+    return '$currentBossLabel READY: ${targetRoomHintForChapter(currentChapter.number)}';
+  }
+
   static Set<String> targetRackRoomFoldersForChapter(int chapterNumber) {
     switch (chapterNumber) {
       case 1:
@@ -1647,6 +1813,9 @@ class OroquietaCampaignController extends ChangeNotifier {
   }
 
   String _blockedPromptLabelForCurrentState() {
+    if (!areCurrentChapterLessonsComplete) {
+      return 'FINISH LESSON ${completedLessonsInCurrentChapter + 1}/3 FIRST';
+    }
     if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.awaitingAccept) {
       return 'TALK TO ${currentChapterMentorName.toUpperCase()} FIRST';
     }
@@ -1660,6 +1829,12 @@ class OroquietaCampaignController extends ChangeNotifier {
   /// main-story rack or workstation task from [currentMapFolder].
   String? storyTaskBlockReasonForCurrentRoom({bool isRack = true}) {
     if (isCampaignCompleted) return null;
+    if (!areCurrentChapterLessonsComplete) {
+      final nextSlug = nextLessonRoomSlug!;
+      final roomName =
+          CampaignStoryData.roomStoryMap[nextSlug]?.title ?? nextSlug;
+      return 'Finish Lesson ${completedLessonsInCurrentChapter + 1}/3 in $roomName first to unlock the $currentBossLabel!';
+    }
     if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.awaitingAccept) {
       return 'Talk to $currentChapterMentorName first to start Mission ${currentChapter.number}.';
     }
@@ -3086,6 +3261,7 @@ class OroquietaCampaignController extends ChangeNotifier {
         completedFieldLabs: Set<String>.from(completedFieldLabs),
         discoveredGhostClues: Set<String>.from(discoveredGhostClues),
         visitedLessonRooms: Set<String>.from(visitedLessonRooms),
+        completedRoomLessons: Set<String>.from(completedRoomLessons),
         updatedAtMs: now.millisecondsSinceEpoch,
         savedAtLabel:
             '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} $hh:$mm',
@@ -3109,6 +3285,14 @@ class OroquietaCampaignController extends ChangeNotifier {
     visitedLessonRooms
       ..clear()
       ..addAll(save.visitedLessonRooms);
+    completedRoomLessons
+      ..clear()
+      ..addAll(save.completedRoomLessons);
+    if (save.completedRoomLessons.isEmpty && save.chapterIndex > 0) {
+      for (int ch = 1; ch <= save.chapterIndex; ch++) {
+        completedRoomLessons.addAll(lessonRoomSlugsForChapter(ch));
+      }
+    }
     if (save.chapterIndex >= 1) {
       straightCables = 4;
       powerOnBsitServer();
@@ -3439,6 +3623,7 @@ class OroquietaCampaignController extends ChangeNotifier {
         portraitAsset: page.portraitAsset,
         text: page.text,
         choices: localizedChoices,
+        isQuiz: page.isQuiz,
       );
     }).toList(growable: false);
   }
@@ -3785,12 +3970,7 @@ class OroquietaCampaignController extends ChangeNotifier {
         roomEntry != null &&
         roomEntry.dialoguePages.isNotEmpty &&
         roomEntry.dialoguePages.first.portraitAsset.endsWith('/$npcId.png')) {
-      visitedLessonRooms.add(roomSlug);
-      if (roomEntry.ghostClueId != null) {
-        discoveredGhostClues.add(roomEntry.ghostClueId!);
-      }
-      notifyListeners();
-      return roomEntry.dialoguePages;
+      return roomLessonDialoguePages(roomSlug);
     }
 
     if (!isCampaignCompleted) {

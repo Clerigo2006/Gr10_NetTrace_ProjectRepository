@@ -21,6 +21,34 @@ import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/top_bar_modals.dart';
 
 void main() {
+  testWidgets('NPC follow-up questions use interaction markers', (tester) async {
+    tester.view.physicalSize = const Size(900, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = OroquietaCampaignController();
+    addTearDown(controller.dispose);
+    final pages = controller.dialogueForNpc('ping');
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Builder(builder: (context) => TextButton(
+        onPressed: () => showCampaignDialogueModal(context: context, pages: pages),
+        child: const Text('Talk'),
+      ))),
+    ));
+    await tester.tap(find.text('Talk'));
+    await tester.pumpAndSettle();
+    for (final marker in ['A.', 'B.', 'C.', 'D.']) {
+      expect(find.text(marker), findsNothing);
+    }
+    expect(find.text('◇'), findsWidgets);
+    expect(find.text('◆'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('dialogue_choice_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BACK TO CHOICES'));
+    await tester.pumpAndSettle();
+    expect(find.text('[OK]'), findsOneWidget);
+    expect(find.text('Where should I go next?'), findsOneWidget);
+  });
+
   test('Oroquieta City 12-chapter Networking 1 and 2 campaign completes end to end', () {
     final campaign = OroquietaCampaignController();
     addTearDown(campaign.dispose);
@@ -2290,12 +2318,19 @@ void main() {
     final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
     addTearDown(c.dispose);
 
-    // Before accepting Mission 1, even IT Server Room asks player to speak with Kuya Marco
+    // Before completing Ch.1 lessons 1..3, Semi-Boss rack stays locked behind Lesson 1/3
     c.transitionToMap(
       targetFolder: 'rooms/it_server_room',
       spawnGx: 1.6,
       spawnGy: 1.6,
     );
+    expect(
+      c.storyTaskBlockReasonForCurrentRoom(),
+      contains('Finish Lesson 1/3 in HELP DESK LOBBY'),
+    );
+
+    // Once Ch.1 lessons are completed, accepting Mission 1 with Marco is required
+    c.completeCurrentChapterLessonsForTest();
     expect(
       c.storyTaskBlockReasonForCurrentRoom(),
       contains('Engr. Marco Dela Cruz first'),
@@ -2450,5 +2485,106 @@ void main() {
       NetTraceAppState.instance.saveSlots[1]?.mapFolder,
       'rooms/bfpt_sensor_control',
     );
+  });
+
+  testWidgets('Lesson-first pacing, visual example cards, quiz retry, and save backfill work', (tester) async {
+    tester.view.physicalSize = const Size(800, 400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+    addTearDown(c.dispose);
+
+    // Strict 1-by-1 order in Chapter 1
+    expect(c.isRoomLessonUnlocked('it_help_desk'), isTrue);
+    expect(c.isRoomLessonUnlocked('it_computer_lab1'), isFalse);
+    expect(c.isRoomLessonUnlocked('it_server_room'), isFalse);
+    expect(c.areCurrentChapterLessonsComplete, isFalse);
+
+    c.completeRoomLesson('it_help_desk');
+    expect(c.isRoomLessonUnlocked('it_computer_lab1'), isTrue);
+    expect(c.isRoomLessonUnlocked('it_server_room'), isFalse);
+
+    c.completeRoomLesson('it_computer_lab1');
+    expect(c.isRoomLessonUnlocked('it_server_room'), isTrue);
+
+    c.completeRoomLesson('it_server_room');
+    expect(c.areCurrentChapterLessonsComplete, isTrue);
+
+    // Visual Example Card + wrong-answer explanation + retry inside floating dialogue bubble
+    final pages = CampaignStoryData.roomStoryMap['it_help_desk']!.dialoguePages;
+    String? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await showCampaignDialogueModal(
+                  context: context,
+                  pages: pages,
+                );
+              },
+              child: const Text('OPEN LESSON'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('OPEN LESSON'));
+    await tester.pumpAndSettle();
+
+    // Page 1: plain-English story & "What is it?" intro -> NEXT to Page 2
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
+
+    // Page 2: Visual Example Card + realistic diagram
+    expect(find.byKey(const Key('dialogue_example_card')), findsOneWidget);
+    expect(find.byKey(const Key('dialogue_realistic_visual')), findsOneWidget);
+    expect(find.text('EXAMPLE · DEVICE ROLES'), findsOneWidget);
+
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
+
+    // Page 3: Quiz options must use uniform A./B./C. markers (no highlighted right answer)
+    expect(find.text('A.'), findsOneWidget);
+    expect(find.text('B.'), findsOneWidget);
+    expect(find.text('C.'), findsOneWidget);
+
+    // Tap wrong choice -> NPC explains why it is wrong and returns to choices
+    await tester.tap(find.byKey(const Key('dialogue_choice_0')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Routers separate different networks'), findsOneWidget);
+
+    await tester.tap(find.text('BACK TO CHOICES'));
+    await tester.pumpAndSettle();
+
+    // Tap right choice -> advances and finishes
+    await tester.tap(find.byKey(const Key('dialogue_choice_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CONTINUE'));
+    await tester.pumpAndSettle();
+    expect(result, contains('A Switch'));
+
+    // Older save slot without completedRoomLessons backfills completed chapters
+    final legacySave = const CampaignSaveSlot(
+      slotId: 2,
+      chapterIndex: 2,
+      chapterTitle: 'CH.3: COLD CHAIN',
+      buildingName: 'BFPT',
+      playerCol: 10,
+      playerRow: 10,
+      hasSpareRouter: false,
+      straightCables: 2,
+      crossCables: 0,
+      hasConsoleCable: true,
+      savedAtLabel: '2026-12-04 09:00',
+    );
+    final loaded = OroquietaCampaignController(initialSave: legacySave);
+    addTearDown(loaded.dispose);
+    expect(loaded.completedRoomLessons, containsAll(['it_help_desk', 'it_computer_lab1', 'it_server_room', 'it_model_room', 'it_console_room', 'it_noc_office']));
+    expect(loaded.nextLessonRoomSlug, 'bfpt_cold_entrance');
   });
 }

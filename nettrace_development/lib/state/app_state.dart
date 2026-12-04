@@ -20,6 +20,7 @@ class CampaignSaveSlot {
     this.completedFieldLabs = const <String>{},
     this.discoveredGhostClues = const <String>{},
     this.visitedLessonRooms = const <String>{},
+    this.completedRoomLessons = const <String>{},
     this.updatedAtMs = 0,
   });
 
@@ -41,6 +42,7 @@ class CampaignSaveSlot {
   final Set<String> completedFieldLabs;
   final Set<String> discoveredGhostClues;
   final Set<String> visitedLessonRooms;
+  final Set<String> completedRoomLessons;
   final int updatedAtMs;
 
   Map<String, dynamic> toJson() => {
@@ -62,6 +64,7 @@ class CampaignSaveSlot {
     'completedFieldLabs': completedFieldLabs.toList(),
     'discoveredGhostClues': discoveredGhostClues.toList(),
     'visitedLessonRooms': visitedLessonRooms.toList(),
+    'completedRoomLessons': completedRoomLessons.toList(),
     'updatedAtMs': updatedAtMs,
   };
 
@@ -93,6 +96,7 @@ class CampaignSaveSlot {
       completedFieldLabs: readSet('completedFieldLabs'),
       discoveredGhostClues: readSet('discoveredGhostClues'),
       visitedLessonRooms: readSet('visitedLessonRooms'),
+      completedRoomLessons: readSet('completedRoomLessons'),
       updatedAtMs: (json['updatedAtMs'] as num?)?.toInt() ?? 0,
     );
   }

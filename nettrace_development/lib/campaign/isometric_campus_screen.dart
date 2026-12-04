@@ -500,8 +500,19 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           color: const Color(0xFF22C55E),
         );
       }
-      await _showDialogue(outcome.dialoguePages, speakerId: npcId);
+      final picked = await _showDialogue(outcome.dialoguePages, speakerId: npcId);
       if (!mounted) return;
+
+      final roomSlug = _controller.currentMapFolder.replaceFirst('rooms/', '');
+      final roomEntry = CampaignStoryData.roomStoryMap[roomSlug];
+      if (roomEntry != null &&
+          roomEntry.npcId == npcId &&
+          _controller.isRoomLessonUnlocked(roomSlug) &&
+          !_controller.completedRoomLessons.contains(roomSlug) &&
+          picked != null) {
+        await _finishUnlockedRoomLesson(roomSlug, roomEntry);
+        if (!mounted) return;
+      }
 
       if (outcome.sideQuestToOffer != null) {
         final passed = await showSideQuestModal(
@@ -531,6 +542,72 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       }
       if (approachFirst && mounted) {
         await _flameGame.returnNpcHome(npcId);
+      }
+    } finally {
+      _flameGame.inputLocked = false;
+      _encounterRunning = false;
+    }
+  }
+
+  Future<void> _finishUnlockedRoomLesson(
+    String roomSlug,
+    RoomStoryEntry roomEntry,
+  ) async {
+    if (roomEntry.linkedFieldLabId != null &&
+        !_controller.completedFieldLabs.contains(roomEntry.linkedFieldLabId!)) {
+      final lab = BeginnerFieldLabSpec.byId(roomEntry.linkedFieldLabId!);
+      if (lab != null && mounted) {
+        final passed = await showBeginnerFieldLabModal(
+          context: context,
+          controller: _controller,
+          lab: lab,
+        );
+        if (!mounted) return;
+        if (passed != true) {
+          _showToast(
+            'Complete the ${lab.title} mini-game to finish this lesson!',
+          );
+          return;
+        }
+      }
+    }
+    _controller.completeRoomLesson(roomSlug);
+    if (_controller.areCurrentChapterLessonsComplete) {
+      _showRewardBanner(
+        '${_controller.currentBossLabel} UNLOCKED! Head to ${OroquietaCampaignController.targetRoomHintForChapter(_controller.currentChapter.number)}',
+      );
+    } else {
+      _showRewardBanner(
+        'LESSON ${_controller.completedLessonsInCurrentChapter}/3 COMPLETE!',
+      );
+    }
+  }
+
+  Future<void> _runRoomLesson(String roomSlug) async {
+    if (_encounterRunning || !mounted) return;
+    final roomEntry = CampaignStoryData.roomStoryMap[roomSlug];
+    if (roomEntry == null) return;
+    _encounterRunning = true;
+    _clearMovementInputs();
+    _flameGame.inputLocked = true;
+    try {
+      await _flameGame.spawnAndApproachMentor(
+        roomEntry.npcId,
+        emote: '!',
+        emoteColor: HudPalette.cyan,
+      );
+      if (!mounted) return;
+      final wasUnlocked = _controller.isRoomLessonUnlocked(roomSlug);
+      final pages = _controller.roomLessonDialoguePages(roomSlug);
+      final picked = await _showDialogue(pages, speakerId: roomEntry.npcId);
+      if (!mounted) return;
+      if (wasUnlocked &&
+          !_controller.completedRoomLessons.contains(roomSlug) &&
+          picked != null) {
+        await _finishUnlockedRoomLesson(roomSlug, roomEntry);
+      }
+      if (mounted) {
+        await _flameGame.dismissOrReturnMentor(roomEntry.npcId);
       }
     } finally {
       _flameGame.inputLocked = false;
@@ -859,7 +936,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                     return Stack(
                       children: [
 
-                  // White Room orientation strip (hidden once on campus or indoors)
+                  // White Room orientation strip OR Campaign Lesson / Boss objective pill
                   if (_controller.inWhiteRoom && !_playingBusArrival)
                     Positioned(
                       left: 12,
@@ -868,6 +945,17 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                         step: _controller.tutorialStep,
                         maxWidth:
                             (constraints.maxWidth * 0.42).clamp(210.0, 270.0),
+                      ),
+                    )
+                  else if (!_controller.inWhiteRoom && !_playingBusArrival)
+                    Positioned(
+                      left: 12,
+                      top: 10,
+                      child: _CampaignObjectivePill(
+                        controller: _controller,
+                        maxWidth:
+                            (constraints.maxWidth * 0.40).clamp(170.0, 270.0),
+                        onStartLesson: _runRoomLesson,
                       ),
                     ),
 
@@ -1009,6 +1097,96 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CampaignObjectivePill extends StatelessWidget {
+  const _CampaignObjectivePill({
+    required this.controller,
+    required this.maxWidth,
+    required this.onStartLesson,
+  });
+
+  final OroquietaCampaignController controller;
+  final double maxWidth;
+  final ValueChanged<String> onStartLesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final String roomSlug =
+        controller.currentMapFolder.replaceFirst('rooms/', '');
+    final bool canStartHere = controller.currentMapFolder.startsWith('rooms/') &&
+        controller.currentChapterLessonSlugs.contains(roomSlug) &&
+        controller.isRoomLessonUnlocked(roomSlug) &&
+        !controller.completedRoomLessons.contains(roomSlug);
+    final bool bossReady = controller.areCurrentChapterLessonsComplete &&
+        !controller.isCampaignCompleted;
+    final Color accent = bossReady ? HudPalette.amber : HudPalette.cyan;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: Container(
+        key: const Key('hud_objective_pill'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: HudPalette.bgDark,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: accent, width: 1.2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 10,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                controller.currentObjectiveBannerLabel(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: accent,
+                  fontSize: 7.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (canStartHere) ...[
+              const SizedBox(width: 8),
+              GestureDetector(
+                key: const Key('hud_start_lesson_btn'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onStartLesson(roomSlug),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: HudPalette.amber,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'START LESSON',
+                    style: TextStyle(
+                      fontFamily: 'Silkscreen',
+                      color: Color(0xFF0B1220),
+                      fontSize: 7,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -779,10 +779,11 @@ class _CampaignRackWorkbenchScreenState
                                       vertical: 5,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xE0101726),
+                                      color: HudPalette.bgDark,
+                                      borderRadius: BorderRadius.circular(9),
                                       border: Border.all(
-                                        color: const Color(0xFF2B3550),
-                                        width: 1.5,
+                                        color: HudPalette.borderSlate,
+                                        width: 1.3,
                                       ),
                                     ),
                                     child: Text(
@@ -1349,7 +1350,7 @@ class _CampaignRackWorkbenchScreenState
                         ? 'WHITE ROOM LAB'
                         : (c.isCampaignCompleted
                             ? 'CAMPUS ONLINE'
-                            : 'CH.${c.currentChapter.number} CHECKLIST'),
+                            : 'CH.${c.currentChapter.number} ${c.currentBossLabel}'),
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: 'Silkscreen',
