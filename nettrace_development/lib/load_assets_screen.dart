@@ -16,7 +16,6 @@ class _LoadAssetsScreenState extends State<LoadAssetsScreen>
   static const List<String> _criticalAssets = [
     'assets/logo/nettrace_icon.png',
     'assets/logo/nettrace_wordmark.png',
-    'assets/background_assets/NetTrace_lab_storm.gif',
     'assets/background_assets/Scrim.png',
     'assets/buttons_icon/header_buttons/notes.png',
     'assets/buttons_icon/header_buttons/profile.png',

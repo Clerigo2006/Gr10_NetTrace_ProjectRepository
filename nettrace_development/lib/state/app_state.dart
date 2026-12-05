@@ -20,6 +20,9 @@ class CampaignSaveSlot {
     this.completedFieldLabs = const <String>{},
     this.discoveredGhostClues = const <String>{},
     this.visitedLessonRooms = const <String>{},
+    this.completedRoomLessons = const <String>{},
+    this.whiteRoomStep,
+    this.campusTourEnabled = true,
     this.updatedAtMs = 0,
   });
 
@@ -41,6 +44,9 @@ class CampaignSaveSlot {
   final Set<String> completedFieldLabs;
   final Set<String> discoveredGhostClues;
   final Set<String> visitedLessonRooms;
+  final Set<String> completedRoomLessons;
+  final String? whiteRoomStep;
+  final bool campusTourEnabled;
   final int updatedAtMs;
 
   Map<String, dynamic> toJson() => {
@@ -62,6 +68,9 @@ class CampaignSaveSlot {
     'completedFieldLabs': completedFieldLabs.toList(),
     'discoveredGhostClues': discoveredGhostClues.toList(),
     'visitedLessonRooms': visitedLessonRooms.toList(),
+    'completedRoomLessons': completedRoomLessons.toList(),
+    if (whiteRoomStep != null) 'whiteRoomStep': whiteRoomStep,
+    'campusTourEnabled': campusTourEnabled,
     'updatedAtMs': updatedAtMs,
   };
 
@@ -77,7 +86,8 @@ class CampaignSaveSlot {
     return CampaignSaveSlot(
       slotId: (json['slotId'] as num?)?.toInt() ?? 1,
       chapterIndex: (json['chapterIndex'] as num?)?.toInt() ?? 0,
-      chapterTitle: json['chapterTitle'] as String? ?? 'CH.1: FIRST LIGHT IN BSIT',
+      chapterTitle:
+          json['chapterTitle'] as String? ?? 'CH.1: FIRST LIGHT IN BSIT',
       buildingName: json['buildingName'] as String? ?? 'Main Gate',
       mapFolder: json['mapFolder'] as String? ?? 'campus',
       playerCol: (json['playerCol'] as num?)?.toDouble() ?? 59.5,
@@ -93,6 +103,9 @@ class CampaignSaveSlot {
       completedFieldLabs: readSet('completedFieldLabs'),
       discoveredGhostClues: readSet('discoveredGhostClues'),
       visitedLessonRooms: readSet('visitedLessonRooms'),
+      completedRoomLessons: readSet('completedRoomLessons'),
+      whiteRoomStep: json['whiteRoomStep'] as String?,
+      campusTourEnabled: json['campusTourEnabled'] as bool? ?? true,
       updatedAtMs: (json['updatedAtMs'] as num?)?.toInt() ?? 0,
     );
   }
@@ -140,11 +153,11 @@ class NetTraceAppState extends ChangeNotifier {
   bool _highQualityShaders = true;
 
   final Map<int, CampaignSaveSlot> _saveSlots = {};
+  final Map<int, int> _deletedSaveSlots = {};
   int _activeSaveSlot = 1;
   final List<UnlockedLessonNote> _unlockedLessons = [];
 
   VoidCallback? onPersistRequested;
-  void Function(int slotId)? onDeleteSlotRequested;
 
   String get fullName => _fullName;
   String get nickname => _nickname;
@@ -186,6 +199,16 @@ class NetTraceAppState extends ChangeNotifier {
   }
 
   void writeSaveSlot(CampaignSaveSlot save) {
+    final previous = _saveSlots[save.slotId]?.updatedAtMs ?? -1;
+    final deleted = _deletedSaveSlots[save.slotId] ?? -1;
+    final lastChange = previous > deleted ? previous : deleted;
+    if (save.updatedAtMs <= lastChange) {
+      save = CampaignSaveSlot.fromJson({
+        ...save.toJson(),
+        'updatedAtMs': lastChange + 1,
+      });
+    }
+    _deletedSaveSlots.remove(save.slotId);
     _saveSlots[save.slotId] = save;
     _activeSaveSlot = save.slotId;
     notifyListeners();
@@ -193,9 +216,14 @@ class NetTraceAppState extends ChangeNotifier {
   }
 
   void deleteSaveSlot(int slotId) {
-    _saveSlots.remove(slotId);
+    final slot = _saveSlots.remove(slotId);
+    if (slot == null) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _deletedSaveSlots[slotId] = now > slot.updatedAtMs
+        ? now
+        : slot.updatedAtMs + 1;
     notifyListeners();
-    onDeleteSlotRequested?.call(slotId);
+    onPersistRequested?.call();
   }
 
   void unlockLesson(UnlockedLessonNote note) {
@@ -275,6 +303,8 @@ class NetTraceAppState extends ChangeNotifier {
       'saveSlots': {
         for (final entry in _saveSlots.entries)
           entry.key.toString(): entry.value.toJson(),
+        for (final entry in _deletedSaveSlots.entries)
+          entry.key.toString(): {'deleted': true, 'updatedAtMs': entry.value},
       },
     };
   }
@@ -292,7 +322,10 @@ class NetTraceAppState extends ChangeNotifier {
     _sfxVolume = (data['sfxVolume'] as num?)?.toDouble() ?? 0.90;
     _backgroundMotion = data['backgroundMotion'] as bool? ?? true;
     _highQualityShaders = data['highQualityShaders'] as bool? ?? true;
-    _activeSaveSlot = ((data['activeSaveSlot'] as num?)?.toInt() ?? 1).clamp(1, 3);
+    _activeSaveSlot = ((data['activeSaveSlot'] as num?)?.toInt() ?? 1).clamp(
+      1,
+      3,
+    );
 
     _unlockedLessons.clear();
     final rawLessons = data['unlockedLessons'];
@@ -307,14 +340,22 @@ class NetTraceAppState extends ChangeNotifier {
     }
 
     _saveSlots.clear();
+    _deletedSaveSlots.clear();
     final rawSlots = data['saveSlots'];
     if (rawSlots is Map) {
       for (final entry in rawSlots.entries) {
         if (entry.value is Map) {
-          final slot = CampaignSaveSlot.fromJson(
-            Map<String, dynamic>.from(entry.value as Map),
-          );
-          _saveSlots[slot.slotId] = slot;
+          final record = Map<String, dynamic>.from(entry.value as Map);
+          if (record['deleted'] == true) {
+            final slotId = int.tryParse(entry.key.toString());
+            final timestamp = record['updatedAtMs'];
+            if (slotId != null && timestamp is num) {
+              _deletedSaveSlots[slotId] = timestamp.toInt();
+            }
+          } else {
+            final slot = CampaignSaveSlot.fromJson(record);
+            _saveSlots[slot.slotId] = slot;
+          }
         }
       }
     }
@@ -327,6 +368,7 @@ class NetTraceAppState extends ChangeNotifier {
     _isGuest = true;
     _scratchpadText = '';
     _saveSlots.clear();
+    _deletedSaveSlots.clear();
     _unlockedLessons.clear();
     _activeSaveSlot = 1;
     notifyListeners();

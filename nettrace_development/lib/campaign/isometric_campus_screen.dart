@@ -7,6 +7,7 @@ import 'package:nettrace_development/campaign/campaign_controller.dart';
 import 'package:nettrace_development/campaign/campaign_cutscene_modal.dart';
 import 'package:nettrace_development/campaign/campaign_modals.dart';
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
+import 'package:nettrace_development/classroom/classroom_screen.dart';
 import 'package:nettrace_development/flame/flame_sprite_registry.dart';
 import 'package:nettrace_development/flame/iso_map_component.dart';
 import 'package:nettrace_development/flame/oroquieta_flame_game.dart';
@@ -14,6 +15,8 @@ import 'package:nettrace_development/flame/world_lighting_fx.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/top_bar_modals.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 class IsometricCampusScreen extends StatefulWidget {
   const IsometricCampusScreen({
@@ -47,16 +50,19 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
   Timer? _notificationTimer;
   late final AnimationController _bannerController;
   late final Animation<Offset> _bannerSlide;
-  double _doorFadeOpacity = 0.0;
-  bool _doorOpening = false;
+  late final AnimationController _roomTransitionController;
+  late final Animation<double> _roomTransition;
+  bool _changingMap = false;
   bool _encounterRunning = false;
   bool _playingBusArrival = false;
+  late bool _opening;
   bool _kitOpen = false;
   bool _pauseOpen = false;
 
   @override
   void initState() {
     super.initState();
+    _opening = widget.initialSave == null;
     WidgetsBinding.instance.addObserver(this);
     _bannerController = AnimationController(
       vsync: this,
@@ -73,6 +79,12 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         reverseCurve: Curves.easeInCubic,
       ),
     );
+    _roomTransitionController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 125),
+      reverseDuration: const Duration(milliseconds: 190),
+    );
+    _roomTransition = _roomTransitionController.drive(CurveTween(curve: Curves.easeInOut));
     _controller = OroquietaCampaignController(
       initialSave: widget.initialSave,
       enforceNpcQuestLoop: true,
@@ -84,15 +96,32 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      if (widget.initialSave == null) {
+      if (_opening) {
         _flameGame.paused = true;
         await showCampaignCutsceneModal(
           context: context,
           cutscene: CampaignStoryData.cutsceneOpening,
         );
         if (!mounted) return;
+        final choice = await showCampaignDialogueModal(
+          context: context,
+          pages: CampaignStoryData.whiteRoomOffer,
+          sceneAsset: 'assets/images/cutscenes/${CampaignStoryData.whiteRoomScene}.png',
+          instructionTargets: _controller.instructionTargets,
+          requireChoice: true,
+        );
+        if (!mounted) return;
+        setState(() => _opening = false);
+        _keyboardFocus.requestFocus();
         _flameGame.paused = false;
-        _controller.enterWhiteRoomTutorial();
+        if (choice == CampaignStoryData.skipWhiteRoomChoice) {
+          await _playBusDropoffThenWelcome();
+        } else {
+          await _transitionMap(
+            _controller.enterWhiteRoomTutorial,
+            covered: true,
+          );
+        }
       } else {
         // Resuming from a save slot drops the player right where they saved
         // without replaying the chapter intro dialogue popup.
@@ -110,6 +139,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       pages: pages,
       defaultSpeakerId: speakerId,
       anchorForSpeaker: _flameGame.screenHeadForNpc,
+      instructionTargets: _controller.instructionTargets,
     );
   }
 
@@ -120,7 +150,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       _clearMovementInputs();
       _flameGame.paused = true;
     } else if (state == AppLifecycleState.resumed) {
-      if (!_pauseOpen) {
+      if (!_pauseOpen && !_opening) {
         _flameGame.paused = false;
       }
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -142,6 +172,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     WidgetsBinding.instance.removeObserver(this);
     _notificationTimer?.cancel();
     _bannerController.dispose();
+    _roomTransitionController.dispose();
     _clearMovementInputs();
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
@@ -299,15 +330,62 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     }
   }
 
+  Future<void> _transitionMap(
+    VoidCallback changeMap, {
+    bool covered = false,
+  }) async {
+    if (_changingMap) return;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final wasInputLocked = _flameGame.inputLocked;
+    setState(() => _changingMap = true);
+    _clearMovementInputs();
+    _flameGame.inputLocked = true;
+    try {
+      if (covered || reduceMotion) {
+        _roomTransitionController.value = 1;
+      } else {
+        await _roomTransitionController.forward().orCancel;
+      }
+      if (!mounted) return;
+      changeMap();
+      await _flameGame.loadCurrentMap();
+      if (mounted && !reduceMotion) {
+        await _roomTransitionController.reverse().orCancel;
+      }
+    } on TickerCanceled {
+      return;
+    } finally {
+      if (mounted) {
+        _roomTransitionController.value = 0;
+        _flameGame.inputLocked = wasInputLocked;
+        setState(() => _changingMap = false);
+      }
+    }
+  }
+
   Future<void> _triggerAction(ContextActionTarget action) async {
+    if (_changingMap) return;
     _clearMovementInputs();
     if (action.lockedReason != null) {
       _showToast(action.lockedReason!);
       return;
     }
     switch (action.kind) {
+      case ContextActionKind.openBulletin:
+        if (_encounterRunning) return;
+        final wasLocked = _flameGame.inputLocked;
+        _encounterRunning = true;
+        _flameGame.inputLocked = true;
+        try {
+          await showCampusBulletin(context);
+        } finally {
+          _encounterRunning = false;
+          _flameGame.inputLocked = wasLocked;
+          if (mounted) _keyboardFocus.requestFocus();
+        }
+        break;
       case ContextActionKind.enterDoor:
-        if (action.door != null && !_doorOpening) {
+        if (action.door != null) {
           final lock = _controller.checkDoorAccess(action.door!);
           if (lock != null) {
             if (lock.shouldStartCurrentMission) {
@@ -322,29 +400,17 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
             }
             return;
           }
-          _doorOpening = true;
-          try {
-            final wasWhiteRoom = _controller.inWhiteRoom;
-            _clearNotificationImmediate();
-            setState(() => _doorFadeOpacity = 0.88);
-            await Future<void>.delayed(const Duration(milliseconds: 110));
-            if (!mounted) return;
-            _controller.enterDoor(action.door!);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) {
-                setState(() => _doorFadeOpacity = 0.0);
-              }
-            });
-            if (wasWhiteRoom && !_controller.inWhiteRoom && mounted) {
-              await _playBusDropoffThenWelcome();
-            }
-          } finally {
-            _doorOpening = false;
+          final wasWhiteRoom = _controller.inWhiteRoom;
+          _clearNotificationImmediate();
+          await _transitionMap(() => _controller.enterDoor(action.door!));
+          if (mounted && wasWhiteRoom && !_controller.inWhiteRoom) {
+            await _playBusDropoffThenWelcome();
           }
         }
         break;
 
       case ContextActionKind.restockShelf:
+        final previousStep = _controller.tutorialStep;
         _controller.restockFromPartsShelf();
         unawaited(
           _flameGame.playObjectInteractFx(
@@ -353,6 +419,9 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                 _controller.inWhiteRoom ? '+2 STR CABLE' : '+4 STR · +3 XVR',
           ),
         );
+        if (_controller.inWhiteRoom && _controller.tutorialStep != previousStep) {
+          await _showWhiteRoomBriefing();
+        }
         break;
 
       case ContextActionKind.talkNpc:
@@ -365,6 +434,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         break;
 
       case ContextActionKind.inspectRack:
+        final previousStep = _controller.tutorialStep;
         await _flameGame.playObjectInteractFx(
           kind: ContextActionKind.inspectRack,
         );
@@ -374,6 +444,12 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           controller: _controller,
           rackId: action.rackId,
         );
+        if (_controller.inWhiteRoom) {
+          if (mounted && _controller.tutorialStep != previousStep) {
+            await _showWhiteRoomBriefing();
+          }
+          break;
+        }
         if (donePages != null && mounted) {
           if (donePages.isNotEmpty) {
             await _handleChapterCompletion(donePages);
@@ -480,6 +556,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     if (_encounterRunning || !mounted) return;
     _encounterRunning = true;
     _clearMovementInputs();
+    if (_controller.inWhiteRoom) _flameGame.inputLocked = true;
     try {
       if (approachFirst) {
         await _flameGame.approachPlayerWithNpc(
@@ -500,8 +577,19 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           color: const Color(0xFF22C55E),
         );
       }
-      await _showDialogue(outcome.dialoguePages, speakerId: npcId);
+      final picked = await _showDialogue(outcome.dialoguePages, speakerId: npcId);
       if (!mounted) return;
+
+      final roomSlug = _controller.currentMapFolder.replaceFirst('rooms/', '');
+      final roomEntry = CampaignStoryData.roomStoryMap[roomSlug];
+      if (roomEntry != null &&
+          roomEntry.npcId == npcId &&
+          _controller.isRoomLessonUnlocked(roomSlug) &&
+          !_controller.completedRoomLessons.contains(roomSlug) &&
+          picked != null) {
+        await _finishUnlockedRoomLesson(roomSlug, roomEntry);
+        if (!mounted) return;
+      }
 
       if (outcome.sideQuestToOffer != null) {
         final passed = await showSideQuestModal(
@@ -531,6 +619,72 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       }
       if (approachFirst && mounted) {
         await _flameGame.returnNpcHome(npcId);
+      }
+    } finally {
+      _flameGame.inputLocked = false;
+      _encounterRunning = false;
+    }
+  }
+
+  Future<void> _finishUnlockedRoomLesson(
+    String roomSlug,
+    RoomStoryEntry roomEntry,
+  ) async {
+    if (roomEntry.linkedFieldLabId != null &&
+        !_controller.completedFieldLabs.contains(roomEntry.linkedFieldLabId!)) {
+      final lab = BeginnerFieldLabSpec.byId(roomEntry.linkedFieldLabId!);
+      if (lab != null && mounted) {
+        final passed = await showBeginnerFieldLabModal(
+          context: context,
+          controller: _controller,
+          lab: lab,
+        );
+        if (!mounted) return;
+        if (passed != true) {
+          _showToast(
+            'Complete the ${lab.title} mini-game to finish this lesson!',
+          );
+          return;
+        }
+      }
+    }
+    _controller.completeRoomLesson(roomSlug);
+    if (_controller.areCurrentChapterLessonsComplete) {
+      _showRewardBanner(
+        '${_controller.currentBossLabel} UNLOCKED! Head to ${OroquietaCampaignController.targetRoomHintForChapter(_controller.currentChapter.number)}',
+      );
+    } else {
+      _showRewardBanner(
+        'LESSON ${_controller.completedLessonsInCurrentChapter}/3 COMPLETE!',
+      );
+    }
+  }
+
+  Future<void> _runRoomLesson(String roomSlug) async {
+    if (_encounterRunning || !mounted) return;
+    final roomEntry = CampaignStoryData.roomStoryMap[roomSlug];
+    if (roomEntry == null) return;
+    _encounterRunning = true;
+    _clearMovementInputs();
+    _flameGame.inputLocked = true;
+    try {
+      await _flameGame.spawnAndApproachMentor(
+        roomEntry.npcId,
+        emote: '!',
+        emoteColor: HudPalette.cyan,
+      );
+      if (!mounted) return;
+      final wasUnlocked = _controller.isRoomLessonUnlocked(roomSlug);
+      final pages = _controller.roomLessonDialoguePages(roomSlug);
+      final picked = await _showDialogue(pages, speakerId: roomEntry.npcId);
+      if (!mounted) return;
+      if (wasUnlocked &&
+          !_controller.completedRoomLessons.contains(roomSlug) &&
+          picked != null) {
+        await _finishUnlockedRoomLesson(roomSlug, roomEntry);
+      }
+      if (mounted) {
+        await _flameGame.dismissOrReturnMentor(roomEntry.npcId);
       }
     } finally {
       _flameGame.inputLocked = false;
@@ -689,6 +843,8 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (_changingMap) return KeyEventResult.handled;
+    if (_opening) return KeyEventResult.ignored;
     final k = event.logicalKey;
     if (_isMoveKey(k)) {
       if (event is KeyDownEvent) {
@@ -730,6 +886,10 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 
   Future<void> _openFieldGuide() async {
     _clearMovementInputs();
+    if (_controller.inWhiteRoom) {
+      await _showWhiteRoomBriefing();
+      return;
+    }
     final donePages = await showRackWorkbenchModal(
       context: context,
       controller: _controller,
@@ -743,8 +903,21 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     }
   }
 
+  Future<void> _showWhiteRoomBriefing() async {
+    _flameGame.inputLocked = true;
+    _flameGame.faceNpcTowardPlayer('ping');
+    try {
+      await _showDialogue(
+        CampaignStoryData.whiteRoomPingDialogue(_controller.tutorialStep),
+        speakerId: 'ping',
+      );
+    } finally {
+      _flameGame.inputLocked = false;
+    }
+  }
+
   Future<void> _showPauseMenu() async {
-    if (_pauseOpen) return;
+    if (_pauseOpen || _changingMap) return;
     setState(() {
       _pauseOpen = true;
       _kitOpen = false;
@@ -754,7 +927,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 
     _PauseChoice? choice;
     try {
-      choice = await showDialog<_PauseChoice>(
+      choice = await showGameDialog<_PauseChoice>(
         context: context,
         barrierDismissible: true,
         builder: (_) => _CampaignPauseDialog(
@@ -776,8 +949,8 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       case _PauseChoice.resume:
         break;
       case _PauseChoice.tutorial:
-        _controller.enterWhiteRoomTutorial();
         _clearNotificationImmediate();
+        await _transitionMap(_controller.enterWhiteRoomTutorial);
         break;
       case _PauseChoice.brief:
         await _showDialogue(_controller.currentChapter.introDialogue);
@@ -798,17 +971,33 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     }
   }
 
-  int get _kitItemCount =>
-      _controller.straightCables +
-      _controller.crossCables +
-      (_controller.hasConsoleCable ? 1 : 0) +
-      (_controller.hasSpareRouter ? 1 : 0);
+  int get _kitItemCount => _controller.inWhiteRoom
+      ? _controller.practiceCables
+      : _controller.straightCables +
+          _controller.crossCables +
+          (_controller.hasConsoleCable ? 1 : 0) +
+          (_controller.hasSpareRouter ? 1 : 0);
 
   @override
   Widget build(BuildContext context) {
     final nearAction = _controller.nearestContextAction;
     final notesUnlocked = NetTraceAppState.instance.unlockedLessons.length;
 
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _opening || _changingMap) return;
+        if (_playingBusArrival) {
+          _flameGame.skipBusArrivalSequence();
+        } else {
+          unawaited(_showPauseMenu());
+        }
+      },
+      child: _buildCampus(nearAction, notesUnlocked),
+    );
+  }
+
+  Widget _buildCampus(ContextActionTarget? nearAction, int notesUnlocked) {
     return Scaffold(
       backgroundColor: const Color(0xFF070D18),
       body: Focus(
@@ -839,19 +1028,8 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
               ),
             ),
 
-            // Brief doorway fade-in overlay on map transitions (edge-to-edge)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: AnimatedOpacity(
-                  opacity: _doorFadeOpacity,
-                  duration: const Duration(milliseconds: 160),
-                  child: const ColoredBox(color: Color(0xFF070D18)),
-                ),
-              ),
-            ),
-
             // Keep HUD controls and popups inside safe display cutouts
-            Positioned.fill(
+            if (!_opening) Positioned.fill(
               child: SafeArea(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -859,15 +1037,33 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                     return Stack(
                       children: [
 
-                  // White Room orientation strip (hidden once on campus or indoors)
+                  // White Room orientation strip OR Campaign Lesson / Boss objective pill
                   if (_controller.inWhiteRoom && !_playingBusArrival)
                     Positioned(
                       left: 12,
-                      top: 10,
-                      child: _WhiteRoomStepPill(
-                        step: _controller.tutorialStep,
-                        maxWidth:
-                            (constraints.maxWidth * 0.42).clamp(210.0, 270.0),
+                      top: constraints.maxWidth < 470 ? 52 : 10,
+                      child: GameEntrance(
+                        from: const Offset(-16, 0),
+                        child: _WhiteRoomStepPill(
+                          step: _controller.tutorialStep,
+                          targets: _controller.instructionTargets,
+                          maxWidth:
+                              (constraints.maxWidth * 0.42).clamp(210.0, 270.0),
+                        ),
+                      ),
+                    )
+                  else if (!_controller.inWhiteRoom && !_playingBusArrival)
+                    Positioned(
+                      left: 12,
+                      top: constraints.maxWidth < 470 ? 52 : 10,
+                      child: GameEntrance(
+                        from: const Offset(-16, 0),
+                        child: _CampaignObjectivePill(
+                          controller: _controller,
+                          maxWidth:
+                              (constraints.maxWidth * 0.40).clamp(170.0, 270.0),
+                          onStartLesson: _runRoomLesson,
+                        ),
                       ),
                     ),
 
@@ -876,20 +1072,25 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                     Positioned(
                       right: 12,
                       top: 10,
-                      child: _TopRightHudBar(
-                        indoors: _controller.currentMapFolder != 'campus',
-                        inWhiteRoom: _controller.inWhiteRoom,
-                        kitCount: _kitItemCount,
-                        kitOpen: _kitOpen,
-                        notesBadge: '$notesUnlocked/12',
-                        onExitToCampus: _controller.exitToCampus,
-                        onOpenFieldGuide: _openFieldGuide,
-                        onToggleKit: () => setState(() => _kitOpen = !_kitOpen),
-                        onOpenNotes: () {
-                          _clearMovementInputs();
-                          showNoteModal(context);
-                        },
-                        onOpenMenu: _showPauseMenu,
+                      child: GameEntrance(
+                        from: const Offset(18, 0),
+                        order: 1,
+                        child: _TopRightHudBar(
+                          indoors: _controller.currentMapFolder != 'campus',
+                          inWhiteRoom: _controller.inWhiteRoom,
+                          kitCount: _kitItemCount,
+                          kitOpen: _kitOpen,
+                          notesBadge: '$notesUnlocked/12',
+                          onExitToCampus: () =>
+                              _transitionMap(_controller.exitToCampus),
+                          onOpenFieldGuide: _openFieldGuide,
+                          onToggleKit: () => setState(() => _kitOpen = !_kitOpen),
+                          onOpenNotes: () {
+                            _clearMovementInputs();
+                            showNoteModal(context);
+                          },
+                          onOpenMenu: _showPauseMenu,
+                        ),
                       ),
                     ),
 
@@ -937,22 +1138,23 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                       constraints: BoxConstraints(
                         maxWidth: constraints.maxWidth - 24,
                       ),
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 150),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        child: _kitOpen
-                            ? _FieldKitDrawer(
-                                key: const ValueKey<String>('kit_drawer_open'),
-                                straightCables: _controller.straightCables,
-                                crossCables: _controller.crossCables,
-                                hasConsoleCable: _controller.hasConsoleCable,
-                                hasSpareRouter: _controller.hasSpareRouter,
-                                onSelectTip: _showToast,
-                              )
-                            : const SizedBox.shrink(
-                                key: ValueKey<String>('kit_drawer_closed'),
-                              ),
+                      child: GameDrawer(
+                        open: _kitOpen && !_playingBusArrival,
+                        alignment: Alignment.topCenter,
+                        child: _FieldKitDrawer(
+                          key: const ValueKey<String>('kit_drawer_open'),
+                          straightCables: _controller.inWhiteRoom
+                              ? _controller.practiceCables
+                              : _controller.straightCables,
+                          crossCables: _controller.inWhiteRoom
+                              ? 0
+                              : _controller.crossCables,
+                          hasConsoleCable: !_controller.inWhiteRoom &&
+                              _controller.hasConsoleCable,
+                          hasSpareRouter: !_controller.inWhiteRoom &&
+                              _controller.hasSpareRouter,
+                          onSelectTip: _showToast,
+                        ),
                       ),
                     ),
                   ),
@@ -963,8 +1165,12 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                       left: 14,
                       bottom: 14,
                       child: RepaintBoundary(
-                        child: _VirtualDPad(
-                          onDirectionChanged: _setMoveVector,
+                        child: GameEntrance(
+                          from: const Offset(0, 16),
+                          order: 2,
+                          child: _VirtualDPad(
+                            onDirectionChanged: _setMoveVector,
+                          ),
                         ),
                       ),
                     ),
@@ -1009,6 +1215,127 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                 ),
               ),
             ),
+            if (_changingMap)
+              Positioned.fill(
+                child: AbsorbPointer(
+                  child: CustomPaint(
+                    painter: _RoomCurtainPainter(_roomTransition),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RoomCurtainPainter extends CustomPainter {
+  _RoomCurtainPainter(this.progress) : super(repaint: progress);
+
+  final Animation<double> progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final value = progress.value;
+    if (value == 0) return;
+    final height = (size.height * value / 2).ceilToDouble();
+    final paint = Paint()..color = const Color(0xFF070D18);
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, height), paint);
+    canvas.drawRect(
+      Rect.fromLTWH(0, size.height - height, size.width, height),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RoomCurtainPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
+
+class _CampaignObjectivePill extends StatelessWidget {
+  const _CampaignObjectivePill({
+    required this.controller,
+    required this.maxWidth,
+    required this.onStartLesson,
+  });
+
+  final OroquietaCampaignController controller;
+  final double maxWidth;
+  final ValueChanged<String> onStartLesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final String roomSlug =
+        controller.currentMapFolder.replaceFirst('rooms/', '');
+    final bool canStartHere = controller.currentMapFolder.startsWith('rooms/') &&
+        controller.currentChapterLessonSlugs.contains(roomSlug) &&
+        controller.isRoomLessonUnlocked(roomSlug) &&
+        !controller.completedRoomLessons.contains(roomSlug);
+    final showBuilding = controller.currentMapFolder == 'campus' &&
+        controller.gateWelcomeShown && !controller.isCampaignCompleted;
+    final destination = showBuilding ? '${controller.currentChapter.targetZone.displayName} · ' : '';
+    const accent = HudPalette.blue;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: Container(
+        key: const Key('hud_objective_pill'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: HudPalette.bgDark,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: accent, width: 1.2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 10,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                '$destination${controller.currentObjectiveBannerLabel()}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: accent,
+                  fontSize: 7.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (canStartHere) ...[
+              const SizedBox(width: 8),
+              GamePressable(
+                key: const Key('hud_start_lesson_btn'),
+                onTap: () => onStartLesson(roomSlug),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'START LESSON',
+                    style: TextStyle(
+                      fontFamily: 'Silkscreen',
+                      color: Color(0xFF0B1220),
+                      fontSize: 7,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1019,30 +1346,16 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 class _WhiteRoomStepPill extends StatelessWidget {
   const _WhiteRoomStepPill({
     required this.step,
+    required this.targets,
     required this.maxWidth,
   });
 
-  final int step;
+  final WhiteRoomStep step;
+  final Iterable<String> targets;
   final double maxWidth;
-
-  (String, String) _tutorialCopy(int s) {
-    switch (s) {
-      case 0:
-        return ('STEP 1/5 · MOVE', 'Drag stick or WASD to the cyan floor ring.');
-      case 1:
-        return ('STEP 2/5 · MEET PING', 'Walk beside Ping and press TALK TO PING.');
-      case 2:
-        return ('STEP 3/5 · SUPPLIES', 'Grab Straight-Through UTP from the left crate.');
-      case 3:
-        return ('STEP 4/5 · PRACTICE LAB', 'Open Practice Rack, wire PC to SW1, set IP, ping.');
-      default:
-        return ('STEP 5/5 · MAIN GATE', 'Exit through OROQUIETA MAIN GATE at top-center.');
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final (badge, text) = _tutorialCopy(step.clamp(0, 4));
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: Container(
@@ -1050,26 +1363,25 @@ class _WhiteRoomStepPill extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xDE0B1220),
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: HudPalette.cyan, width: 1.2),
+          border: Border.all(color: HudPalette.blue, width: 1.2),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              badge,
+              'STEP ${step.index + 1}/${WhiteRoomStep.values.length} · ${step.title}',
               style: const TextStyle(
                 fontFamily: 'Silkscreen',
-                color: HudPalette.cyan,
+                color: HudPalette.blue,
                 fontSize: 8,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              text,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            CampaignInstructionText(
+              step.prompt,
+              targets: targets,
               style: const TextStyle(
                 color: Color(0xFFE2E8F0),
                 fontSize: 10,
@@ -1115,19 +1427,19 @@ class _TopRightHudBar extends StatelessWidget {
     return Container(
       height: 34,
       decoration: BoxDecoration(
-        color: const Color(0xDE0B1220),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: const Color(0xFF283A56), width: 1),
+        color: HudPalette.bgDark,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: HudPalette.borderSlate, width: 1.2),
         boxShadow: const [
           BoxShadow(
             color: Color(0x66000000),
-            blurRadius: 10,
-            offset: Offset(0, 2),
+            blurRadius: 12,
+            offset: Offset(0, 3),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(11),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1203,8 +1515,7 @@ class _DockSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final child = GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final child = GamePressable(
       onTap: onTap,
       child: Container(
         height: 34,
@@ -1258,14 +1569,14 @@ class _FieldKitDrawer extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xEB0B1220),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: HudPalette.cyan, width: 1),
+        color: HudPalette.bgDark,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: HudPalette.cyan, width: 1.2),
         boxShadow: const [
           BoxShadow(
             color: Color(0x66000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
+            blurRadius: 12,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -1343,8 +1654,7 @@ class _KitSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
@@ -1548,8 +1858,7 @@ class _PauseMenuOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: PixelHudPanel(
         fillColor: highlight ? const Color(0xF017253D) : HudPalette.bgSlot,
@@ -1598,29 +1907,37 @@ class _PopInActionButton extends StatelessWidget {
         return PixelIconKind.monitor;
       case ContextActionKind.openFieldLab:
         return PixelIconKind.wrench;
+      case ContextActionKind.openBulletin:
+        return PixelIconKind.notebook;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final accent = action?.lockedReason == null ? HudPalette.blue : HudPalette.amber;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 160),
-      switchInCurve: Curves.easeOutBack,
+      duration: gameMotionDuration(context, const Duration(milliseconds: 160)),
+      switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeIn,
       transitionBuilder: (child, anim) {
         final scale = Tween<double>(begin: 0.92, end: 1.0).animate(anim);
-        return FadeTransition(
-          opacity: anim,
-          child: ScaleTransition(scale: scale, child: child),
+        return SlideTransition(
+          position: anim.drive(
+            Tween(begin: const Offset(0, 0.3), end: Offset.zero),
+          ),
+          child: FadeTransition(
+            opacity: anim,
+            child: ScaleTransition(scale: scale, child: child),
+          ),
         );
       },
+      layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
       child: action == null
           ? const SizedBox.shrink(key: ValueKey<String>('idle'))
-          : GestureDetector(
+          : GamePressable(
               key: ValueKey<String>(
                 '${action!.kind.name}:${action!.promptLabel}',
               ),
-              behavior: HitTestBehavior.opaque,
               onTap: onTap,
               child: Container(
                 height: 38,
@@ -1629,23 +1946,23 @@ class _PopInActionButton extends StatelessWidget {
                   maxWidth: 248,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xEB0B1220),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: HudPalette.amber, width: 1.4),
+                  color: HudPalette.bgDark,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: accent, width: 1.4),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x44F3A833),
-                      blurRadius: 10,
-                      offset: Offset(0, 2),
+                      color: Color(0x44FBBF24),
+                      blurRadius: 12,
+                      offset: Offset(0, 3),
                     ),
                   ],
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(11),
                   child: Container(
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       border: Border(
-                        left: BorderSide(color: HudPalette.amber, width: 3),
+                        left: BorderSide(color: accent, width: 3),
                       ),
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 11),
@@ -1654,7 +1971,7 @@ class _PopInActionButton extends StatelessWidget {
                       children: [
                         PixelHudIcon(
                           kind: _iconFor(action!.kind),
-                          color: HudPalette.amber,
+                          color: accent,
                           size: 15,
                         ),
                         const SizedBox(width: 7),
@@ -1663,9 +1980,9 @@ class _PopInActionButton extends StatelessWidget {
                             action!.promptLabel,
                             overflow: TextOverflow.ellipsis,
                             maxLines: 1,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Silkscreen',
-                              color: HudPalette.textPrimary,
+                              color: accent,
                               fontSize: 9,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1679,8 +1996,8 @@ class _PopInActionButton extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF142136),
-                              borderRadius: BorderRadius.circular(2),
+                              color: HudPalette.bgSlot,
+                              borderRadius: BorderRadius.circular(5),
                               border: Border.all(
                                 color: HudPalette.cyan,
                                 width: 1,

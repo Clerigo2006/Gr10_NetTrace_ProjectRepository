@@ -10,37 +10,67 @@ import 'package:shared_preferences/shared_preferences.dart';
 abstract class CloudUserStore {
   Future<Map<String, dynamic>?> readUserDoc(String uid);
   Future<void> writeUserDoc(String uid, Map<String, dynamic> data);
-  Future<void> deleteSaveSlotField(String uid, int slotId);
 }
+
+Map<String, dynamic> _latestSlotRecords(
+  Object? cloudSlots,
+  Object? localSlots,
+) {
+  final merged = <String, dynamic>{};
+  for (final slots in [cloudSlots, localSlots]) {
+    if (slots is! Map) continue;
+    for (final entry in slots.entries) {
+      if (entry.value is! Map) continue;
+      final key = entry.key.toString();
+      final candidate = Map<String, dynamic>.from(entry.value as Map);
+      final previous = merged[key] as Map<String, dynamic>?;
+      final timestamp = (candidate['updatedAtMs'] as num?)?.toInt() ?? 0;
+      final previousTime = (previous?['updatedAtMs'] as num?)?.toInt() ?? 0;
+      if (previous == null ||
+          timestamp > previousTime ||
+          (timestamp == previousTime && previous['deleted'] != true)) {
+        merged[key] = candidate;
+      }
+    }
+  }
+  return merged;
+}
+
+int _snapshotTime(Map<String, dynamic>? data) =>
+    (data?['updatedAtMs'] as num?)?.toInt() ?? 0;
 
 class FirestoreCloudUserStore implements CloudUserStore {
   @override
   Future<Map<String, dynamic>?> readUserDoc(String uid) async {
     if (Firebase.apps.isEmpty) return null;
-    final snap =
-        await FirebaseFirestore.instance.collection('users').doc(uid).get();
+    final snap = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .get();
     return snap.data();
   }
 
   @override
   Future<void> writeUserDoc(String uid, Map<String, dynamic> data) async {
     if (Firebase.apps.isEmpty) return;
-    await FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .set(data, SetOptions(merge: true));
-  }
-
-  @override
-  Future<void> deleteSaveSlotField(String uid, int slotId) async {
-    if (Firebase.apps.isEmpty) return;
-    await FirebaseFirestore.instance.collection('users').doc(uid).set(
-      {
-        'saveSlots': {slotId.toString(): FieldValue.delete()},
-        'updatedAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    final firestore = FirebaseFirestore.instance;
+    final ref = firestore.collection('users').doc(uid);
+    await firestore.runTransaction((transaction) async {
+      final current = (await transaction.get(ref)).data();
+      final snapshot = {
+        ...data,
+        if (_snapshotTime(current) > _snapshotTime(data)) ...?current,
+        'saveSlots': _latestSlotRecords(
+          current?['saveSlots'],
+          data['saveSlots'],
+        ),
+      };
+      transaction.set(
+        ref,
+        snapshot,
+        SetOptions(mergeFields: snapshot.keys.toList()),
+      );
+    });
   }
 }
 
@@ -55,6 +85,7 @@ class PlayerDatabaseService {
   CloudUserStore _cloudStore = FirestoreCloudUserStore();
   bool _initialized = false;
   bool _suppressPersist = false;
+  int _lastSnapshotTime = 0;
   String? _activeUid;
   String? _activeEmail;
   String? _activeProvider;
@@ -73,11 +104,11 @@ class PlayerDatabaseService {
     _cloudStore = FirestoreCloudUserStore();
     _initialized = false;
     _suppressPersist = false;
+    _lastSnapshotTime = 0;
     _activeUid = null;
     _activeEmail = null;
     _activeProvider = null;
     NetTraceAppState.instance.onPersistRequested = null;
-    NetTraceAppState.instance.onDeleteSlotRequested = null;
   }
 
   Future<void> init() async {
@@ -86,11 +117,6 @@ class PlayerDatabaseService {
       NetTraceAppState.instance.onPersistRequested = () {
         if (!_suppressPersist) {
           unawaited(syncCurrentState());
-        }
-      };
-      NetTraceAppState.instance.onDeleteSlotRequested = (slotId) {
-        if (!_suppressPersist) {
-          unawaited(deleteSaveSlot(slotId));
         }
       };
     }
@@ -136,15 +162,18 @@ class PlayerDatabaseService {
       localData: localData,
       displayName: displayName,
     );
+    if (_snapshotTime(merged) > _lastSnapshotTime) {
+      _lastSnapshotTime = _snapshotTime(merged);
+    }
 
     _suppressPersist = true;
     NetTraceAppState.instance.applyAccountSnapshotJson(merged);
     _suppressPersist = false;
 
-    await _writeLocalCache(
-      _userCacheKey(uid),
-      NetTraceAppState.instance.toAccountSnapshotJson(),
-    );
+    await _writeLocalCache(_userCacheKey(uid), {
+      ...NetTraceAppState.instance.toAccountSnapshotJson(),
+      'updatedAtMs': _snapshotTime(merged),
+    });
 
     // If local had newer offline slots or cloud doc didn't exist yet, sync up.
     if (cloudData == null || localData != null) {
@@ -158,8 +187,15 @@ class PlayerDatabaseService {
   }
 
   Future<void> syncCurrentState() async {
-    final snapshot = NetTraceAppState.instance.toAccountSnapshotJson();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _lastSnapshotTime = now > _lastSnapshotTime ? now : _lastSnapshotTime + 1;
+    final snapshot = {
+      ...NetTraceAppState.instance.toAccountSnapshotJson(),
+      'updatedAtMs': _lastSnapshotTime,
+    };
     final uid = _activeUid;
+    final email = _activeEmail;
+    final provider = _activeProvider;
     if (uid == null || NetTraceAppState.instance.isGuest) {
       await _writeLocalCache(_guestCacheKey, snapshot);
       return;
@@ -170,33 +206,14 @@ class PlayerDatabaseService {
     final payload = <String, dynamic>{
       ...snapshot,
       'uid': uid,
-      if (_activeEmail != null && _activeEmail!.isNotEmpty)
-        'email': _activeEmail,
-      if (_activeProvider != null && _activeProvider!.isNotEmpty)
-        'provider': _activeProvider,
-      'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
+      if (email != null && email.isNotEmpty) 'email': email,
+      if (provider != null && provider.isNotEmpty) 'provider': provider,
     };
 
     try {
       await _cloudStore.writeUserDoc(uid, payload);
     } catch (_) {
       // Local cache preserves progress offline until the next online sync.
-    }
-  }
-
-  Future<void> deleteSaveSlot(int slotId) async {
-    final snapshot = NetTraceAppState.instance.toAccountSnapshotJson();
-    final uid = _activeUid;
-    if (uid == null || NetTraceAppState.instance.isGuest) {
-      await _writeLocalCache(_guestCacheKey, snapshot);
-      return;
-    }
-
-    await _writeLocalCache(_userCacheKey(uid), snapshot);
-    try {
-      await _cloudStore.deleteSaveSlotField(uid, slotId);
-    } catch (_) {
-      // Next syncCurrentState will reconcile.
     }
   }
 
@@ -214,32 +231,13 @@ class PlayerDatabaseService {
     final Map<String, dynamic> base = <String, dynamic>{
       ...?localData,
       ...?cloudData,
+      if (_snapshotTime(localData) > _snapshotTime(cloudData)) ...?localData,
     };
 
-    // Merge saveSlots by newest updatedAtMs per slot ID
-    final Map<String, dynamic> mergedSlots = <String, dynamic>{};
-    void collectSlots(dynamic raw) {
-      if (raw is! Map) return;
-      for (final entry in raw.entries) {
-        final key = entry.key.toString();
-        if (entry.value is! Map) continue;
-        final candidate = Map<String, dynamic>.from(entry.value as Map);
-        final existing = mergedSlots[key];
-        if (existing is Map<String, dynamic>) {
-          final existingTs = (existing['updatedAtMs'] as num?)?.toInt() ?? 0;
-          final candTs = (candidate['updatedAtMs'] as num?)?.toInt() ?? 0;
-          if (candTs >= existingTs) {
-            mergedSlots[key] = candidate;
-          }
-        } else {
-          mergedSlots[key] = candidate;
-        }
-      }
-    }
-
-    collectSlots(cloudData?['saveSlots']);
-    collectSlots(localData?['saveSlots']);
-    base['saveSlots'] = mergedSlots;
+    base['saveSlots'] = _latestSlotRecords(
+      cloudData?['saveSlots'],
+      localData?['saveSlots'],
+    );
 
     // Seed profile from OAuth displayName when no saved nickname exists yet.
     final currentNick = (base['nickname'] as String?)?.trim() ?? '';
@@ -272,10 +270,7 @@ class PlayerDatabaseService {
     return null;
   }
 
-  Future<void> _writeLocalCache(
-    String key,
-    Map<String, dynamic> data,
-  ) async {
+  Future<void> _writeLocalCache(String key, Map<String, dynamic> data) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(key, jsonEncode(data));

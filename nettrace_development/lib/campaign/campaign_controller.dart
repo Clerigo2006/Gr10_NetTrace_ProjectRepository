@@ -2,6 +2,8 @@ import 'dart:math' show sqrt;
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/campaign/beginner_field_labs.dart';
 import 'package:nettrace_development/campaign/campaign_story_data.dart';
+import 'package:nettrace_development/campaign/white_room_tutorial.dart';
+import 'package:nettrace_development/campaign/campus_tour.dart';
 import 'package:nettrace_development/flame/flame_sprite_registry.dart';
 import 'package:nettrace_development/flame/iso_map_component.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
@@ -9,6 +11,7 @@ import 'package:nettrace_development/state/app_state.dart';
 
 export 'package:nettrace_development/campaign/beginner_field_labs.dart';
 export 'package:nettrace_development/campaign/campaign_story_data.dart';
+export 'package:nettrace_development/campaign/white_room_tutorial.dart';
 
 enum CampusZoneId {
   walkway,
@@ -67,6 +70,7 @@ enum ContextActionKind {
   inspectRack,
   openWorkstation,
   openFieldLab,
+  openBulletin,
 }
 
 class ContextActionTarget {
@@ -193,6 +197,8 @@ class OroquietaCampaignController extends ChangeNotifier {
 
   final bool enforceNpcQuestLoop;
 
+  static const bulletinPosition = (55.0, 53.0);
+
   static const Set<String> _supplyPropNames = {
     'cabinet',
     'cart',
@@ -271,6 +277,7 @@ class OroquietaCampaignController extends ChangeNotifier {
   late final String rogueRigId;
   late String practicePcId;
   late String practiceSwitchId;
+  late String practiceServerId;
   String? btledRouterId;
 
   // Active Map & Player Coordinates (starts at Oroquieta Main Gate arrival)
@@ -288,10 +295,38 @@ class OroquietaCampaignController extends ChangeNotifier {
   bool btledBurntRouterUnbolted = false;
 
   bool tutorialCompleted = false;
-  int tutorialStep = 0; // 0=walk, 1=talk Ping, 2=crate, 3=workbench, 4=gate
-  int practiceCables = 2;
-  bool practicePduSent = false;
+  WhiteRoomStep _tutorialStep = WhiteRoomStep.move;
+  WhiteRoomStep get tutorialStep => _tutorialStep;
+  int practiceCables = 0;
+  bool _practicePduSent = false;
+  bool get practicePduSent => _practicePduSent;
   bool gateWelcomeShown = false;
+  bool campusTourEnabled = true;
+
+  bool get campusTourAvailable => gateWelcomeShown && !inWhiteRoom &&
+      chapterIndex == 0 && !completedRoomLessons.contains('it_help_desk') &&
+      questPhase != ChapterQuestPhase.readyToTurnIn;
+
+  void toggleCampusTour() {
+    campusTourEnabled = !campusTourEnabled;
+    notifyListeners();
+  }
+
+  CampusTourStop? get campusTourStop {
+    if (!campusTourAvailable || !campusTourEnabled) return null;
+    if (questPhase == ChapterQuestPhase.awaitingAccept) {
+      return currentMapFolder == 'campus' ? CampusTourStop.marco : CampusTourStop.campus;
+    }
+    return switch (currentMapFolder) {
+      'campus' => CampusTourStop.entrance,
+      'rooms/it_hall_1f' => CampusTourStop.helpDesk,
+      'rooms/it_help_desk' => CampusTourStop.firstLesson,
+      'rooms/it_hall_2f' => CampusTourStop.firstFloor,
+      _ => _activeMap?.folder == currentMapFolder &&
+          _activeMap!.doors.any((d) => d.toFolder == 'rooms/it_hall_1f' || d.toFolder == 'rooms/it_hall_2f')
+          ? CampusTourStop.hall : CampusTourStop.campus,
+    };
+  }
 
   ChapterQuestPhase questPhase = ChapterQuestPhase.inProgress;
 
@@ -301,6 +336,7 @@ class OroquietaCampaignController extends ChangeNotifier {
   final Set<String> _playerPlacedLinks = <String>{};
   final Set<String> discoveredGhostClues = <String>{};
   final Set<String> visitedLessonRooms = <String>{};
+  final Set<String> completedRoomLessons = <String>{};
   final Set<String> earnedBadges = <String>{};
   final Set<String> completedSideQuests = <String>{};
   final Set<String> completedFieldLabs = <String>{};
@@ -368,7 +404,7 @@ class OroquietaCampaignController extends ChangeNotifier {
     final id = FlameSpriteRegistry.infoFor(rawOrSpriteId).id;
     if (id == 'ping') {
       return folder == 'campus' ||
-          (folder == 'rooms/tutorial_white_room' && !tutorialCompleted);
+          folder == WhiteRoomStep.folder;
     }
     final home = npcHomeFolder[id];
     return home == null || home == folder;
@@ -470,7 +506,7 @@ class OroquietaCampaignController extends ChangeNotifier {
 
   bool isFolderUnlockedForEntry(String targetFolder) {
     if (targetFolder == 'campus' ||
-        targetFolder == 'rooms/tutorial_white_room') {
+        targetFolder == WhiteRoomStep.folder) {
       return true;
     }
     return isZoneUnlockedForEntry(zoneForFolder(targetFolder));
@@ -648,7 +684,7 @@ class OroquietaCampaignController extends ChangeNotifier {
 
   QuestMarkerKind markerKindForNpc(String npcId) {
     if (inWhiteRoom) {
-      return (npcId == 'ping' && tutorialStep <= 1)
+      return (npcId == 'ping' && tutorialStep == WhiteRoomStep.meet)
           ? QuestMarkerKind.mainAccept
           : QuestMarkerKind.none;
     }
@@ -729,7 +765,49 @@ class OroquietaCampaignController extends ChangeNotifier {
     return CampusZoneId.walkway;
   }
 
-  bool get inWhiteRoom => currentMapFolder == 'rooms/tutorial_white_room';
+  bool get inWhiteRoom => currentMapFolder == WhiteRoomStep.folder;
+
+  Iterable<String> get instructionTargets => [
+    'White Room',
+    'Blue marker',
+    'Practice Rack',
+    'Supply Cabinet',
+    'Main Gate',
+    'Field Guide',
+    'Field Kit',
+    'Start Lesson',
+    'Verify Task',
+    'Verify Practice',
+    'Select',
+    'Straight-Through',
+    'IP Config',
+    'PDU Ping',
+    'Command Prompt',
+    for (final zone in CampusZoneId.values) ...[zone.displayName, zone.shortCode],
+    for (final room in CampaignStoryData.roomStoryMap.values) room.title,
+    for (final door in _activeMap?.doors ?? const <IsoMapDoor>[]) door.label,
+    for (final device in (inWhiteRoom ? practiceTopology : topology).devices) device.hostname,
+  ];
+
+  bool isObjectiveDoor(IsoMapDoor door) {
+    final target = door.toFolder;
+    if (target == null ||
+        inWhiteRoom ||
+        isCampaignCompleted ||
+        !gateWelcomeShown) {
+      return false;
+    }
+    if (currentMapFolder == 'campus') {
+      return zoneForFolder(target) == currentChapter.targetZone;
+    }
+    final lesson = nextLessonRoomSlug;
+    if (lesson != null) return target == 'rooms/$lesson';
+    if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.readyToTurnIn) {
+      return target == npcHomeFolder[currentChapter.targetNpcId];
+    }
+    return targetRackRoomFoldersForChapter(currentChapter.number).contains(target) ||
+        targetWorkstationRoomFoldersForChapter(currentChapter.number).contains(target);
+  }
 
   String get readableLocationLabel {
     if (inWhiteRoom) {
@@ -1138,22 +1216,23 @@ class OroquietaCampaignController extends ChangeNotifier {
     final pPc = practiceTopology.addDevice(
       DeviceType.pc,
       const Offset(160, 220),
-    )..hostname = 'Practice-PC';
+    )..hostname = 'Computer';
     practicePcId = pPc.id;
 
     final pSw = practiceTopology.addDevice(
       DeviceType.switch2960,
       const Offset(340, 160),
-    )..hostname = 'Practice-SW1';
+    )..hostname = 'Switch';
     practiceSwitchId = pSw.id;
 
     final pSrv = practiceTopology.addDevice(
       DeviceType.server,
       const Offset(520, 220),
-    )..hostname = 'Practice-Server';
+    )..hostname = 'Server';
+    practiceServerId = pSrv.id;
     pSrv.primaryNic!
-      ..ipAddress = '192.168.1.2'
-      ..subnetMask = '255.255.255.0';
+      ..ipAddress = practiceServerIp
+      ..subnetMask = practiceSubnetMask;
     practiceTopology.connectDevices(
       deviceAId: pSrv.id,
       deviceBId: pSw.id,
@@ -1163,24 +1242,54 @@ class OroquietaCampaignController extends ChangeNotifier {
       instantConverge: true,
     );
 
-    practiceCables = 2;
-    practicePduSent = false;
+    pSrv.poweredOn = false;
+    practiceCables = 0;
+    _practicePduSent = false;
   }
 
   void enterWhiteRoomTutorial() {
     _initPracticeLab();
     tutorialCompleted = false;
-    tutorialStep = 0;
+    _tutorialStep = WhiteRoomStep.move;
     transitionToMap(
-      targetFolder: 'rooms/tutorial_white_room',
-      spawnGx: 7.0,
-      spawnGy: 9.4,
+      targetFolder: WhiteRoomStep.folder,
+      spawnGx: WhiteRoomStep.start.$1,
+      spawnGy: WhiteRoomStep.start.$2,
     );
   }
 
+  void _restoreWhiteRoomCheckpoint(String? stepName) {
+    final step = WhiteRoomStep.values.asNameMap()[stepName];
+    if (step == null) {
+      playerCol = WhiteRoomStep.start.$1;
+      playerRow = WhiteRoomStep.start.$2;
+      return;
+    }
+    _tutorialStep = step;
+    if (step.index >= WhiteRoomStep.link.index) practiceCables = 2;
+    if (step.index >= WhiteRoomStep.address.index) {
+      practiceTopology.getDevice(practiceServerId)!.poweredOn = true;
+      practiceTopology.connectDevices(
+        deviceAId: practicePcId,
+        deviceBId: practiceSwitchId,
+        requestedCable: CableType.straightThrough,
+        portAName: 'FastEthernet0',
+        portBName: 'FastEthernet0/1',
+        instantConverge: true,
+      );
+      practiceCables--;
+    }
+    if (step.index >= WhiteRoomStep.test.index) {
+      practiceTopology.getDevice(practicePcId)!.primaryNic!
+        ..ipAddress = practicePcIp
+        ..subnetMask = practiceSubnetMask;
+    }
+    _practicePduSent = step == WhiteRoomStep.exit;
+  }
+
   void completeWhiteRoomAndArriveAtGate() {
+    if (!inWhiteRoom || tutorialStep != WhiteRoomStep.exit) return;
     tutorialCompleted = true;
-    tutorialStep = 5;
     transitionToMap(
       targetFolder: 'campus',
       spawnGx: 59.5,
@@ -1188,18 +1297,67 @@ class OroquietaCampaignController extends ChangeNotifier {
     );
   }
 
-  bool get isPracticeWorkbenchComplete {
-    final pc = practiceTopology.getDevice(practicePcId);
-    final linkId = pc?.primaryNic?.connectedLinkId;
-    if (pc == null || linkId == null) return false;
-    final link = practiceTopology.links.cast<NetworkLink?>().firstWhere(
-          (l) => l != null && l.id == linkId,
-          orElse: () => null,
-        );
-    final linkedOk = link != null && practiceTopology.isDataLinkOperational(link);
-    final ipOk = pc.primaryNic?.ipAddress == '192.168.1.10' &&
-        pc.primaryNic?.subnetMask == '255.255.255.0';
-    return linkedOk && ipOk && practicePduSent;
+  static const practicePcIp = '192.168.1.10';
+  static const practiceServerIp = '192.168.1.2';
+  static const practiceSubnetMask = '255.255.255.0';
+
+  NetworkLink? _practiceHostLink(String hostId) {
+    final linkId = practiceTopology.getDevice(hostId)?.primaryNic?.connectedLinkId;
+    for (final link in practiceTopology.links) {
+      if (link.id == linkId) return link;
+    }
+    return null;
+  }
+
+  bool get practicePcWired {
+    final link = _practiceHostLink(practicePcId);
+    return link != null &&
+        link.cableType == CableType.straightThrough &&
+        (link.deviceAId == practiceSwitchId || link.deviceBId == practiceSwitchId);
+  }
+
+  bool get practiceLinkUp {
+    final link = _practiceHostLink(practicePcId);
+    return link != null && practicePcWired && practiceTopology.isDataLinkOperational(link);
+  }
+
+  bool get practiceServerLinkUp {
+    final link = _practiceHostLink(practiceServerId);
+    return link != null && practiceTopology.isDataLinkOperational(link);
+  }
+
+  bool get practiceServerOn =>
+      practiceTopology.getDevice(practiceServerId)!.poweredOn;
+
+  bool get practicePcAddressSet => _practiceAddressMatches(practicePcId, practicePcIp);
+  bool get practiceServerAddressSet => _practiceAddressMatches(practiceServerId, practiceServerIp);
+
+  bool _practiceAddressMatches(String deviceId, String address) {
+    final nic = practiceTopology.getDevice(deviceId)?.primaryNic;
+    return nic?.ipAddress == address && nic?.subnetMask == practiceSubnetMask;
+  }
+
+  bool finishPracticeTask() {
+    if (!inWhiteRoom || !tutorialStep.usesRack || !practiceLinkUp || !practiceServerLinkUp) {
+      return false;
+    }
+    if (tutorialStep != WhiteRoomStep.link &&
+        (!practicePcAddressSet || !practiceServerAddressSet)) {
+      return false;
+    }
+    if (tutorialStep == WhiteRoomStep.test) {
+      if (!practicePduSent) return false;
+      final ping = practiceTopology.tracePacket(
+        sourceDeviceId: practicePcId,
+        targetIp: practiceServerIp,
+        animate: false,
+      );
+      if (!ping.success) return false;
+    }
+
+    _tutorialStep = WhiteRoomStep.values[tutorialStep.index + 1];
+    notifyListeners();
+    return true;
   }
 
   String? connectPracticeCable({
@@ -1240,14 +1398,13 @@ class OroquietaCampaignController extends ChangeNotifier {
     return 'Unplugged practice cable.';
   }
 
-  void markPracticePduSent() {
-    if (!practicePduSent) {
-      practicePduSent = true;
-      if (inWhiteRoom && tutorialStep < 4 && isPracticeWorkbenchComplete) {
-        tutorialStep = 4;
-      }
-      notifyListeners();
+  void recordPracticePdu(String sourceId, String destinationId, String summary) {
+    if (tutorialStep != WhiteRoomStep.test ||
+        sourceId != practicePcId || destinationId != practiceServerId) {
+      return;
     }
+    _practicePduSent = summary.contains('SUCCESSFUL');
+    notifyListeners();
   }
 
   void discoverGhostClue(String clueId) {
@@ -1258,7 +1415,12 @@ class OroquietaCampaignController extends ChangeNotifier {
 
   bool _canWalkTo(double gx, double gy) {
     final map = _activeMap;
-    if (map == null || !map.isLoadedMap) {
+    if (map == null || !map.isLoadedMap || map.folder != currentMapFolder) {
+      if (inWhiteRoom) {
+        final b = WhiteRoomStep.bounds;
+        return gx >= b[0] + 0.22 && gy >= b[1] + 0.22 &&
+            gx <= b[2] - 0.22 && gy <= b[3] - 0.22;
+      }
       return gx >= 1.0 && gy >= 1.0 && gx <= 119.0 && gy <= 99.0;
     }
     return !map.blocked(gx, gy);
@@ -1287,11 +1449,12 @@ class OroquietaCampaignController extends ChangeNotifier {
     }
     if (!moved) return false;
 
-    if (inWhiteRoom && tutorialStep == 0) {
-      final dx = playerCol - 7.0;
-      final dy = playerRow - 6.2;
-      if (dx * dx + dy * dy <= 1.8) {
-        tutorialStep = 1;
+    if (inWhiteRoom && tutorialStep == WhiteRoomStep.move) {
+      final (gx, gy) = WhiteRoomStep.movementTarget;
+      final dx = playerCol - gx;
+      final dy = playerRow - gy;
+      if (dx * dx + dy * dy <= 0.64) {
+        _tutorialStep = WhiteRoomStep.meet;
         notifyListeners();
       }
     }
@@ -1367,10 +1530,61 @@ class OroquietaCampaignController extends ChangeNotifier {
     );
   }
 
+  ContextActionTarget? _whiteRoomAction(IsoMapComponent map) {
+    switch (tutorialStep) {
+      case WhiteRoomStep.move:
+        return null;
+      case WhiteRoomStep.meet:
+        return map.npcNear(playerCol, playerRow) == null
+            ? null
+            : const ContextActionTarget(
+                kind: ContextActionKind.talkNpc,
+                promptLabel: 'TALK TO PING',
+                npcId: 'ping',
+              );
+      case WhiteRoomStep.supplies:
+        return map.equipmentNear(playerCol, playerRow, matchingNames: _supplyPropNames) == null
+            ? null
+            : const ContextActionTarget(
+                kind: ContextActionKind.restockShelf,
+                promptLabel: 'COLLECT PRACTICE CABLES',
+              );
+      case WhiteRoomStep.link:
+      case WhiteRoomStep.address:
+      case WhiteRoomStep.test:
+        return map.equipmentNear(playerCol, playerRow, matchingNames: _rackPropNames) == null
+            ? null
+            : const ContextActionTarget(
+                kind: ContextActionKind.inspectRack,
+                promptLabel: 'OPEN PRACTICE RACK',
+                rackId: 'rack_tutorial',
+              );
+      case WhiteRoomStep.exit:
+        final door = map.doorNear(playerCol, playerRow);
+        return door == null
+            ? null
+            : ContextActionTarget(
+                kind: ContextActionKind.enterDoor,
+                promptLabel: 'ENTER MAIN GATE',
+                door: door,
+              );
+    }
+  }
+
   /// Resolves the closest interactive object, NPC, or doorway around the player.
   ContextActionTarget? get nearestContextAction {
     final map = _activeMap;
-    if (map == null || !map.isLoadedMap) return null;
+    if (map == null || !map.isLoadedMap || map.folder != currentMapFolder) return null;
+    if (inWhiteRoom) return _whiteRoomAction(map);
+
+    if (currentMapFolder == 'campus' &&
+        (playerCol - bulletinPosition.$1).abs() <= 2.1 &&
+        (playerRow - bulletinPosition.$2).abs() <= 2.1) {
+      return const ContextActionTarget(
+        kind: ContextActionKind.openBulletin,
+        promptLabel: 'OPEN CAMPUS BULLETIN',
+      );
+    }
 
     // 1. Nearby NPC (`marco`, `cora`, `vic`, `liza`, `tonyo`, `marissa`, `benjie`, etc.)
     final npc = map.npcNear(playerCol, playerRow);
@@ -1399,34 +1613,6 @@ class OroquietaCampaignController extends ChangeNotifier {
             : 'ENTER: ${door.label.toUpperCase()}',
         door: door,
       );
-    }
-
-    // 3. White Room Tutorial Controls & Building Equipment
-    if (inWhiteRoom) {
-      final rackObj = map.equipmentNear(
-        playerCol,
-        playerRow,
-        matchingNames: _rackPropNames,
-      );
-      if (rackObj != null) {
-        return const ContextActionTarget(
-          kind: ContextActionKind.inspectRack,
-          promptLabel: 'OPEN PRACTICE WORKBENCH',
-          rackId: 'rack_tutorial',
-        );
-      }
-      final shelfObj = map.equipmentNear(
-        playerCol,
-        playerRow,
-        matchingNames: _supplyPropNames,
-      );
-      if (shelfObj != null) {
-        return const ContextActionTarget(
-          kind: ContextActionKind.restockShelf,
-          promptLabel: 'RESTOCK PRACTICE CABLE',
-        );
-      }
-      return null;
     }
 
     if (currentMapFolder != 'campus') {
@@ -1516,6 +1702,171 @@ class OroquietaCampaignController extends ChangeNotifier {
     }
 
     return null;
+  }
+
+  /// Ordered 3-room lesson sequence for each chapter (1..12).
+  /// Odd chapters end with a Semi-Boss rack exam; even chapters end with a Final Boss rack exam.
+  static List<String> lessonRoomSlugsForChapter(int chapterNumber) {
+    switch (chapterNumber) {
+      case 1:
+        return const ['it_help_desk', 'it_computer_lab1', 'it_server_room'];
+      case 2:
+        return const ['it_model_room', 'it_console_room', 'it_noc_office'];
+      case 3:
+        return const [
+          'bfpt_cold_entrance',
+          'bfpt_packaging_lab',
+          'bfpt_processing_floor',
+        ];
+      case 4:
+        return const [
+          'bfpt_sensor_control',
+          'bfpt_repair_workshop',
+          'bfpt_qc_lab',
+        ];
+      case 5:
+        return const [
+          'btled_math_lab',
+          'btled_teaching_lab',
+          'btled_router_workshop',
+        ];
+      case 6:
+        return const [
+          'btled_transport_room',
+          'btled_services_lab',
+          'btled_security_lab',
+        ];
+      case 7:
+        return const [
+          'reg_records_room',
+          'reg_wiring_closet',
+          'reg_front_counter',
+        ];
+      case 8:
+        return const [
+          'reg_server_room',
+          'reg_archive_room',
+          'reg_enrollment_hall',
+        ];
+      case 9:
+        return const [
+          'admin_server_closet',
+          'admin_conference_room',
+          'admin_mailroom',
+        ];
+      case 10:
+        return const [
+          'admin_accounting_office',
+          'admin_security_office',
+          'admin_reyes_office',
+        ];
+      case 11:
+        return const [
+          'instr_case_lab_a',
+          'instr_case_lab_b',
+          'instr_case_lab_c',
+        ];
+      case 12:
+        return const [
+          'instr_design_studio',
+          'instr_security_ops',
+          'instr_defense_room',
+        ];
+      default:
+        return const [];
+    }
+  }
+
+  bool get isCurrentChapterSemiBoss => currentChapter.number.isOdd;
+
+  String get currentBossLabel =>
+      isCurrentChapterSemiBoss ? 'SEMI-BOSS' : 'FINAL BOSS';
+
+  List<String> get currentChapterLessonSlugs =>
+      lessonRoomSlugsForChapter(currentChapter.number);
+
+  int get completedLessonsInCurrentChapter => currentChapterLessonSlugs
+      .where(completedRoomLessons.contains)
+      .length;
+
+  String? get nextLessonRoomSlug {
+    for (final slug in currentChapterLessonSlugs) {
+      if (!completedRoomLessons.contains(slug)) return slug;
+    }
+    return null;
+  }
+
+  bool get areCurrentChapterLessonsComplete =>
+      isCampaignCompleted || nextLessonRoomSlug == null;
+
+  bool isRoomLessonUnlocked(String roomSlug) {
+    if (isCampaignCompleted) return true;
+    for (int ch = 1; ch < currentChapter.number; ch++) {
+      if (lessonRoomSlugsForChapter(ch).contains(roomSlug)) {
+        return true;
+      }
+    }
+    if (completedRoomLessons.contains(roomSlug)) return true;
+    return nextLessonRoomSlug == roomSlug;
+  }
+
+  void completeRoomLesson(String roomSlug) {
+    visitedLessonRooms.add(roomSlug);
+    completedRoomLessons.add(roomSlug);
+    notifyListeners();
+  }
+
+  void completeCurrentChapterLessonsForTest() {
+    for (final slug in currentChapterLessonSlugs) {
+      visitedLessonRooms.add(slug);
+      completedRoomLessons.add(slug);
+    }
+    notifyListeners();
+  }
+
+  /// Returns the lesson dialogue pages for [roomSlug], or a reminder if an
+  /// earlier lesson in the current chapter must be completed first.
+  List<DialoguePage> roomLessonDialoguePages(String roomSlug) {
+    final roomEntry = CampaignStoryData.roomStoryMap[roomSlug];
+    if (roomEntry == null) return const [];
+    if (!isRoomLessonUnlocked(roomSlug)) {
+      final nextSlug = nextLessonRoomSlug;
+      final nextEntry =
+          nextSlug != null ? CampaignStoryData.roomStoryMap[nextSlug] : null;
+      final nextTitle = nextEntry?.title ?? 'the previous lesson room';
+      final firstPage = roomEntry.dialoguePages.first;
+      return [
+        DialoguePage(
+          speakerName: firstPage.speakerName,
+          speakerRole: 'LESSON LOCKED · ${roomEntry.title}',
+          portraitAsset: firstPage.portraitAsset,
+          text:
+              'Hold on! We cover "${roomEntry.lessonTopic}" right after you finish Lesson ${completedLessonsInCurrentChapter + 1}/3 in $nextTitle. Head there first so the concepts build step by step!',
+        ),
+      ];
+    }
+    visitedLessonRooms.add(roomSlug);
+    if (roomEntry.ghostClueId != null) {
+      discoveredGhostClues.add(roomEntry.ghostClueId!);
+    }
+    notifyListeners();
+    return roomEntry.dialoguePages;
+  }
+
+  String currentObjectiveBannerLabel() {
+    if (isCampaignCompleted) {
+      return 'CAMPUS ONLINE · ALL 12 BOSSES CLEARED';
+    }
+    final nextSlug = nextLessonRoomSlug;
+    if (nextSlug != null) {
+      final entry = CampaignStoryData.roomStoryMap[nextSlug];
+      final roomTitle = entry?.title ?? nextSlug;
+      return 'LESSON ${completedLessonsInCurrentChapter + 1}/3: $roomTitle';
+    }
+    if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.readyToTurnIn) {
+      return 'REPORT TO ${currentChapterMentorName.toUpperCase()}';
+    }
+    return '$currentBossLabel READY: ${targetRoomHintForChapter(currentChapter.number)}';
   }
 
   static Set<String> targetRackRoomFoldersForChapter(int chapterNumber) {
@@ -1647,6 +1998,9 @@ class OroquietaCampaignController extends ChangeNotifier {
   }
 
   String _blockedPromptLabelForCurrentState() {
+    if (!areCurrentChapterLessonsComplete) {
+      return 'FINISH LESSON ${completedLessonsInCurrentChapter + 1}/3 FIRST';
+    }
     if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.awaitingAccept) {
       return 'TALK TO ${currentChapterMentorName.toUpperCase()} FIRST';
     }
@@ -1660,6 +2014,12 @@ class OroquietaCampaignController extends ChangeNotifier {
   /// main-story rack or workstation task from [currentMapFolder].
   String? storyTaskBlockReasonForCurrentRoom({bool isRack = true}) {
     if (isCampaignCompleted) return null;
+    if (!areCurrentChapterLessonsComplete) {
+      final nextSlug = nextLessonRoomSlug!;
+      final roomName =
+          CampaignStoryData.roomStoryMap[nextSlug]?.title ?? nextSlug;
+      return 'Finish Lesson ${completedLessonsInCurrentChapter + 1}/3 in $roomName first to unlock the $currentBossLabel!';
+    }
     if (enforceNpcQuestLoop && questPhase == ChapterQuestPhase.awaitingAccept) {
       return 'Talk to $currentChapterMentorName first to start Mission ${currentChapter.number}.';
     }
@@ -1723,7 +2083,7 @@ class OroquietaCampaignController extends ChangeNotifier {
 
   /// Quick room jump list for the Field Guide so beginners can fast-travel to key rooms if needed.
   static const List<(String, String, double, double)> keyLocations = [
-    ('White Room Tutorial', 'rooms/tutorial_white_room', 7.0, 9.4),
+    ('White Room Tutorial', WhiteRoomStep.folder, 7.0, 9.4),
     ('Main Gate Drop-Off', 'campus', 59.5, 94.8),
     ('IT · Server Room (1F-R1)', 'rooms/it_server_room', 1.6, 1.6),
     ('IT · Computer Lab 1 (2F-R2)', 'rooms/it_computer_lab1', 1.6, 1.6),
@@ -1748,12 +2108,11 @@ class OroquietaCampaignController extends ChangeNotifier {
   // -------------------------------------------------------------------------
   String restockFromPartsShelf() {
     if (inWhiteRoom) {
+      if (tutorialStep != WhiteRoomStep.supplies) return tutorialStep.prompt;
       practiceCables = 2;
-      if (tutorialStep < 3) {
-        tutorialStep = 3;
-      }
+      _tutorialStep = WhiteRoomStep.link;
       notifyListeners();
-      return 'Restocked White Room Practice Straight-Through Cable (x2). Open the Practice Rack to wire Practice-PC.';
+      return 'Collected 2 straight-through cables.';
     }
     straightCables = 4;
     crossCables = 3;
@@ -3086,6 +3445,9 @@ class OroquietaCampaignController extends ChangeNotifier {
         completedFieldLabs: Set<String>.from(completedFieldLabs),
         discoveredGhostClues: Set<String>.from(discoveredGhostClues),
         visitedLessonRooms: Set<String>.from(visitedLessonRooms),
+        completedRoomLessons: Set<String>.from(completedRoomLessons),
+        whiteRoomStep: inWhiteRoom ? tutorialStep.name : null,
+        campusTourEnabled: campusTourEnabled,
         updatedAtMs: now.millisecondsSinceEpoch,
         savedAtLabel:
             '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} $hh:$mm',
@@ -3109,6 +3471,14 @@ class OroquietaCampaignController extends ChangeNotifier {
     visitedLessonRooms
       ..clear()
       ..addAll(save.visitedLessonRooms);
+    completedRoomLessons
+      ..clear()
+      ..addAll(save.completedRoomLessons);
+    if (save.completedRoomLessons.isEmpty && save.chapterIndex > 0) {
+      for (int ch = 1; ch <= save.chapterIndex; ch++) {
+        completedRoomLessons.addAll(lessonRoomSlugsForChapter(ch));
+      }
+    }
     if (save.chapterIndex >= 1) {
       straightCables = 4;
       powerOnBsitServer();
@@ -3350,15 +3720,17 @@ class OroquietaCampaignController extends ChangeNotifier {
     }
 
     chapterIndex = save.chapterIndex;
+    campusTourEnabled = save.campusTourEnabled;
     currentMapFolder = save.mapFolder;
     playerCol = save.playerCol;
     playerRow = save.playerRow;
-    if (save.mapFolder != 'rooms/tutorial_white_room' ||
-        save.chapterIndex > 0 ||
+    tutorialCompleted = !inWhiteRoom;
+    if (inWhiteRoom) {
+      _restoreWhiteRoomCheckpoint(save.whiteRoomStep);
+    }
+    if (!inWhiteRoom || save.chapterIndex > 0 ||
         save.earnedBadges.isNotEmpty ||
         save.questPhaseName != ChapterQuestPhase.awaitingAccept.name) {
-      tutorialCompleted = true;
-      tutorialStep = 5;
       gateWelcomeShown = true;
     }
     hasSpareRouter = save.hasSpareRouter;
@@ -3439,6 +3811,7 @@ class OroquietaCampaignController extends ChangeNotifier {
         portraitAsset: page.portraitAsset,
         text: page.text,
         choices: localizedChoices,
+        isQuiz: page.isQuiz,
       );
     }).toList(growable: false);
   }
@@ -3676,11 +4049,11 @@ class OroquietaCampaignController extends ChangeNotifier {
 
     // 1. White Room Tutorial Guide or Outdoor Campus Guide (Ping)
     if (inWhiteRoom && npcId == 'ping') {
-      if (tutorialStep < 2) {
-        tutorialStep = 2;
+      if (tutorialStep == WhiteRoomStep.meet) {
+        _tutorialStep = WhiteRoomStep.supplies;
         notifyListeners();
       }
-      return CampaignStoryData.whiteRoomPingDialogue;
+      return CampaignStoryData.whiteRoomPingDialogue(tutorialStep);
     }
 
     if (currentMapFolder == 'campus' && npcId == 'ping') {
@@ -3785,12 +4158,7 @@ class OroquietaCampaignController extends ChangeNotifier {
         roomEntry != null &&
         roomEntry.dialoguePages.isNotEmpty &&
         roomEntry.dialoguePages.first.portraitAsset.endsWith('/$npcId.png')) {
-      visitedLessonRooms.add(roomSlug);
-      if (roomEntry.ghostClueId != null) {
-        discoveredGhostClues.add(roomEntry.ghostClueId!);
-      }
-      notifyListeners();
-      return roomEntry.dialoguePages;
+      return roomLessonDialoguePages(roomSlug);
     }
 
     if (!isCampaignCompleted) {

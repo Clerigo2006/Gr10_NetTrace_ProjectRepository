@@ -3,6 +3,8 @@ import 'package:nettrace_development/sandbox/cisco_canvas_painter.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 enum SandboxToolMode {
   select,
@@ -148,7 +150,7 @@ class _SandboxScreenState extends State<SandboxScreen>
       return null;
     }
 
-    return showDialog<String>(
+    return showGameDialog<String>(
       context: context,
       barrierColor: Colors.black54,
       builder: (ctx) {
@@ -300,7 +302,10 @@ class _SandboxScreenState extends State<SandboxScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // ── Top Packet Tracer Mobile Toolbar ──
-            _buildTopToolbar(),
+            GameEntrance(
+              from: const Offset(0, -16),
+              child: _buildTopToolbar(),
+            ),
 
             // ── Main Interactive Topology Canvas ──
             Expanded(
@@ -381,7 +386,10 @@ class _SandboxScreenState extends State<SandboxScreen>
             ),
 
             // ── Bottom Collapsible Device & Cable Picker ──
-            if (_showDrawer) _buildBottomPicker(),
+            GameDrawer(
+              open: _showDrawer,
+              child: GameEntrance(order: 2, child: _buildBottomPicker()),
+            ),
           ],
         ),
       ),
@@ -393,9 +401,9 @@ class _SandboxScreenState extends State<SandboxScreen>
       height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: const BoxDecoration(
-        color: Color(0xFF101726),
+        color: Color(0xFF0B1220),
         border: Border(
-          bottom: BorderSide(color: Color(0xFF2B3550), width: 2),
+          bottom: BorderSide(color: Color(0xFF233047), width: 1.5),
         ),
       ),
       child: SingleChildScrollView(
@@ -660,9 +668,9 @@ class _SandboxScreenState extends State<SandboxScreen>
       height: 68,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: const BoxDecoration(
-        color: Color(0xFF101726),
+        color: Color(0xFF0B1220),
         border: Border(
-          top: BorderSide(color: Color(0xFF2B3550), width: 2),
+          top: BorderSide(color: Color(0xFF233047), width: 1.5),
         ),
       ),
       child: Row(
@@ -713,9 +721,13 @@ class _SandboxScreenState extends State<SandboxScreen>
 
           // Scrollable Tray Items
           Expanded(
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: _buildTrayItems(),
+            child: GameContentTransition(
+              selection: _drawerCategory,
+              child: ListView(
+                key: PageStorageKey(_drawerCategory),
+                scrollDirection: Axis.horizontal,
+                children: _buildTrayItems(),
+              ),
             ),
           ),
         ],
@@ -800,15 +812,15 @@ class _ToolbarButton extends StatelessWidget {
         ? (danger ? const Color(0xFF450A0A) : const Color(0xFF1E293B))
         : const Color(0xFF141C2E);
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 9),
         decoration: BoxDecoration(
           color: fillColor,
-          border: Border.all(color: borderColor, width: 1.5),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: borderColor, width: 1.3),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -851,16 +863,16 @@ class _CategoryTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF1E293B) : const Color(0xFF141C2E),
+          color: active ? const Color(0xFF1E293B) : const Color(0xFF0F182B),
+          borderRadius: BorderRadius.circular(7),
           border: Border.all(
-            color: active ? const Color(0xFFF3A833) : const Color(0xFF546082),
-            width: 1.5,
+            color: active ? const Color(0xFFFBBF24) : const Color(0xFF3B4D6B),
+            width: 1.3,
           ),
         ),
         child: Text(
@@ -894,8 +906,7 @@ class _TraySpriteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: GamePressable(
         onTap: onTap,
         child: Container(
           width: 96,

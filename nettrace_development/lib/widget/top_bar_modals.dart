@@ -3,9 +3,11 @@ import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/input_field.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 Future<void> showNoteModal(BuildContext context) {
-  return showDialog<void>(
+  return showGameDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.72),
     builder: (_) => const _NoteDialog(),
@@ -13,7 +15,7 @@ Future<void> showNoteModal(BuildContext context) {
 }
 
 Future<void> showProfileModal(BuildContext context) {
-  return showDialog<void>(
+  return showGameDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.72),
     builder: (_) => const _ProfileDialog(),
@@ -21,7 +23,7 @@ Future<void> showProfileModal(BuildContext context) {
 }
 
 Future<void> showSettingsModal(BuildContext context) {
-  return showDialog<void>(
+  return showGameDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.72),
     builder: (_) => const _SettingsDialog(),
@@ -78,8 +80,7 @@ class _PixelModalShell extends StatelessWidget {
                         letterSpacing: 0.8,
                       ),
                     ),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    GamePressable(
                       onTap: () => Navigator.of(context).pop(),
                       child: const CustomPaint(
                         painter: PixelChamferPainter(
@@ -204,9 +205,12 @@ class _NoteDialogState extends State<_NoteDialog> {
           ),
           const SizedBox(height: 12),
           Flexible(
-            child: _selectedTab == 0
-                ? _buildReferenceSheet()
-                : _buildScratchpad(),
+            child: GameContentTransition(
+              selection: _selectedTab,
+              child: _selectedTab == 0
+                  ? _buildReferenceSheet()
+                  : _buildScratchpad(),
+            ),
           ),
         ],
       ),
@@ -490,8 +494,7 @@ class _TabToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: CustomPaint(
         painter: PixelChamferPainter(
@@ -918,8 +921,7 @@ class _PixelVolumeRow extends StatelessWidget {
                 children: List.generate(10, (index) {
                   final bool filled = index < activeBlocks;
                   return Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    child: GamePressable(
                       onTap: () => onChanged((index + 1) / 10.0),
                       child: Container(
                         height: 18,
@@ -961,8 +963,7 @@ class _StepSquareButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         width: 28,

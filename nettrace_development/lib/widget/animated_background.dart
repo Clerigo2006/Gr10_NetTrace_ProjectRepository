@@ -19,8 +19,16 @@ class NetTraceBackground extends StatefulWidget {
 
 class _NetTraceBackgroundState extends State<NetTraceBackground>
     with SingleTickerProviderStateMixin {
+  static const _animatedLab = AssetImage(
+    'assets/background_assets/NetTrace_lab_storm.gif',
+  );
+  static const _stillLab = AssetImage(
+    'assets/background_assets/NetTrace_lab_still.png',
+  );
+
   late final AnimationController _panController;
   late final Animation<double> _panAnimation;
+  bool _motionEnabled = false;
 
   @override
   void initState() {
@@ -35,17 +43,17 @@ class _NetTraceBackgroundState extends State<NetTraceBackground>
     );
 
     NetTraceAppState.instance.addListener(_syncMotionState);
-    if (NetTraceAppState.instance.backgroundMotion) {
-      _panController.repeat(reverse: true);
-    }
   }
 
   void _syncMotionState() {
     if (!mounted) return;
-    if (NetTraceAppState.instance.backgroundMotion) {
-      if (!_panController.isAnimating) {
-        _panController.repeat(reverse: true);
-      }
+    final enabled =
+        NetTraceAppState.instance.backgroundMotion &&
+        !MediaQuery.disableAnimationsOf(context);
+    if (enabled == _motionEnabled) return;
+    setState(() => _motionEnabled = enabled);
+    if (enabled) {
+      _panController.repeat(reverse: true);
     } else {
       _panController.stop();
     }
@@ -54,11 +62,7 @@ class _NetTraceBackgroundState extends State<NetTraceBackground>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    precacheImage(
-      const AssetImage('assets/background_assets/NetTrace_lab_storm.gif'),
-      context,
-      onError: (exception, stackTrace) {},
-    );
+    _syncMotionState();
     if (widget.showScrim) {
       precacheImage(
         const AssetImage('assets/background_assets/Scrim.png'),
@@ -110,12 +114,16 @@ class _NetTraceBackgroundState extends State<NetTraceBackground>
                     animation: _panAnimation,
                     builder: (context, child) {
                       return Transform.translate(
-                        offset: Offset(-maxOffset * _panAnimation.value, 0),
+                        offset: Offset(
+                          -maxOffset *
+                              (_motionEnabled ? _panAnimation.value : 0),
+                          0,
+                        ),
                         child: child,
                       );
                     },
-                    child: Image.asset(
-                      'assets/background_assets/NetTrace_lab_storm.gif',
+                    child: Image(
+                      image: _motionEnabled ? _animatedLab : _stillLab,
                       fit: BoxFit.cover,
                       gaplessPlayback: true,
                     ),

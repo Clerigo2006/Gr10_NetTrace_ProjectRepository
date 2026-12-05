@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function ownAccount(uid) { return signedIn() && request.auth.uid == uid; }
+    function room(code) { return /databases/$(database)/documents/classrooms/$(code); }
+    function member(code, uid) { return /databases/$(database)/documents/classrooms/$(code)/members/$(uid); }
+    function setting(uid, kind) { return /databases/$(database)/documents/classroomAccounts/$(uid)/settings/$(kind); }
+    function assignment(code, taskId) { return /databases/$(database)/documents/classrooms/$(code)/tasks/$(taskId); }
+    function answerKey(code, taskId) { return /databases/$(database)/documents/classrooms/$(code)/answerKeys/$(taskId); }
+    function instructor(code) { return signedIn() && get(room(code)).data.ownerId == request.auth.uid; }
+    function student(code) { return signedIn() && exists(member(code, request.auth.uid)); }
+    function validCode(code) { return code is string && code.matches('^[A-F0-9]{12}$'); }
+    function text(value, max) { return value is string && value.size() > 0 && value.size() <= max; }
+    function question(question) {
+      return question is map && question.keys().hasOnly(['prompt', 'options']) &&
+        text(question.prompt, 240) && question.options is list && question.options.size() == 4 &&
+        text(question.options[0], 120) && text(question.options[1], 120) &&
+        text(question.options[2], 120) && text(question.options[3], 120);
+    }
+    function questionList(items) {
+      return items is list && items.size() >= 1 && items.size() <= 5 &&
+        question(items[0]) && (items.size() < 2 || question(items[1])) &&
+        (items.size() < 3 || question(items[2])) && (items.size() < 4 || question(items[3])) &&
+        (items.size() < 5 || question(items[4]));
+    }
+    function option(value) { return value is int && value >= 0 && value < 4; }
+    function validAnswers(answers, count) {
+      return answers is list && count >= 1 && count <= 5 && answers.size() == count &&
+        option(answers[0]) && (count < 2 || option(answers[1])) &&
+        (count < 3 || option(answers[2])) && (count < 4 || option(answers[3])) &&
+        (count < 5 || option(answers[4]));
+    }
+
+    match /users/{uid} {
+      allow read, write: if ownAccount(uid);
+    }
+
+    match /classroomAccounts/{uid}/settings/{kind} {
+      allow get: if ownAccount(uid);
+      allow create: if ownAccount(uid) && kind == 'owned' && validSetting() &&
+        getAfter(room(request.resource.data.code)).data.ownerId == uid;
+      allow create, update: if ownAccount(uid) && kind == 'joined' && validSetting() &&
+        existsAfter(member(request.resource.data.code, uid));
+      function validSetting() {
+        return request.resource.data.keys().hasOnly(['code']) && validCode(request.resource.data.code);
+      }
+    }
+
+    match /classrooms/{code} {
+      allow get: if signedIn() && (resource.data.ownerId == request.auth.uid || student(code));
+      allow create: if signedIn() && validCode(code) &&
+        request.resource.data.keys().hasOnly(['name', 'ownerId']) &&
+        text(request.resource.data.name, 60) && request.resource.data.ownerId == request.auth.uid &&
+        getAfter(setting(request.auth.uid, 'owned')).data.code == code;
+
+      match /members/{uid} {
+        allow create, update: if ownAccount(uid) && exists(room(code)) &&
+          request.resource.data == {'joined': true} &&
+          getAfter(setting(uid, 'joined')).data.code == code;
+      }
+
+      match /answerKeys/{taskId} {
+        allow get: if instructor(code);
+        allow create: if instructor(code) && request.resource.data.keys().hasOnly(['answers']) &&
+          validAnswers(request.resource.data.answers, getAfter(assignment(code, taskId)).data.questions.size());
+      }
+
+      match /tasks/{taskId} {
+        allow read: if instructor(code) || student(code);
+        allow create: if instructor(code) &&
+          request.resource.data.keys().hasOnly(['title', 'instructions', 'questions', 'publishedAt']) &&
+          text(request.resource.data.title, 80) && request.resource.data.instructions is string &&
+          request.resource.data.instructions.size() <= 600 && questionList(request.resource.data.questions) &&
+          request.resource.data.publishedAt == request.time && existsAfter(answerKey(code, taskId));
+
+        match /attempts/{uid} {
+          allow get: if instructor(code) || (ownAccount(uid) && student(code));
+          allow list: if instructor(code);
+          allow create: if ownAccount(uid) && student(code) && exists(assignment(code, taskId)) &&
+            request.resource.data.keys().hasOnly(['nickname', 'acceptedAt']) &&
+            text(request.resource.data.nickname, 48) && request.resource.data.acceptedAt == request.time;
+          allow update: if ownAccount(uid) && student(code) && !('submittedAt' in resource.data) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'submittedAt']) &&
+            request.resource.data.submittedAt == request.time &&
+            validAnswers(request.resource.data.answers, get(assignment(code, taskId)).data.questions.size());
+        }
+      }
+    }
+  }
+}

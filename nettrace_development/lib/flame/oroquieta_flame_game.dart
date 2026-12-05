@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flame/components.dart';
@@ -7,9 +8,12 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 import 'package:nettrace_development/campaign/campaign_controller.dart';
+import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/flame/campus_surroundings.dart';
+import 'package:nettrace_development/flame/campus_bulletin.dart';
 import 'package:nettrace_development/flame/flame_sprite_registry.dart';
 import 'package:nettrace_development/flame/iso_map_component.dart';
+import 'package:nettrace_development/flame/white_room_floor.dart';
 import 'package:nettrace_development/flame/world_ambient_fx.dart';
 import 'package:nettrace_development/flame/world_lighting_fx.dart';
 import 'package:nettrace_development/state/app_state.dart';
@@ -95,6 +99,14 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     super.onRemove();
   }
 
+  Future<void> loadCurrentMap() async {
+    if (!isMounted) return;
+    if (_switchingMap) await _mountCompleter?.future;
+    if (isMounted && _loadedFolder != controller.currentMapFolder) {
+      await _mountMap(controller.currentMapFolder);
+    }
+  }
+
   Future<void> _mountMap(String folder) async {
     _switchingMap = true;
     final completer = Completer<void>();
@@ -117,6 +129,14 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     final mapComp = IsoMapComponent(folder);
     _isoMap = mapComp;
     await world.add(mapComp);
+
+    final endlessFloor = mapComp.data['endless_floor'] == true;
+    if (endlessFloor) {
+      await mapComp.addAll([
+        WhiteRoomFloor(mapComp),
+        WhiteRoomWaypoint(mapComp, () => controller.tutorialStep),
+      ]);
+    }
 
     mapComp.npcSpawns.removeWhere(
       (sp) => !controller.shouldSpawnNpcInMap(sp.spriteId, folder),
@@ -179,11 +199,12 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     }
 
     // Door floating labels inside rooms and campus.
-    for (final door in mapComp.doors) {
+    for (final door in endlessFloor ? const <IsoMapDoor>[] : mapComp.doors) {
       if (door.toFolder == null) continue;
       final dPos = mapComp.gridToWorld(door.centerX, door.centerY);
       final sign = _DoorTagComponent(
         text: door.label.toUpperCase(),
+        isObjective: () => controller.isObjectiveDoor(door),
         position: Vector2(dPos.x, dPos.y - 34),
         priority: 99995,
       );
@@ -192,6 +213,14 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     }
 
     if (folder == 'campus') {
+      final (col, row) = OroquietaCampaignController.bulletinPosition;
+      final bulletin = CampusBulletin(
+        position: mapComp.gridToWorld(col, row),
+        priority: mapComp.priorityFor(col, row),
+      );
+      mapComp.solids.add([col - 0.44, row - 0.36, col + 0.44, row + 0.36]);
+      await mapComp.add(bulletin);
+      _mapScopedEntities.add(bulletin);
       final extGround = CampusSurroundingsGroundComponent(mapRef: mapComp);
       final extBackProps = CampusSurroundingsPropsComponent(
         mapRef: mapComp,
@@ -212,23 +241,25 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     await mapComp.add(shadows);
     _mapScopedEntities.add(shadows);
 
-    final ambient = IsoMapAmbientOverlayComponent(
-      mapRef: mapComp,
-      isCampus: folder == 'campus',
-      isRoomOnline: () =>
-          controller.isZoneRepaired(controller.zoneForFolder(folder)),
-    );
-    await mapComp.add(ambient);
-    _mapScopedEntities.add(ambient);
+    if (!endlessFloor) {
+      final ambient = IsoMapAmbientOverlayComponent(
+        mapRef: mapComp,
+        isCampus: folder == 'campus',
+        isRoomOnline: () =>
+            controller.isZoneRepaired(controller.zoneForFolder(folder)),
+      );
+      await mapComp.add(ambient);
+      _mapScopedEntities.add(ambient);
 
-    final bloom = IsoWorldBloomLayer(
-      mapRef: mapComp,
-      isCampus: folder == 'campus',
-      isRoomOnline: () =>
-          controller.isZoneRepaired(controller.zoneForFolder(folder)),
-    );
-    await mapComp.add(bloom);
-    _mapScopedEntities.add(bloom);
+      final bloom = IsoWorldBloomLayer(
+        mapRef: mapComp,
+        isCampus: folder == 'campus',
+        isRoomOnline: () =>
+            controller.isZoneRepaired(controller.zoneForFolder(folder)),
+      );
+      await mapComp.add(bloom);
+      _mapScopedEntities.add(bloom);
+    }
 
     _loadedFolder = folder;
     if (mapComp.blocked(controller.playerCol, controller.playerRow)) {
@@ -321,7 +352,7 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
 
   double _lightingModeForFolder(String folder) {
     if (folder == 'campus') return 0.0;
-    if (folder == 'rooms/tutorial_white_room') return 2.0;
+    if (folder == WhiteRoomStep.folder) return 2.0;
     return 1.0;
   }
 
@@ -803,6 +834,7 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     for (final comp in _mapScopedEntities) {
       if (comp is _NpcV3Component && comp.npcId == targetId) {
         comp.faceToward(_player!.position);
+        if (controller.inWhiteRoom) _player!.faceToward(comp.position);
         break;
       }
     }
@@ -1121,6 +1153,8 @@ class _NpcV3Component extends SpriteAnimationGroupComponent<IsoCharAnimState> {
   double _walkRemainingSec = 0.0;
   IsoCharAnimState? _walkEndState;
   Completer<void>? _walkCompleter;
+  final Queue<Vector2> _followTrail = Queue<Vector2>();
+  Vector2? _lastFollowPoint;
 
   void faceToward(Vector2 targetPos) {
     final dx = targetPos.x - position.x;
@@ -1130,6 +1164,61 @@ class _NpcV3Component extends SpriteAnimationGroupComponent<IsoCharAnimState> {
       _facingFromWorldDelta(dx, dy),
       walking: false,
     );
+  }
+
+  void _followPlayer(double dt) {
+    final player = mapRef.playerFeet;
+    final here = Vector2(gx, gy);
+    if (here.distanceToSquared(player) <= 1.45 * 1.45 &&
+        _clearFollowPath(here, player)) {
+      _followTrail.clear();
+      _lastFollowPoint = null;
+      faceToward(mapRef.gridToWorld(player.x, player.y));
+      return;
+    }
+    final previous = _lastFollowPoint;
+    if (previous == null || previous.distanceToSquared(player) > 0.0049) {
+      _followTrail.add(player.clone());
+      _lastFollowPoint = player.clone();
+    }
+    while (_followTrail.isNotEmpty &&
+        here.distanceToSquared(_followTrail.first) <= 0.0025) {
+      _followTrail.removeFirst();
+    }
+    if (_followTrail.isEmpty) {
+      faceToward(mapRef.gridToWorld(player.x, player.y));
+      return;
+    }
+
+    final delta = _followTrail.first - here;
+    final step = math.min(delta.length, 5.4 * dt.clamp(0.0, 0.05));
+    final next = here + delta.normalized() * step;
+    if (mapRef.blocked(next.x, next.y, r: 0.12)) return;
+    _placeOnGrid(next.x, next.y);
+    current = _animStateForFacing(
+      _facingFromWorldDelta(delta.x - delta.y, (delta.x + delta.y) * 0.5),
+      walking: true,
+    );
+  }
+
+  bool _clearFollowPath(Vector2 start, Vector2 end) {
+    final delta = end - start;
+    final samples = (delta.length / 0.12).ceil();
+    for (var i = 1; i < samples; i++) {
+      final point = start + delta * (i / samples);
+      if (mapRef.blocked(point.x, point.y, r: 0.12)) return false;
+    }
+    return true;
+  }
+
+  void _placeOnGrid(double nextGx, double nextGy) {
+    gx = spawnRef.gx = nextGx;
+    gy = spawnRef.gy = nextGy;
+    final worldPos = mapRef.gridToWorld(gx, gy);
+    position.setFrom(worldPos);
+    _baseY = worldPos.y;
+    priority = mapRef.priorityFor(gx, gy);
+    marker?.syncTo(worldPos, priority + 3);
   }
 
   void triggerReaction(String emote, Color color, {bool bounce = true}) {
@@ -1245,6 +1334,19 @@ class _NpcV3Component extends SpriteAnimationGroupComponent<IsoCharAnimState> {
     final parentGame = findParent<FlameGame>();
     final bool locked = parentGame is OroquietaFlameGame && parentGame.inputLocked;
     final patrol = strollTarget;
+
+    if (npcId == 'ping' &&
+        mapRef.folder == WhiteRoomStep.folder &&
+        parentGame is OroquietaFlameGame) {
+      if (parentGame.controller.tutorialStep.index >= WhiteRoomStep.supplies.index) {
+        if (!locked) _followPlayer(dt);
+      } else if (gx != homeGx || gy != homeGy) {
+        _followTrail.clear();
+        _lastFollowPoint = null;
+        _placeOnGrid(homeGx, homeGy);
+        current = homeIdleState;
+      }
+    }
 
     if (_walkTargetGx == null && patrol != null && motion && !locked) {
       final pdx = mapRef.playerFeet.x - gx;
@@ -1408,8 +1510,8 @@ class _QuestMarkerV3 extends PositionComponent {
   void render(Canvas canvas) {
     if (kind == QuestMarkerKind.none) return;
     final (String symbol, Color accent) = switch (kind) {
-      QuestMarkerKind.mainAccept => ('!', const Color(0xFFF3A833)),
-      QuestMarkerKind.mainTurnIn => ('?', const Color(0xFF22C55E)),
+      QuestMarkerKind.mainAccept => ('!', HudPalette.blue),
+      QuestMarkerKind.mainTurnIn => ('?', HudPalette.blue),
       QuestMarkerKind.sideQuest => ('!', const Color(0xFF38E8FF)),
       QuestMarkerKind.none => ('', const Color(0xFF000000)),
     };
@@ -1443,27 +1545,30 @@ class _QuestMarkerV3 extends PositionComponent {
 
 class _DoorTagComponent extends PositionComponent {
   _DoorTagComponent({
-    required String text,
+    required this.text,
+    required this.isObjective,
     required super.position,
     required super.priority,
-  }) : _tp = TextPainter(
-          text: TextSpan(
-            text: ' [$text] ',
-            style: const TextStyle(
-              fontFamily: 'Silkscreen',
-              color: Color(0xFFF3A833),
-              backgroundColor: Color(0xCC090E1A),
-              fontSize: 7.5,
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
+  });
 
-  final TextPainter _tp;
+  final String text;
+  final bool Function() isObjective;
+  final Map<Color, TextPainter> _tags = {};
 
   @override
   void render(Canvas canvas) {
-    _tp.paint(canvas, Offset(-_tp.width / 2, -_tp.height / 2));
+    final color = isObjective() ? HudPalette.blue : HudPalette.amber;
+    final tag = _tags.putIfAbsent(color, () => _buildTag('[$text]', color));
+    tag.paint(canvas, Offset(-tag.width / 2, -tag.height / 2));
+  }
+
+  @override
+  void onRemove() {
+    for (final tag in _tags.values) {
+      tag.dispose();
+    }
+    _tags.clear();
+    super.onRemove();
   }
 }
 

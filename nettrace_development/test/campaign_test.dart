@@ -8,6 +8,7 @@ import 'package:nettrace_development/campaign/campaign_controller.dart';
 import 'package:nettrace_development/campaign/campaign_cutscene_modal.dart';
 import 'package:nettrace_development/campaign/campaign_modals.dart';
 import 'package:nettrace_development/campaign/campaign_rack_workbench.dart';
+import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/campaign/isometric_campus_screen.dart';
 import 'package:nettrace_development/flame/campus_surroundings.dart';
 import 'package:nettrace_development/flame/flame_sprite_registry.dart';
@@ -20,7 +21,44 @@ import 'package:nettrace_development/sandbox/network_engine.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/top_bar_modals.dart';
 
+Future<void> _finishOpeningCutscene(WidgetTester tester) async {
+  final frames = CampaignStoryData.cutsceneOpening.frames.length;
+  for (var frame = 1; frame <= frames; frame++) {
+    await tester.tap(find.text(frame == frames ? 'CONTINUE' : 'NEXT'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+}
+
 void main() {
+  testWidgets('NPC follow-up questions use interaction markers', (tester) async {
+    tester.view.physicalSize = const Size(900, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = OroquietaCampaignController();
+    addTearDown(controller.dispose);
+    final pages = controller.dialogueForNpc('ping');
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Builder(builder: (context) => TextButton(
+        onPressed: () => showCampaignDialogueModal(context: context, pages: pages),
+        child: const Text('Talk'),
+      ))),
+    ));
+    await tester.tap(find.text('Talk'));
+    await tester.pumpAndSettle();
+    for (final marker in ['A.', 'B.', 'C.', 'D.']) {
+      expect(find.text(marker), findsNothing);
+    }
+    expect(find.text('◇'), findsWidgets);
+    expect(find.text('◆'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('dialogue_choice_0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BACK TO CHOICES'));
+    await tester.pumpAndSettle();
+    expect(find.text('[OK]'), findsOneWidget);
+    expect(find.text('Where should I go next?'), findsOneWidget);
+  });
+
   test('Oroquieta City 12-chapter Networking 1 and 2 campaign completes end to end', () {
     final campaign = OroquietaCampaignController();
     addTearDown(campaign.dispose);
@@ -469,24 +507,50 @@ void main() {
       const Size(800, 400),
     );
 
-    // Opening Cutscene ("DAWN AFTER THE SQUALL") has no SKIP button -> advance to White Room
     expect(find.textContaining('DAWN AFTER THE SQUALL'), findsOneWidget);
     expect(find.text('SKIP'), findsNothing);
-    while (find.text('NEXT').evaluate().isNotEmpty) {
-      await tester.tap(find.text('NEXT'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-    }
-    if (find.text('CONTINUE').evaluate().isNotEmpty) {
-      await tester.tap(find.text('CONTINUE'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-    }
+    await _finishOpeningCutscene(tester);
+
+    final backdrop = find.byKey(const Key('dialogue_scene_backdrop'));
+    expect(tester.getSize(backdrop), const Size(800, 400));
+    final backdropImage = tester.widget<Image>(backdrop).image as AssetImage;
+    expect(backdropImage.assetName, 'assets/images/cutscenes/white_room_boot.png');
+    expect(find.byKey(const Key('hud_menu_btn')), findsNothing);
+    expect(find.byKey(const Key('hud_objective_pill')), findsNothing);
+
+    final bubble = tester.getRect(find.byKey(const Key('dialogue_bubble_tap_area')));
+    final enter = tester.getRect(find.byKey(const Key('dialogue_choice_0')));
+    final skip = tester.getRect(find.byKey(const Key('dialogue_choice_1')));
+    expect(enter.left, closeTo(bubble.left, 0.5));
+    expect(skip.width, closeTo(bubble.width, 0.5));
+    expect(enter.top, greaterThan(bubble.bottom));
+    expect(skip.top, greaterThan(enter.bottom));
+
+    expect(find.text('Enter Tutorial'), findsOneWidget);
+    expect(find.text('Skip Tutorial'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Enter Tutorial'), findsOneWidget);
+
+    await tester.tap(find.text('Enter Tutorial'));
+    await tester.pump();
+    final game = tester.widget<GameWidget<OroquietaFlameGame>>(
+      find.byType(GameWidget<OroquietaFlameGame>),
+    ).game!;
+    expect(game.inputLocked, isTrue);
+    await tester.pump(const Duration(milliseconds: 200));
 
     // White Room tutorial HUD: step banner and no SKIP button
-    expect(find.text('STEP 1/5 · MOVE'), findsOneWidget);
+    expect(find.text('STEP 1/7 · MOVE'), findsOneWidget);
+    expect(game.inputLocked, isFalse);
+    expect(backdrop, findsNothing);
     expect(find.byKey(const Key('hud_skip_tutorial_btn')), findsNothing);
     expect(find.text('SKIP'), findsNothing);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyW);
+    expect(game.keyInput.y, lessThan(0));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyW);
+    expect(game.keyInput.length, 0);
 
     // Top-left objective box is removed on campus; no idle ACT/STR buttons
     expect(find.byKey(const Key('hud_quest_objective')), findsNothing);
@@ -502,8 +566,7 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Straight-Through UTP'), findsOneWidget);
 
-    // Open Pause Menu and resume
-    await tester.tap(find.byKey(const Key('hud_menu_btn')));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('WHITE ROOM TUTORIAL'), findsOneWidget);
     expect(find.text('STORY BRIEF'), findsOneWidget);
@@ -513,19 +576,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('MAIN MENU'), findsNothing);
 
-    // Open Beginner Field Guide tabs: Checklist, Ghost Clues, Glossary
     await tester.tap(find.text('FIELD GUIDE'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('PING (CAMPUS CAT)'), findsOneWidget);
+    expect(find.textContaining('Walk to the blue marker'), findsWidgets);
+  });
 
-    expect(find.text('STEP CHECKLIST'), findsOneWidget);
-    await tester.tap(find.text('GHOST CLUES (0/5)'));
+  testWidgets('Skipping the tutorial starts the Main Gate welcome', (tester) async {
+    tester.view.physicalSize = const Size(540, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: IsometricCampusScreen()));
+    final game = tester.widget<GameWidget<OroquietaFlameGame>>(
+      find.byType(GameWidget<OroquietaFlameGame>),
+    ).game!;
     await tester.pump();
-    expect(find.textContaining('CLUE #1:'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    await _finishOpeningCutscene(tester);
 
-    await tester.tap(find.text('GLOSSARY'));
+    await tester.tap(find.text('Skip Tutorial'));
     await tester.pump();
-    expect(find.text('STRAIGHT-THROUGH'), findsOneWidget);
+    for (var frame = 0; frame < 120 && find.text('KUYA GIL').evaluate().isEmpty; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(game.controller.currentMapFolder, 'campus');
+    expect(game.controller.gateWelcomeShown, isTrue);
+    expect(game.controller.tutorialCompleted, isFalse);
+    expect(find.text('KUYA GIL'), findsOneWidget);
+    expect(find.text('STEP 1/7 · MOVE'), findsNothing);
   });
 
   testWidgets(
@@ -630,6 +710,9 @@ void main() {
     final whiteRoomJson = jsonDecode(whiteRoomStr) as Map<String, dynamic>;
     expect(whiteRoomJson['grid'], [14, 12]);
     expect(whiteRoomJson['id'], 'tutorial_white_room');
+    expect(whiteRoomJson['endless_floor'], isTrue);
+    expect(whiteRoomJson['layers'], isEmpty);
+    expect(whiteRoomJson['bounds'], WhiteRoomStep.bounds);
 
     expect(CampaignStoryData.roomStoryMap.length, 36);
     expect(CampaignStoryData.ghostClues.length, 5);
@@ -640,13 +723,26 @@ void main() {
     c.enterWhiteRoomTutorial();
     expect(c.inWhiteRoom, isTrue);
     expect(c.currentMapFolder, 'rooms/tutorial_white_room');
-    expect(c.tutorialStep, 0);
+    expect(c.tutorialStep, WhiteRoomStep.move);
+    c.dialogueForNpc('ping');
+    c.restockFromPartsShelf();
+    c.completeWhiteRoomAndArriveAtGate();
+    expect(c.tutorialStep, WhiteRoomStep.move);
+    expect(c.practiceCables, 0);
+    expect(c.inWhiteRoom, isTrue);
+
+    c.movePlayerStep(0, 4);
+    expect(c.playerRow, WhiteRoomStep.start.$2);
 
     // Walk to cyan target ring -> advance to step 1 (Ping) -> talk to Ping -> step 2
     c.movePlayerStep(0.0, -3.2);
-    expect(c.tutorialStep, greaterThanOrEqualTo(1));
-    c.dialogueForNpc('ping');
-    expect(c.tutorialStep, 2);
+    expect(c.tutorialStep, WhiteRoomStep.meet);
+    expect(c.dialogueForNpc('ping').single.text, contains('Supply Cabinet'));
+    expect(c.tutorialStep, WhiteRoomStep.supplies);
+    c.restockFromPartsShelf();
+    expect(c.practiceCables, 2);
+    expect(c.tutorialStep, WhiteRoomStep.link);
+    expect(c.finishPracticeTask(), isFalse);
 
     // Complete Practice Lab checks (null return means cable connected cleanly)
     expect(
@@ -660,18 +756,229 @@ void main() {
       isNull,
     );
     c.practiceTopology.fastForwardTime();
+    expect(c.finishPracticeTask(), isFalse);
+    c.practiceTopology.getDevice(c.practiceServerId)!.poweredOn = true;
+    expect(c.finishPracticeTask(), isTrue);
+    expect(c.tutorialStep, WhiteRoomStep.address);
+    expect(c.finishPracticeTask(), isFalse);
     final practicePc = c.practiceTopology.getDevice(c.practicePcId)!;
     practicePc.primaryNic!
       ..ipAddress = '192.168.1.10'
       ..subnetMask = '255.255.255.0';
-    c.markPracticePduSent();
-    expect(c.isPracticeWorkbenchComplete, isTrue);
+    expect(c.finishPracticeTask(), isTrue);
+    expect(c.tutorialStep, WhiteRoomStep.test);
+    final previousSlot = NetTraceAppState.instance.saveSlots[3];
+    addTearDown(() {
+      if (previousSlot == null) {
+        NetTraceAppState.instance.deleteSaveSlot(3);
+      } else {
+        NetTraceAppState.instance.writeSaveSlot(previousSlot);
+      }
+    });
+    c.saveProgress(3);
+    final checkpoint = CampaignSaveSlot.fromJson(
+      NetTraceAppState.instance.saveSlots[3]!.toJson(),
+    );
+    final restored = OroquietaCampaignController(initialSave: checkpoint);
+    addTearDown(restored.dispose);
+    expect(restored.tutorialStep, WhiteRoomStep.test);
+    expect(restored.playerRow, c.playerRow);
+    expect(restored.practiceLinkUp, isTrue);
+    expect(restored.practiceServerLinkUp, isTrue);
+    expect(restored.practicePcAddressSet, isTrue);
+    expect(restored.practiceCables, 1);
+    expect(restored.finishPracticeTask(), isFalse);
+    final restoredPing = restored.practiceTopology.sendSimplePdu(
+      restored.practicePcId,
+      restored.practiceServerId,
+    );
+    restored.recordPracticePdu(
+      restored.practicePcId,
+      restored.practiceServerId,
+      restoredPing,
+    );
+    expect(restored.finishPracticeTask(), isTrue);
+    final reversed = c.practiceTopology.sendSimplePdu(c.practiceServerId, c.practicePcId);
+    c.recordPracticePdu(c.practiceServerId, c.practicePcId, reversed);
+    expect(c.finishPracticeTask(), isFalse);
+    final result = c.practiceTopology.sendSimplePdu(c.practicePcId, c.practiceServerId);
+    c.recordPracticePdu(c.practicePcId, c.practiceServerId, result);
+    expect(c.finishPracticeTask(), isTrue);
+    expect(c.tutorialStep, WhiteRoomStep.exit);
 
     c.completeWhiteRoomAndArriveAtGate();
     expect(c.inWhiteRoom, isFalse);
     expect(c.currentMapFolder, 'campus');
     expect(c.playerCol, 59.5);
     expect(c.playerRow, 94.8);
+  });
+
+  testWidgets('Replaying the tutorial loads the White Room under the fade', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const save = CampaignSaveSlot(
+      slotId: 1,
+      chapterIndex: 0,
+      chapterTitle: 'First Light',
+      buildingName: 'Help Desk',
+      mapFolder: 'rooms/it_help_desk',
+      playerCol: 5,
+      playerRow: 5,
+      hasSpareRouter: false,
+      straightCables: 0,
+      crossCables: 0,
+      hasConsoleCable: false,
+      savedAtLabel: '',
+      questPhaseName: 'awaitingAccept',
+    );
+    late final OroquietaFlameGame game;
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        const MaterialApp(home: IsometricCampusScreen(initialSave: save)),
+      );
+      game = tester.widget<GameWidget<OroquietaFlameGame>>(
+        find.byType(GameWidget<OroquietaFlameGame>),
+      ).game!;
+      await game.loaded;
+    });
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('hud_menu_btn')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.text('WHITE ROOM TUTORIAL'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(game.controller.currentMapFolder, save.mapFolder);
+    expect(game.inputLocked, isTrue);
+
+    await tester.runAsync(() async {
+      await tester.pump(const Duration(milliseconds: 75));
+      for (var frame = 0; frame < 100; frame++) {
+        if (game.screenHeadForNpc('ping') != null) break;
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+    });
+    await tester.pump();
+    expect(game.controller.currentMapFolder, WhiteRoomStep.folder);
+    expect(game.screenHeadForNpc('ping'), isNotNull);
+    expect(
+      game.world.children.whereType<IsoMapComponent>().single.folder,
+      WhiteRoomStep.folder,
+    );
+    expect(game.inputLocked, isTrue);
+
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(game.inputLocked, isFalse);
+    expect(find.text('STEP 1/7 · MOVE'), findsOneWidget);
+  });
+
+  testWidgets('White Room Ping follows and briefs the next task', (tester) async {
+    const save = CampaignSaveSlot(
+      slotId: 1,
+      chapterIndex: 0,
+      chapterTitle: 'First Light',
+      buildingName: 'White Room',
+      mapFolder: WhiteRoomStep.folder,
+      playerCol: 7,
+      playerRow: 9.4,
+      hasSpareRouter: false,
+      straightCables: 0,
+      crossCables: 0,
+      hasConsoleCable: false,
+      savedAtLabel: '',
+      questPhaseName: 'awaitingAccept',
+    );
+    const screen = MaterialApp(home: IsometricCampusScreen(initialSave: save));
+    final gameWidget = find.byType(GameWidget<OroquietaFlameGame>);
+    late final OroquietaFlameGame game;
+    await tester.runAsync(() async {
+      await tester.pumpWidget(screen);
+      game = tester.widget<GameWidget<OroquietaFlameGame>>(gameWidget).game!;
+      await game.loaded;
+    });
+    await tester.pump();
+
+    final c = game.controller;
+    final map = game.world.children.whereType<IsoMapComponent>().single;
+    final ping = map.npcSpawns.single;
+    expect(map.blocked(14, 6), isTrue);
+    expect(map.blocked(7, 6), isFalse);
+
+    c.movePlayerBy(0, -3.2);
+    c.movePlayerBy(-0.8, 0);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('TALK TO PING'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('I’ll come with you'), findsOneWidget);
+    await tester.tap(find.text('CONTINUE'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    c.movePlayerBy(0, -0.25);
+    game.keyInput.setValues(-1, -1);
+    for (var frame = 0; frame < 12; frame++) {
+      game.update(0.05);
+    }
+    game.keyInput.setZero();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('COLLECT PRACTICE CABLES'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('Turn on the server'), findsOneWidget);
+    final briefing = tester.widget<Text>(find.textContaining('Turn on the server'));
+    final highlights = (briefing.textSpan! as TextSpan).children!.whereType<TextSpan>();
+    expect(
+      highlights.where((span) => span.style?.color == const Color(0xFF1D4ED8))
+          .map((span) => span.text),
+      containsAll(['Turn on the server', 'Practice Rack', 'Connect Computer to Switch']),
+    );
+    await tester.tap(find.text('CONTINUE'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final oldPingX = ping.gx;
+    game.keyInput.setValues(1, 1);
+    for (var frame = 0; frame < 28; frame++) {
+      game.update(0.05);
+    }
+    game.keyInput.setZero();
+    expect(ping.gx, greaterThan(oldPingX + 3));
+    expect(c.playerCol - ping.gx, lessThan(2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('OPEN PRACTICE RACK'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 350));
+
+    for (final name in ['Computer', 'Switch', 'Server']) {
+      expect(tester.widget<Text>(find.text(name)).style?.color, HudPalette.blue);
+    }
+
+    c.practiceTopology.getDevice(c.practiceServerId)!.poweredOn = true;
+    expect(c.connectPracticeCable(
+      deviceAId: c.practicePcId,
+      deviceBId: c.practiceSwitchId,
+      cableType: CableType.straightThrough,
+      portAName: 'FastEthernet0',
+      portBName: 'FastEthernet0/1',
+    ), isNull);
+    c.practiceTopology.fastForwardTime();
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('workbench_verify_btn')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.textContaining('The computer link is up'), findsOneWidget);
+    expect(c.tutorialStep, WhiteRoomStep.address);
   });
 
   test('Networking 2 CLI supports ?, OSPF routing, ACL filtering, PAT overload, and port-security',
@@ -901,7 +1208,10 @@ void main() {
               child: ElevatedButton(
                 onPressed: () => showCampaignDialogueModal(
                   context: context,
-                  pages: CampaignStoryData.whiteRoomPingDialogue,
+                  pages: [
+                    for (final step in const [WhiteRoomStep.supplies, WhiteRoomStep.link, WhiteRoomStep.address])
+                      ...CampaignStoryData.whiteRoomPingDialogue(step),
+                  ],
                   anchorForSpeaker: (_) => const Offset(400, 260),
                 ),
                 child: const Text('TALK PING'),
@@ -925,6 +1235,8 @@ void main() {
     expect(find.text('2/3'), findsOneWidget);
     expect(find.text('? SWITCH'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('? SWITCH'));
+    await tester.pump();
     await tester.tap(find.text('? SWITCH'));
     await tester.pump();
     expect(find.textContaining('Campus picture:'), findsOneWidget);
@@ -1263,6 +1575,8 @@ void main() {
 
     // After Main Gate check-in, BSIT door starts Marco's mission, Registrar & others stay off-limits
     c.gateWelcomeShown = true;
+    expect(c.isObjectiveDoor(bsitDoor), isTrue);
+    expect(c.isObjectiveDoor(regDoor), isFalse);
     final bsitAcceptLock = c.checkDoorAccess(bsitDoor);
     expect(bsitAcceptLock?.guardNpcId, 'marco');
     expect(bsitAcceptLock?.shouldStartCurrentMission, isTrue);
@@ -2212,6 +2526,11 @@ void main() {
     await tester.tap(playBtn);
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('PORT 80'));
+    await tester.pumpAndSettle();
+    expect(find.text('Try another answer.'), findsOneWidget);
+    expect(find.textContaining('HTTPS=443'), findsNothing);
+
     for (final port in ['PORT 443', 'PORT 67 / 68', 'PORT 53', 'PORT 22']) {
       await tester.tap(find.text(port));
       await tester.pumpAndSettle();
@@ -2222,6 +2541,41 @@ void main() {
 
     expect(find.text('FIELD LABS (1/6)'), findsOneWidget);
     expect(c.completedFieldLabs, contains('lab_port_gatekeeper'));
+  });
+
+  testWidgets('Wi-Fi field lab shows channel names without answer clues', (tester) async {
+    final controller = OroquietaCampaignController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showBeginnerFieldLabModal(
+                context: context,
+                controller: controller,
+                lab: BeginnerFieldLabSpec.byId('lab_wifi_firewall')!,
+              ),
+              child: const Text('OPEN FIELD LAB'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('OPEN FIELD LAB'));
+    await tester.pumpAndSettle();
+
+    for (final channel in ['Channel 1', 'Channel 3', 'Channel 6', 'Channel 11']) {
+      expect(find.text(channel), findsOneWidget);
+    }
+    expect(find.textContaining('(CLEAR)'), findsNothing);
+    await tester.tap(find.text('Channel 3'));
+    await tester.pumpAndSettle();
+    expect(find.text('Try another answer.'), findsOneWidget);
+    expect(find.textContaining('Pick Channel 11'), findsNothing);
+    await tester.tap(find.text('Channel 11'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('PART 2/2'), findsOneWidget);
   });
 
   testWidgets('Dialogue bubble taps to proceed and keeps NEXT button inside mobile viewport',
@@ -2290,12 +2644,19 @@ void main() {
     final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
     addTearDown(c.dispose);
 
-    // Before accepting Mission 1, even IT Server Room asks player to speak with Kuya Marco
+    // Before completing Ch.1 lessons 1..3, Semi-Boss rack stays locked behind Lesson 1/3
     c.transitionToMap(
       targetFolder: 'rooms/it_server_room',
       spawnGx: 1.6,
       spawnGy: 1.6,
     );
+    expect(
+      c.storyTaskBlockReasonForCurrentRoom(),
+      contains('Finish Lesson 1/3 in HELP DESK LOBBY'),
+    );
+
+    // Once Ch.1 lessons are completed, accepting Mission 1 with Marco is required
+    c.completeCurrentChapterLessonsForTest();
     expect(
       c.storyTaskBlockReasonForCurrentRoom(),
       contains('Engr. Marco Dela Cruz first'),
@@ -2389,6 +2750,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byKey(const Key('dialogue_bubble_tap_area')), findsNothing);
+    expect(find.text('Enter Tutorial'), findsNothing);
     expect(find.text('ENGR. MARCO DELA CRUZ'), findsNothing);
     expect(find.byKey(const Key('hud_exit_btn')), findsOneWidget);
   });
@@ -2424,6 +2786,36 @@ void main() {
     expect(beaPages.first.portraitAsset, contains('bea.png'));
   });
 
+  testWidgets('Deleting a save requires confirmation', (tester) async {
+    final state = NetTraceAppState.instance;
+    final snapshot = state.toAccountSnapshotJson();
+    addTearDown(() => state.applyAccountSnapshotJson(snapshot));
+    final campaign = OroquietaCampaignController()..saveProgress(1);
+    addTearDown(campaign.dispose);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Builder(builder: (context) {
+        return TextButton(
+          onPressed: () => showSaveSlotsModal(context: context, isSaveMode: false),
+          child: const Text('Open saves'),
+        );
+      })),
+    ));
+    await tester.tap(find.text('Open saves'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('DEL').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(state.saveSlots[1], isNotNull);
+
+    await tester.tap(find.text('DEL').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(state.saveSlots[1], isNull);
+  });
+
   test('New games and chapter actions never overwrite existing save slots automatically', () {
     NetTraceAppState.instance.signOut();
     final first = OroquietaCampaignController(enforceNpcQuestLoop: true);
@@ -2450,5 +2842,113 @@ void main() {
       NetTraceAppState.instance.saveSlots[1]?.mapFolder,
       'rooms/bfpt_sensor_control',
     );
+  });
+
+  testWidgets('Lesson-first pacing, visual example cards, quiz retry, and save backfill work', (tester) async {
+    tester.view.physicalSize = const Size(800, 400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+    addTearDown(c.dispose);
+
+    // Strict 1-by-1 order in Chapter 1
+    expect(c.isRoomLessonUnlocked('it_help_desk'), isTrue);
+    expect(c.isRoomLessonUnlocked('it_computer_lab1'), isFalse);
+    expect(c.isRoomLessonUnlocked('it_server_room'), isFalse);
+    expect(c.areCurrentChapterLessonsComplete, isFalse);
+
+    c.completeRoomLesson('it_help_desk');
+    expect(c.isRoomLessonUnlocked('it_computer_lab1'), isTrue);
+    expect(c.isRoomLessonUnlocked('it_server_room'), isFalse);
+
+    c.completeRoomLesson('it_computer_lab1');
+    expect(c.isRoomLessonUnlocked('it_server_room'), isTrue);
+
+    c.completeRoomLesson('it_server_room');
+    expect(c.areCurrentChapterLessonsComplete, isTrue);
+
+    // Visual Example Card + wrong-answer explanation + retry inside floating dialogue bubble
+    final pages = CampaignStoryData.roomStoryMap['it_help_desk']!.dialoguePages;
+    String? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await showCampaignDialogueModal(
+                  context: context,
+                  pages: pages,
+                );
+              },
+              child: const Text('OPEN LESSON'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('OPEN LESSON'));
+    await tester.pumpAndSettle();
+
+    // Page 1: plain-English story & "What is it?" intro -> NEXT to Page 2
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
+
+    // Page 2: Visual Example Card + realistic diagram
+    expect(find.byKey(const Key('dialogue_example_card')), findsOneWidget);
+    expect(find.byKey(const Key('dialogue_realistic_visual')), findsOneWidget);
+    expect(find.text('EXAMPLE · DEVICE ROLES'), findsOneWidget);
+
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
+
+    // Page 3: Quiz options must use uniform A./B./C. markers (no highlighted right answer)
+    expect(find.text('A.'), findsOneWidget);
+    expect(find.text('B.'), findsOneWidget);
+    expect(find.text('C.'), findsOneWidget);
+    expect(find.byKey(const Key('dialogue_example_card')), findsNothing);
+    expect(find.textContaining(RegExp(r'^\? ')), findsNothing);
+    final options = pages.last.choices.map((choice) =>
+        tester.widget<Text>(find.text(choice.label)));
+    expect(options.map((option) => option.style).toSet(), hasLength(1));
+    expect(options.every((option) => option.textSpan == null), isTrue);
+
+    await tester.tap(find.text(pages.last.choices.first.label));
+    await tester.pumpAndSettle();
+    expect(find.text('Try another answer.'), findsOneWidget);
+    expect(find.textContaining('Routers separate different networks'), findsNothing);
+
+    await tester.tap(find.text('BACK TO CHOICES'));
+    await tester.pumpAndSettle();
+    expect(find.text('A.'), findsOneWidget);
+
+    // Tap right choice -> advances and finishes
+    await tester.tap(find.text(pages.last.choices[1].label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CONTINUE'));
+    await tester.pumpAndSettle();
+    expect(result, contains('A Switch'));
+
+    // Older save slot without completedRoomLessons backfills completed chapters
+    final legacySave = const CampaignSaveSlot(
+      slotId: 2,
+      chapterIndex: 2,
+      chapterTitle: 'CH.3: COLD CHAIN',
+      buildingName: 'BFPT',
+      playerCol: 10,
+      playerRow: 10,
+      hasSpareRouter: false,
+      straightCables: 2,
+      crossCables: 0,
+      hasConsoleCable: true,
+      savedAtLabel: '2026-12-04 09:00',
+    );
+    final loaded = OroquietaCampaignController(initialSave: legacySave);
+    addTearDown(loaded.dispose);
+    expect(loaded.completedRoomLessons, containsAll(['it_help_desk', 'it_computer_lab1', 'it_server_room', 'it_model_room', 'it_console_room', 'it_noc_office']));
+    expect(loaded.nextLessonRoomSlug, 'bfpt_cold_entrance');
   });
 }

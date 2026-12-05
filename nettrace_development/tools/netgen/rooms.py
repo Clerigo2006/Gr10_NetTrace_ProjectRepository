@@ -813,13 +813,11 @@ def build_white_room(out_root):
     """Builds the White Room zero-background orientation tutorial room."""
     rid = 'tutorial_white_room'
     W, H = 14, 12
-    theme = dict(wall=(244, 248, 253), base=(176, 212, 236), accent=(56, 189, 248), sign='WHITE ROOM')
     sc = Scene(W, H, top_margin=WALL_H + 40, side_margin=48, bottom_margin=48)
     sc.bounds = [0.3, 0.3, W - 0.3, H - 0.3]
     room = Room(sc)
 
     gate_x = 7.0
-    back_doors = [(gate_x, 'MAIN GATE', 'door')]
     room.keepout(gate_x - 1.2, 0.0, gate_x + 1.2, H - 0.4)
     sc.doors.append({
         'rect': [gate_x - 0.8, 0.0, 1.6, 1.0],
@@ -840,50 +838,43 @@ def build_white_room(out_root):
         {'id': 'ping', 'gx': 5.2, 'gy': 5.6, 'dir': 'SE', 'sprite_id': 'ping'},
     ]
 
-    # Pure bright white isometric grid with cyan step-1 target ring at (7.0, 6.2)
-    floor = Image.new('RGBA', (sc.width, sc.height), (0, 0, 0, 0))
+    # Draw the endless tile pattern for the cutscene preview.
     ys, xs = np.mgrid[0:sc.height, 0:sc.width].astype(np.float32)
     dx = (xs + 0.5 - sc.ox) / 32.0
     dy = (ys + 0.5 - sc.oy) / 16.0
     gx = (dx + dy) / 2.0
     gy = (dy - dx) / 2.0
-    inside = (gx >= 0) & (gy >= 0) & (gx < sc.gw) & (gy < sc.gh)
-    col = np.zeros(gx.shape + (3,), dtype=np.float32)
-    col[inside] = np.array([245.0, 248.0, 253.0], dtype=np.float32)
-    grid_line = ((gx % 1.0) < 0.05) | ((gy % 1.0) < 0.05)
-    col[inside & grid_line] = np.array([200.0, 228.0, 244.0], dtype=np.float32)
-    d2 = (gx - 7.0) ** 2 + (gy - 6.2) ** 2
-    ring = (d2 >= 0.42) & (d2 <= 0.78)
-    inner_dot = d2 <= 0.14
-    col[inside & ring] = np.array([56.0, 232.0, 255.0], dtype=np.float32)
-    col[inside & inner_dot] = np.array([243.0, 168.0, 51.0], dtype=np.float32)
-
-    arr = np.zeros(gx.shape + (4,), dtype=np.uint8)
-    arr[..., :3] = np.clip(col, 0, 255).astype(np.uint8)
-    arr[..., 3] = np.where(inside, 255, 0)
-    floor = Image.fromarray(arr, 'RGBA')
-    front_curb(floor, sc, None)
+    floor_pixels = np.full((*gx.shape, 3), (248, 251, 254), dtype=np.uint8)
+    grid_line = (np.abs(gx - np.rint(gx)) < 0.02) | (np.abs(gy - np.rint(gy)) < 0.02)
+    floor_pixels[grid_line] = (207, 224, 235)
+    floor = Image.fromarray(floor_pixels).convert('RGBA')
+    draw = ImageDraw.Draw(floor)
+    left, top, right, bottom = sc.bounds
+    corners = [(sc.ox + (x - y) * 32, sc.oy + (x + y) * 16)
+               for x, y in [(left, top), (right, top), (right, bottom), (left, bottom)]]
+    for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1]):
+        count = round(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5 / 18)
+        for dash in range(count):
+            start, end = dash / count, (dash + 0.65) / count
+            draw.line([(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t) for t in (start, end)],
+                      fill=(76, 137, 159, 255), width=2)
 
     out = os.path.join(out_root, rid)
     os.makedirs(out, exist_ok=True)
-    for fn in os.listdir(out):
-        os.remove(os.path.join(out, fn))
     floor.save(os.path.join(out, 'floor.png'), optimize=True)
-    walls = build_walls(sc, rid, theme, back_doors, left_windows=False, boards=[(3.4, 2.2, 'topology')])
-    walls.save(os.path.join(out, 'walls.png'), optimize=True)
-    layers = [
-        {'name': 'floor', 'image': 'floor.png', 'x': 0, 'y': 0, 'priority': 0},
-        {'name': 'walls', 'image': 'walls.png', 'x': 0, 'y': 0, 'priority': 1},
-    ]
+    stale_walls = os.path.join(out, 'walls.png')
+    if os.path.isfile(stale_walls):
+        os.remove(stale_walls)
     bad = sc.reach_check(
         [sc.spawns[0]['gx'], sc.spawns[0]['gy']],
         [(d['label'], d['rect'][0] + d['rect'][2] / 2, d['rect'][1] + d['rect'][3] / 2) for d in sc.doors] +
         [(s['id'], s['gx'], s['gy']) for s in sc.spawns],
         step=0.25,
     )
-    sc.finalize(out, layers=layers, group_files={'props': 'objects.png'}, extra={
+    sc.finalize(out, layers=[], group_files={'props': 'objects.png'}, extra={
         'id': rid, 'kind': 'room', 'name': 'WHITE ROOM ORIENTATION', 'building': 'TUTORIAL',
-        'floor_level': '1F', 'owner': 'ping', 'lesson': 'Zero-background orientation and first ping',
+        'floor_level': '1F', 'owner': 'ping', 'lesson': 'Movement, cabling, IPv4 and ping',
+        'endless_floor': True,
     })
     return bad
 

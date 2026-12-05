@@ -5,34 +5,53 @@ import 'package:nettrace_development/campaign/campaign_rack_workbench.dart';
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
-/// Displays RPG story dialogue as a transparent-backdrop floating speech bubble.
+/// Displays campaign dialogue over the world or a scene backdrop.
 /// Returns the label of the final selected terminal choice, if any.
 Future<String?> showCampaignDialogueModal({
   required BuildContext context,
   required List<DialoguePage> pages,
   Offset? Function(String? spriteId)? anchorForSpeaker,
   String? defaultSpeakerId,
+  Iterable<String> instructionTargets = const [],
+  bool requireChoice = false,
+  String? sceneAsset,
 }) {
   if (pages.isEmpty) return Future<String?>.value(null);
-  return showGeneralDialog<String?>(
+  return showGameOverlay<String?>(
     context: context,
-    barrierDismissible: false,
     barrierLabel: 'Dialogue',
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 160),
-    pageBuilder: (_, _, _) => _CampaignDialogueBubbleOverlay(
-      pages: pages,
-      anchorForSpeaker: anchorForSpeaker,
-      defaultSpeakerId: defaultSpeakerId,
-    ),
-    transitionBuilder: (_, anim, _, child) {
-      final scale = Tween<double>(begin: 0.94, end: 1.0).animate(
-        CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+    builder: (_) {
+      final dialogue = PopScope<String?>(
+        canPop: !requireChoice,
+        child: _CampaignDialogueBubbleOverlay(
+          pages: pages,
+          anchorForSpeaker: anchorForSpeaker,
+          defaultSpeakerId: defaultSpeakerId,
+          instructionTargets: instructionTargets,
+          centered: sceneAsset != null,
+        ),
       );
-      return FadeTransition(
-        opacity: anim,
-        child: ScaleTransition(scale: scale, child: child),
+      if (sceneAsset == null) return dialogue;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(
+            color: HudPalette.bgSlot,
+            child: Image.asset(
+              sceneAsset,
+              key: const Key('dialogue_scene_backdrop'),
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.none,
+              color: const Color(0x400B1220),
+              colorBlendMode: BlendMode.srcOver,
+              excludeFromSemantics: true,
+            ),
+          ),
+          dialogue,
+        ],
       );
     },
   );
@@ -43,11 +62,15 @@ class _CampaignDialogueBubbleOverlay extends StatefulWidget {
     required this.pages,
     this.anchorForSpeaker,
     this.defaultSpeakerId,
+    required this.instructionTargets,
+    required this.centered,
   });
 
   final List<DialoguePage> pages;
   final Offset? Function(String? spriteId)? anchorForSpeaker;
   final String? defaultSpeakerId;
+  final Iterable<String> instructionTargets;
+  final bool centered;
 
   @override
   State<_CampaignDialogueBubbleOverlay> createState() =>
@@ -61,6 +84,7 @@ class _CampaignDialogueBubbleOverlayState
   int _branchIndex = 0;
   bool _returnToHubAfterBranch = false;
   final Set<String> _askedChoices = <String>{};
+  final Map<DialoguePage, List<DialogueChoice>> _quizOrders = {};
   GlossaryEntry? _selectedGlossary;
   String? _lastAdvanceChoiceLabel;
 
@@ -96,8 +120,24 @@ class _CampaignDialogueBubbleOverlayState
     }
   }
 
-  void _selectChoice(DialogueChoice choice) {
+  void _selectChoice(DialoguePage page, DialogueChoice choice) {
     _selectedGlossary = null;
+    if (page.isQuiz && !choice.advancesAfter) {
+      setState(() {
+        _branchPages = [
+          DialoguePage(
+            speakerName: page.speakerName,
+            speakerRole: page.speakerRole,
+            portraitAsset: page.portraitAsset,
+            text: 'Try another answer.',
+            isQuiz: true,
+          ),
+        ];
+        _branchIndex = 0;
+        _returnToHubAfterBranch = true;
+      });
+      return;
+    }
     if (choice.isQuestion) {
       _askedChoices.add(choice.label);
     } else if (choice.advancesAfter) {
@@ -140,7 +180,12 @@ class _CampaignDialogueBubbleOverlayState
     return widget.defaultSpeakerId;
   }
 
-  Widget _buildChoiceStack(List<DialogueChoice> choices) {
+  Widget _buildChoiceStack(DialoguePage page) {
+    final isQuiz = page.isQuiz;
+    final choices = isQuiz
+        ? _quizOrders.putIfAbsent(page, () => [...page.choices]..shuffle())
+        : page.choices;
+    const quizLetters = ['A', 'B', 'C', 'D'];
     return Material(
       type: MaterialType.transparency,
       child: Column(
@@ -148,75 +193,82 @@ class _CampaignDialogueBubbleOverlayState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: List.generate(choices.length, (i) {
           final choice = choices[i];
-          final asked = _askedChoices.contains(choice.label);
-          final Color accent = choice.isQuestion
-              ? (asked ? const Color(0xFF64748B) : HudPalette.cyan)
-              : HudPalette.amber;
-          final String marker = asked
-              ? '[OK]'
-              : (choice.isQuestion ? '◇' : '◆');
+          final asked = !isQuiz && _askedChoices.contains(choice.label);
+          final Color accent = isQuiz
+              ? HudPalette.borderSlate
+              : (choice.isQuestion
+                  ? (asked ? const Color(0xFF64748B) : HudPalette.cyan)
+                  : HudPalette.amber);
+          final String marker = isQuiz
+              ? '${i < quizLetters.length ? quizLetters[i] : i + 1}.'
+              : (asked ? '[OK]' : (choice.isQuestion ? '◇' : '◆'));
           return Padding(
             padding: EdgeInsets.only(bottom: i + 1 < choices.length ? 6 : 0),
-            child: GestureDetector(
-              key: Key('dialogue_choice_$i'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _selectChoice(choice),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xEB0B1220),
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(
-                    color: accent.withValues(alpha: asked ? 0.45 : 0.9),
-                    width: 1.4,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 3),
+            child: GameEntrance(
+              key: ValueKey(choice.label),
+              from: const Offset(0, 9),
+              order: i,
+              scale: 1,
+              child: GamePressable(
+                key: Key('dialogue_choice_$i'),
+                onTap: () => _selectChoice(page, choice),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: HudPalette.bgDark,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: accent.withValues(alpha: asked ? 0.45 : 0.9),
+                      width: 1.4,
                     ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        left: BorderSide(color: accent, width: 3.5),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x66000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 3),
                       ),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        Text(
-                          marker,
-                          style: TextStyle(
-                            fontFamily: 'Silkscreen',
-                            color: accent,
-                            fontSize: asked ? 7.5 : 10,
-                            fontWeight: FontWeight.w700,
-                          ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          left: BorderSide(color: accent, width: 3.5),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            choice.label,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            marker,
                             style: TextStyle(
-                              color: asked
-                                  ? const Color(0xFF94A3B8)
-                                  : Colors.white,
-                              fontSize: 11.5,
-                              height: 1.25,
-                              fontWeight: choice.isQuestion
-                                  ? FontWeight.w500
-                                  : FontWeight.w700,
+                              fontFamily: 'Silkscreen',
+                              color: accent,
+                              fontSize: asked ? 7.5 : 10,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              isQuiz ? _plainQuizText(choice.label) : choice.label,
+                              style: TextStyle(
+                                color: asked
+                                    ? const Color(0xFF94A3B8)
+                                    : Colors.white,
+                                fontSize: 11.5,
+                                height: 1.25,
+                                fontWeight: isQuiz || choice.isQuestion
+                                    ? FontWeight.w500
+                                    : FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -228,6 +280,8 @@ class _CampaignDialogueBubbleOverlayState
     );
   }
 
+  String _plainQuizText(String text) => text.replaceAll('`', '').replaceAll('**', '');
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -236,18 +290,33 @@ class _CampaignDialogueBubbleOverlayState
     final DialoguePage page =
         inBranch ? _branchPages![_branchIndex] : widget.pages[_index];
     final bool showingChoices = !inBranch && page.choices.isNotEmpty;
-    final bool isWide = screen.width >= 600.0;
+    final bool isWide = screen.width >= 600.0 && !widget.centered;
     final bool sideChoiceDock = showingChoices && isWide;
+    final example = page.isQuiz ? null : page.exampleCard;
+    final bool showSideExample = example != null && !sideChoiceDock && isWide;
     final bool isLast = inBranch
         ? (!_returnToHubAfterBranch &&
             _branchIndex == _branchPages!.length - 1 &&
             _index == widget.pages.length - 1)
         : _index == widget.pages.length - 1;
-    final glossaryMatches = _matchingTerms(page.text);
+    final glossaryMatches = page.isQuiz ? const <GlossaryEntry>[] : _matchingTerms(page.text);
+    final choicePrompt = page.isQuiz
+        ? 'CHOOSE AN ANSWER'
+        : page.choices.any((choice) => choice.isQuestion)
+            ? 'CHOOSE WHAT TO ASK'
+            : 'CHOOSE AN OPTION';
+    const dialogueStyle = TextStyle(
+      color: Color(0xFF0F172A),
+      fontSize: 12.5,
+      height: 1.32,
+      fontWeight: FontWeight.w500,
+    );
 
     final speakerId = _speakerIdForPage(page);
-    final rawAnchor = widget.anchorForSpeaker?.call(speakerId) ??
-        widget.anchorForSpeaker?.call(widget.defaultSpeakerId);
+    final rawAnchor = widget.centered
+        ? null
+        : widget.anchorForSpeaker?.call(speakerId) ??
+            widget.anchorForSpeaker?.call(widget.defaultSpeakerId);
     final Offset? anchor = rawAnchor != null
         ? Offset(
             rawAnchor.dx + media.padding.left,
@@ -257,7 +326,7 @@ class _CampaignDialogueBubbleOverlayState
 
     final double choiceW = math.min(screen.width * 0.40, 290.0);
     final double safeLeft = media.padding.left + 14.0;
-    final double rightReserve = sideChoiceDock
+    final double rightReserve = (sideChoiceDock || showSideExample)
         ? (choiceW + media.padding.right + 26.0)
         : (media.padding.right + 14.0);
     final double bubbleW = math.max(
@@ -302,332 +371,360 @@ class _CampaignDialogueBubbleOverlayState
         ? (anchor.dx - left).clamp(28.0, bubbleW - 28.0)
         : bubbleW * 0.5;
 
-    final Widget bubbleCard = Material(
-      type: MaterialType.transparency,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (hasAnchor && placeBelow)
-            SizedBox(
-              height: 11,
-              width: bubbleW,
-              child: CustomPaint(
-                painter: _SpeechTailPainter(
-                  tailX: tailX,
-                  pointUp: true,
+    final Widget bubbleCard = GameEntrance(
+      from: const Offset(0, 10),
+      scale: 1,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hasAnchor && placeBelow)
+              SizedBox(
+                height: 11,
+                width: bubbleW,
+                child: CustomPaint(
+                  painter: _SpeechTailPainter(
+                    tailX: tailX,
+                    pointUp: true,
+                  ),
                 ),
               ),
-            ),
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // Pearl rounded dialogue bubble (tap anywhere when not choosing to proceed)
-              GestureDetector(
-                key: const Key('dialogue_bubble_tap_area'),
-                behavior: HitTestBehavior.opaque,
-                onTap: showingChoices ? null : _next,
-                child: Container(
-                  margin: const EdgeInsets.only(top: 12),
-                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xF5F2F6FC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: const Color(0xFF1E293B),
-                      width: 2,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x55000000),
-                        blurRadius: 14,
-                        offset: Offset(0, 5),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Pearl rounded dialogue bubble (tap anywhere when not choosing to proceed)
+                GestureDetector(
+                  key: const Key('dialogue_bubble_tap_area'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: showingChoices ? null : _next,
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xF5F2F6FC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFF1E293B),
+                        width: 2,
                       ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: maxBubbleBodyH,
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x55000000),
+                          blurRadius: 14,
+                          offset: Offset(0, 5),
                         ),
-                        child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: maxBubbleBodyH,
+                          ),
+                          child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 46,
+                                    height: 46,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0F172A),
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(
+                                        color: const Color(0xFF1E293B),
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: Image.asset(
+                                        page.portraitAsset,
+                                        fit: BoxFit.cover,
+                                        filterQuality: FilterQuality.none,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          page.speakerRole,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontFamily: 'Silkscreen',
+                                            color: Color(0xFF0284C7),
+                                            fontSize: 7.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        GameContentTransition(
+                                          selection: page,
+                                          child: page.isQuiz
+                                              ? Text(
+                                                  _plainQuizText(page.text),
+                                                  style: dialogueStyle,
+                                                )
+                                              : CampaignInstructionText(
+                                                  page.text,
+                                                  style: dialogueStyle,
+                                                  targets: widget.instructionTargets,
+                                                  accent: const Color(0xFF1D4ED8),
+                                                ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (glossaryMatches.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 5,
+                                  runSpacing: 4,
+                                  children: glossaryMatches.map((entry) {
+                                    final selected =
+                                        _selectedGlossary?.term == entry.term;
+                                    return GamePressable(
+                                      onTap: () => setState(() {
+                                        _selectedGlossary =
+                                            selected ? null : entry;
+                                      }),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: selected
+                                              ? const Color(0xFF0F172A)
+                                              : const Color(0xFFE2E8F0),
+                                          borderRadius: BorderRadius.circular(3),
+                                          border: Border.all(
+                                            color: selected
+                                                ? HudPalette.amber
+                                                : const Color(0xFF0284C7),
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '? ${entry.term.toUpperCase()}',
+                                          style: TextStyle(
+                                            fontFamily: 'Silkscreen',
+                                            color: selected
+                                                ? HudPalette.amber
+                                                : const Color(0xFF0F172A),
+                                            fontSize: 7,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                              if (_selectedGlossary != null) ...[
+                                const SizedBox(height: 7),
                                 Container(
-                                  width: 46,
-                                  height: 46,
+                                  padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF0F172A),
                                     borderRadius: BorderRadius.circular(5),
                                     border: Border.all(
-                                      color: const Color(0xFF1E293B),
-                                      width: 1.5,
+                                      color: HudPalette.cyan,
+                                      width: 1,
                                     ),
                                   ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: Image.asset(
-                                      page.portraitAsset,
-                                      fit: BoxFit.cover,
-                                      filterQuality: FilterQuality.none,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
                                   child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        page.speakerRole,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                        '${_selectedGlossary!.term.toUpperCase()} (${_selectedGlossary!.actTag})',
                                         style: const TextStyle(
                                           fontFamily: 'Silkscreen',
-                                          color: Color(0xFF0284C7),
-                                          fontSize: 7.5,
+                                          color: HudPalette.cyan,
+                                          fontSize: 8,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      const SizedBox(height: 3),
+                                      const SizedBox(height: 2),
                                       Text(
-                                        page.text,
+                                        'Campus picture: ${_selectedGlossary!.analogy}',
                                         style: const TextStyle(
-                                          color: Color(0xFF0F172A),
-                                          fontSize: 12.5,
-                                          height: 1.32,
-                                          fontWeight: FontWeight.w500,
+                                          color: HudPalette.amber,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _selectedGlossary!.definition,
+                                        style: const TextStyle(
+                                          color: Color(0xFFCBD5E1),
+                                          fontSize: 10.5,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
                               ],
-                            ),
-                            if (glossaryMatches.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 5,
-                                runSpacing: 4,
-                                children: glossaryMatches.map((entry) {
-                                  final selected =
-                                      _selectedGlossary?.term == entry.term;
-                                  return GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () => setState(() {
-                                      _selectedGlossary =
-                                          selected ? null : entry;
-                                    }),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: selected
-                                            ? const Color(0xFF0F172A)
-                                            : const Color(0xFFE2E8F0),
-                                        borderRadius: BorderRadius.circular(3),
-                                        border: Border.all(
-                                          color: selected
-                                              ? HudPalette.amber
-                                              : const Color(0xFF0284C7),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        '? ${entry.term.toUpperCase()}',
-                                        style: TextStyle(
-                                          fontFamily: 'Silkscreen',
-                                          color: selected
-                                              ? HudPalette.amber
-                                              : const Color(0xFF0F172A),
-                                          fontSize: 7,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
                             ],
-                            if (_selectedGlossary != null) ...[
-                              const SizedBox(height: 7),
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0F172A),
-                                  borderRadius: BorderRadius.circular(5),
-                                  border: Border.all(
-                                    color: HudPalette.cyan,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${_selectedGlossary!.term.toUpperCase()} (${_selectedGlossary!.actTag})',
-                                      style: const TextStyle(
-                                        fontFamily: 'Silkscreen',
-                                        color: HudPalette.cyan,
-                                        fontSize: 8,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'Campus picture: ${_selectedGlossary!.analogy}',
-                                      style: const TextStyle(
-                                        color: HudPalette.amber,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _selectedGlossary!.definition,
-                                      style: const TextStyle(
-                                        color: Color(0xFFCBD5E1),
-                                        fontSize: 10.5,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          showingChoices
-                              ? 'CHOOSE WHAT TO ASK'
-                              : (inBranch
-                                  ? '${_branchIndex + 1}/${_branchPages!.length}'
-                                  : '${_index + 1}/${widget.pages.length}'),
-                          style: const TextStyle(
-                            fontFamily: 'Silkscreen',
-                            color: Color(0xFF475569),
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (!showingChoices)
-                              _BubbleActionButton(
-                                label: (inBranch &&
-                                        _returnToHubAfterBranch &&
-                                        _branchIndex ==
-                                            _branchPages!.length - 1)
-                                    ? 'BACK TO CHOICES'
-                                    : (isLast ? 'CONTINUE' : 'NEXT'),
-                                isPrimary: true,
-                                onTap: _next,
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                ),
-              ),
-
-              // Perched top-left speaker name tab
-              Positioned(
-                top: 0,
-                left: 12,
-                right: 12,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A),
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(
-                        color: const Color(0xFF1E293B),
-                        width: 1.5,
                       ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x33000000),
-                          blurRadius: 4,
-                          offset: Offset(0, 2),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            showingChoices
+                                ? choicePrompt
+                                : (inBranch
+                                    ? '${_branchIndex + 1}/${_branchPages!.length}'
+                                    : '${_index + 1}/${widget.pages.length}'),
+                            style: const TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: Color(0xFF475569),
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!showingChoices)
+                                _BubbleActionButton(
+                                  label: (inBranch &&
+                                          _returnToHubAfterBranch &&
+                                          _branchIndex ==
+                                              _branchPages!.length - 1)
+                                      ? 'BACK TO CHOICES'
+                                      : (isLast ? 'CONTINUE' : 'NEXT'),
+                                  isPrimary: true,
+                                  onTap: _next,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  ),
+                ),
+
+                // Perched top-left speaker name tab
+                Positioned(
+                  top: 0,
+                  left: 12,
+                  right: 12,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F172A),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color: const Color(0xFF1E293B),
+                          width: 1.5,
                         ),
-                      ],
-                    ),
-                    child: Text(
-                      page.speakerName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Silkscreen',
-                        color: Color(0xFFF3A833),
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x33000000),
+                            blurRadius: 4,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Text(
+                        page.speakerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: Color(0xFFF3A833),
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          if (hasAnchor && !placeBelow)
-            SizedBox(
-              height: 11,
-              width: bubbleW,
-              child: CustomPaint(
-                painter: _SpeechTailPainter(
-                  tailX: tailX,
-                  pointUp: false,
+              ],
+            ),
+            if (hasAnchor && !placeBelow)
+              SizedBox(
+                height: 11,
+                width: bubbleW,
+                child: CustomPaint(
+                  painter: _SpeechTailPainter(
+                    tailX: tailX,
+                    pointUp: false,
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
 
-    final Widget dockedContent = (showingChoices && !sideChoiceDock)
-        ? ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: math.max(
-                180.0,
-                screen.height - media.padding.top - media.padding.bottom - 24.0,
-              ),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  bubbleCard,
-                  const SizedBox(height: 8),
-                  _buildChoiceStack(page.choices),
-                ],
-              ),
-            ),
-          )
-        : bubbleCard;
+    final Widget dockedContent =
+        ((showingChoices && !sideChoiceDock) ||
+                (example != null && !showSideExample))
+            ? ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: math.max(
+                    180.0,
+                    screen.height -
+                        media.padding.top -
+                        media.padding.bottom -
+                        24.0,
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (example != null && !showSideExample) ...[
+                        _VisualExampleCard(card: example),
+                        const SizedBox(height: 8),
+                      ],
+                      bubbleCard,
+                      if (showingChoices && !sideChoiceDock) ...[
+                        const SizedBox(height: 8),
+                        _buildChoiceStack(page),
+                      ],
+                    ],
+                  ),
+                ),
+              )
+            : bubbleCard;
+
+    if (widget.centered) {
+      return SafeArea(
+        minimum: const EdgeInsets.all(14),
+        child: Center(
+          child: SizedBox(width: bubbleW, child: dockedContent),
+        ),
+      );
+    }
 
     return Stack(
       children: [
@@ -645,6 +742,26 @@ class _CampaignDialogueBubbleOverlayState
             width: bubbleW,
             child: dockedContent,
           ),
+        if (showSideExample)
+          Positioned(
+            right: media.padding.right + 16.0,
+            bottom: media.padding.bottom + 18.0,
+            width: choiceW,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(
+                  160.0,
+                  screen.height -
+                      media.padding.top -
+                      media.padding.bottom -
+                      36.0,
+                ),
+              ),
+              child: SingleChildScrollView(
+                child: _VisualExampleCard(card: example),
+              ),
+            ),
+          ),
         if (sideChoiceDock)
           Positioned(
             right: media.padding.right + 16.0,
@@ -661,7 +778,7 @@ class _CampaignDialogueBubbleOverlayState
                 ),
               ),
               child: SingleChildScrollView(
-                child: _buildChoiceStack(page.choices),
+                child: _buildChoiceStack(page),
               ),
             ),
           ),
@@ -683,8 +800,7 @@ class _BubbleActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         height: 26,
@@ -780,7 +896,7 @@ Future<List<DialoguePage>?> showRackWorkbenchModal({
       ),
     );
   }
-  return showDialog<List<DialoguePage>?>(
+  return showGameDialog<List<DialoguePage>?>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.78),
     builder: (_) => _FieldGuideDialog(controller: controller),
@@ -871,8 +987,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                             ),
                           ),
                         ),
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        GamePressable(
                           onTap: () => Navigator.of(context).pop(),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -941,12 +1056,15 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                     const SizedBox(height: 10),
 
                     Expanded(
-                      child: switch (_activeTab) {
-                        _GuideTab.checklist => _buildChecklistBody(c, steps),
-                        _GuideTab.fieldLabs => _buildFieldLabsBody(c),
-                        _GuideTab.ghostClues => _buildGhostCluesBody(c),
-                        _GuideTab.glossary => _buildGlossaryBody(),
-                      },
+                      child: GameContentTransition(
+                        selection: _activeTab,
+                        child: switch (_activeTab) {
+                          _GuideTab.checklist => _buildChecklistBody(c, steps),
+                          _GuideTab.fieldLabs => _buildFieldLabsBody(c),
+                          _GuideTab.ghostClues => _buildGhostCluesBody(c),
+                          _GuideTab.glossary => _buildGlossaryBody(),
+                        },
+                      ),
                     ),
 
                     if (_actionFeedback != null) ...[
@@ -1021,6 +1139,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
     OroquietaCampaignController c,
     List<ChapterStepCheck> steps,
   ) {
+    final targets = c.instructionTargets;
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1122,8 +1241,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                GamePressable(
                   onTap: _cycleHintTier,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1165,7 +1283,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                   border: Border.all(
                     color: s.completed
                         ? const Color(0xFF22C55E)
-                        : const Color(0xFF2B3550),
+                        : HudPalette.blue,
                     width: 1.5,
                   ),
                 ),
@@ -1188,8 +1306,9 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
+                          child: CampaignInstructionText(
                             s.description,
+                            targets: targets,
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 11.5,
@@ -1200,8 +1319,9 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                     ),
                     if (shownHint != null) ...[
                       const SizedBox(height: 4),
-                      Text(
+                      CampaignInstructionText(
                         'Hint (Tier $_hintTier): $shownHint',
+                        targets: targets,
                         style: TextStyle(
                           fontFamily: _hintTier == 3 ? 'monospace' : null,
                           color: const Color(0xFFF3A833),
@@ -1239,15 +1359,18 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
             runSpacing: 6,
             children: OroquietaCampaignController.keyLocations.map((loc) {
               final unlocked = c.isFolderUnlockedForEntry(loc.$2);
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              return GamePressable(
                 onTap: unlocked
                     ? () {
-                        c.transitionToMap(
-                          targetFolder: loc.$2,
-                          spawnGx: loc.$3,
-                          spawnGy: loc.$4,
-                        );
+                        if (loc.$2 == WhiteRoomStep.folder) {
+                          c.enterWhiteRoomTutorial();
+                        } else {
+                          c.transitionToMap(
+                            targetFolder: loc.$2,
+                            spawnGx: loc.$3,
+                            spawnGy: loc.$4,
+                          );
+                        }
                         Navigator.of(context).pop();
                       }
                     : null,
@@ -1262,7 +1385,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                         : const Color(0xFF0C111E),
                     border: Border.all(
                       color: unlocked
-                          ? const Color(0xFF546082)
+                          ? HudPalette.blue
                           : const Color(0xFF28344A),
                       width: 1.5,
                     ),
@@ -1271,7 +1394,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                     unlocked ? loc.$1 : '${loc.$1} [LOCKED]',
                     style: TextStyle(
                       fontFamily: 'Silkscreen',
-                      color: unlocked ? Colors.white : const Color(0xFF64748B),
+                      color: unlocked ? HudPalette.blue : const Color(0xFF64748B),
                       fontSize: 8.5,
                     ),
                   ),
@@ -1365,9 +1488,8 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                 ),
               ),
               const SizedBox(width: 8),
-              GestureDetector(
+              GamePressable(
                 key: Key('guide_play_${lab.id}'),
-                behavior: HitTestBehavior.opaque,
                 onTap: () async {
                   final before = c.completedFieldLabs.length;
                   final ok = await showBeginnerFieldLabModal(
@@ -1550,6 +1672,638 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
   }
 }
 
+class _VisualExampleCard extends StatelessWidget {
+  const _VisualExampleCard({required this.card});
+
+  final DialogueExampleCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: const Key('dialogue_example_card'),
+      type: MaterialType.transparency,
+      child: Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: HudPalette.bgDark,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: HudPalette.cyan, width: 1.4),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0x2638BDF8),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: HudPalette.cyan, width: 1),
+                  ),
+                  child: Text(
+                    card.badge,
+                    style: const TextStyle(
+                      fontFamily: 'Silkscreen',
+                      color: HudPalette.cyan,
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              card.title,
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: HudPalette.amber,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 7),
+            _RealisticVisualDiagram(card: card),
+            const SizedBox(height: 7),
+            ...card.rows.map((row) {
+              final accent = Color(row.accentHex);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: HudPalette.bgSlot,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border(
+                    left: BorderSide(color: accent, width: 3),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row.tag,
+                      style: TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: accent,
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      row.detail,
+                      style: const TextStyle(
+                        color: HudPalette.textPrimary,
+                        fontSize: 11,
+                        height: 1.25,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+            if (card.footer != null) ...[
+              const SizedBox(height: 3),
+              Text(
+                card.footer!,
+                style: const TextStyle(
+                  color: HudPalette.textMuted,
+                  fontSize: 10.5,
+                  height: 1.25,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RealisticVisualDiagram extends StatelessWidget {
+  const _RealisticVisualDiagram({required this.card});
+
+  final DialogueExampleCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('dialogue_realistic_visual'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF070D18),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: HudPalette.borderSlate, width: 1),
+      ),
+      child: switch (card.visualKind) {
+        DialogueVisualKind.topology => _buildTopologyDiagram(),
+        DialogueVisualKind.cabling => _buildCablingDiagram(),
+        DialogueVisualKind.rj45Pinout => _buildRj45PinoutDiagram(),
+        DialogueVisualKind.binaryBits => _buildBinaryLedDiagram(),
+        DialogueVisualKind.iosTerminal => _buildIosTerminalDiagram(),
+        DialogueVisualKind.osiStack => _buildOsiStackDiagram(),
+        DialogueVisualKind.wifiSpectrum => _buildWifiSpectrumDiagram(),
+        DialogueVisualKind.vlanTrunk => _buildVlanTrunkDiagram(),
+      },
+    );
+  }
+
+  Widget _hwNode(String asset, String label, {Color led = HudPalette.green}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Image.asset(
+              asset,
+              width: 30,
+              height: 30,
+              filterQuality: FilterQuality.none,
+            ),
+            Positioned(
+              right: -2,
+              top: -2,
+              child: Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: led,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(color: led.withValues(alpha: 0.7), blurRadius: 4),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'Silkscreen',
+            color: HudPalette.textPrimary,
+            fontSize: 6.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _wireLink(Color color, String label) {
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: color,
+              fontSize: 6,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Container(
+                width: 5,
+                height: 5,
+                decoration: const BoxDecoration(
+                  color: HudPalette.green,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              Expanded(child: Container(height: 2, color: color)),
+              Container(
+                width: 5,
+                height: 5,
+                decoration: const BoxDecoration(
+                  color: HudPalette.green,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopologyDiagram() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _hwNode('assets/sandbox/pc_desktop.png', 'HOST PC'),
+        _wireLink(HudPalette.green, 'UTP'),
+        _hwNode('assets/sandbox/switch_2960.png', 'SWITCH'),
+        _wireLink(HudPalette.cyan, 'Gi0/0'),
+        _hwNode('assets/sandbox/router_2911.png', 'ROUTER', led: HudPalette.amber),
+      ],
+    );
+  }
+
+  Widget _buildCablingDiagram() {
+    Widget item(String asset, String tag, String pair) {
+      return Expanded(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 3),
+          decoration: BoxDecoration(
+            color: HudPalette.bgSlot,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(asset, width: 24, height: 24, filterQuality: FilterQuality.none),
+              const SizedBox(height: 2),
+              Text(
+                tag,
+                style: const TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: HudPalette.cyan,
+                  fontSize: 6,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                pair,
+                style: const TextStyle(
+                  color: HudPalette.textMuted,
+                  fontSize: 8.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        item('assets/sandbox/cable_straight.png', 'STRAIGHT', 'PC - SW'),
+        item('assets/sandbox/cable_cross.png', 'CROSS', 'SW - SW'),
+        item('assets/sandbox/cable_console.png', 'CONSOLE', 'PC - CLI'),
+      ],
+    );
+  }
+
+  Widget _buildRj45PinoutDiagram() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 54,
+          width: double.infinity,
+          child: CustomPaint(painter: _Rj45PlugPainter()),
+        ),
+        const SizedBox(height: 3),
+        const Text(
+          '1:WO  2:O  3:WG  4:B  5:WB  6:G  7:WBr  8:Br',
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: HudPalette.textMuted,
+            fontSize: 6,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBinaryLedDiagram() {
+    const weights = [128, 64, 32, 16, 8, 4, 2, 1];
+    const bits = [1, 1, 0, 0, 0, 0, 0, 0];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(8, (i) {
+            final on = bits[i] == 1;
+            return Expanded(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(
+                  color: on ? const Color(0xFF0E3A2F) : HudPalette.bgSlot,
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: on ? HudPalette.green : HudPalette.borderDim,
+                    width: 1,
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${weights[i]}',
+                      style: const TextStyle(
+                        color: HudPalette.textMuted,
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${bits[i]}',
+                      style: TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: on ? HudPalette.green : HudPalette.textMuted,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          '128 + 64 = 192  (11000000)',
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: HudPalette.green,
+            fontSize: 7,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIosTerminalDiagram() {
+    final preview = card.rows.take(2).map((r) => 'Router(config)# ${r.tag}').join('\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFFF87171), shape: BoxShape.circle)),
+            const SizedBox(width: 4),
+            Container(width: 6, height: 6, decoration: const BoxDecoration(color: HudPalette.amber, shape: BoxShape.circle)),
+            const SizedBox(width: 4),
+            Container(width: 6, height: 6, decoration: const BoxDecoration(color: HudPalette.green, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            const Text(
+              'CISCO IOS TERMINAL',
+              style: TextStyle(
+                fontFamily: 'Silkscreen',
+                color: HudPalette.textMuted,
+                fontSize: 6.5,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        Text(
+          preview,
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            color: HudPalette.green,
+            fontSize: 9.5,
+            height: 1.3,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOsiStackDiagram() {
+    Widget box(String label, Color color) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: color, width: 1),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: color,
+            fontSize: 6.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        box('DATA', const Color(0xFFA855F7)),
+        const Text('>', style: TextStyle(color: HudPalette.textMuted, fontSize: 10)),
+        box('SEG', HudPalette.cyan),
+        const Text('>', style: TextStyle(color: HudPalette.textMuted, fontSize: 10)),
+        box('PKT', HudPalette.green),
+        const Text('>', style: TextStyle(color: HudPalette.textMuted, fontSize: 10)),
+        box('FRM', HudPalette.amber),
+        const Text('>', style: TextStyle(color: HudPalette.textMuted, fontSize: 10)),
+        box('BITS', const Color(0xFFF87171)),
+      ],
+    );
+  }
+
+  Widget _buildWifiSpectrumDiagram() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 52,
+          width: double.infinity,
+          child: CustomPaint(painter: _WifiSpectrumPainter()),
+        ),
+        const SizedBox(height: 2),
+        const Text(
+          'CLEAN: CH 1, 6, 11   |   COLLISION: CH 3',
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: HudPalette.textMuted,
+            fontSize: 6,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVlanTrunkDiagram() {
+    Widget tag(String text, Color color) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: color, width: 1),
+          ),
+          child: Text(
+            text,
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: color,
+              fontSize: 6,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        );
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _hwNode('assets/sandbox/switch_2960.png', 'SW-A'),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  tag('V10', HudPalette.green),
+                  const SizedBox(width: 3),
+                  tag('V20', HudPalette.cyan),
+                  const SizedBox(width: 3),
+                  tag('V30', HudPalette.amber),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Container(height: 2.5, color: HudPalette.amber),
+              const SizedBox(height: 2),
+              const Text(
+                '802.1Q TRUNK',
+                style: TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: HudPalette.amber,
+                  fontSize: 6,
+                ),
+              ),
+            ],
+          ),
+        ),
+        _hwNode('assets/sandbox/switch_2960.png', 'SW-B'),
+      ],
+    );
+  }
+}
+
+class _Rj45PlugPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final plugRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(size.width * 0.14, 4, size.width * 0.72, size.height - 8),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(
+      plugRect,
+      Paint()..color = const Color(0xFF17243B),
+    );
+    canvas.drawRRect(
+      plugRect,
+      Paint()
+        ..color = const Color(0xFF64748B)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    const wireColors = [
+      Color(0xFFFED7AA), // 1 W/O
+      Color(0xFFF97316), // 2 O
+      Color(0xFFBBF7D0), // 3 W/G
+      Color(0xFF3B82F6), // 4 Bl
+      Color(0xFFBFDBFE), // 5 W/Bl
+      Color(0xFF22C55E), // 6 G
+      Color(0xFFD6D3D1), // 7 W/Br
+      Color(0xFF92400E), // 8 Br
+    ];
+    final double startX = size.width * 0.20;
+    final double spacing = (size.width * 0.60) / 7;
+    for (int i = 0; i < 8; i++) {
+      final double x = startX + i * spacing;
+      // Copper wire
+      canvas.drawLine(
+        Offset(x, size.height - 6),
+        Offset(x, 12),
+        Paint()
+          ..color = wireColors[i]
+          ..strokeWidth = 3.2
+          ..strokeCap = StrokeCap.round,
+      );
+      // Gold pin at top
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x - 2, 6, 4, 8),
+          const Radius.circular(1),
+        ),
+        Paint()..color = const Color(0xFFFBBF24),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _WifiSpectrumPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double baseY = size.height - 6;
+    canvas.drawLine(
+      Offset(8, baseY),
+      Offset(size.width - 8, baseY),
+      Paint()
+        ..color = HudPalette.borderSlate
+        ..strokeWidth = 1,
+    );
+
+    void drawBell(double centerFrac, Color color) {
+      final cx = size.width * centerFrac;
+      final w = size.width * 0.22;
+      final path = Path()
+        ..moveTo(cx - w, baseY)
+        ..quadraticBezierTo(cx, 4, cx + w, baseY);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: 0.18)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
+    }
+
+    drawBell(0.22, HudPalette.green); // Ch 1
+    drawBell(0.36, const Color(0xFFF87171)); // Ch 3 overlap
+    drawBell(0.50, HudPalette.cyan); // Ch 6
+    drawBell(0.78, HudPalette.amber); // Ch 11
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class _GuideTabChip extends StatelessWidget {
   const _GuideTabChip({
     required this.label,
@@ -1563,16 +2317,16 @@ class _GuideTabChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF17253D) : const Color(0xFF141C2E),
+          color: active ? const Color(0xFF17253D) : HudPalette.bgSlotMuted,
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: active ? HudPalette.amber : const Color(0xFF475569),
-            width: 1.5,
+            color: active ? HudPalette.amber : HudPalette.borderSlate,
+            width: 1.3,
           ),
         ),
         child: Text(
@@ -1595,7 +2349,7 @@ Future<CampaignSaveSlot?> showSaveSlotsModal({
   required bool isSaveMode,
   OroquietaCampaignController? activeController,
 }) {
-  return showDialog<CampaignSaveSlot?>(
+  return showGameDialog<CampaignSaveSlot?>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.78),
     builder: (_) => _SaveSlotsDialog(
@@ -1613,6 +2367,27 @@ class _SaveSlotsDialog extends StatelessWidget {
 
   final bool isSaveMode;
   final OroquietaCampaignController? activeController;
+
+  Future<bool> _confirmSlotChange(BuildContext context, int slotId) async {
+    final action = isSaveMode ? 'Replace' : 'Delete';
+    return await showGameDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text('$action save in Slot $slotId?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(action),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1651,8 +2426,7 @@ class _SaveSlotsDialog extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        GamePressable(
                           onTap: () => Navigator.of(context).pop(),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -1739,9 +2513,14 @@ class _SaveSlotsDialog extends StatelessWidget {
             ),
           ),
           if (slot != null && !isSaveMode) ...[
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => appState.deleteSaveSlot(slotId),
+            GamePressable(
+              onTap: () async {
+                if (await _confirmSlotChange(context, slotId) &&
+                    context.mounted &&
+                    identical(appState.saveSlots[slotId], slot)) {
+                  appState.deleteSaveSlot(slotId);
+                }
+              },
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Text(
@@ -1763,7 +2542,13 @@ class _SaveSlotsDialog extends StatelessWidget {
             variant: PixelButtonVariant.primary,
             showChevron: false,
             onTap: isSaveMode
-                ? () {
+                ? () async {
+                    if (slot != null && !await _confirmSlotChange(context, slotId)) {
+                      return;
+                    }
+                    if (!context.mounted || !identical(appState.saveSlots[slotId], slot)) {
+                      return;
+                    }
                     activeController?.saveProgress(slotId);
                     Navigator.of(context).pop(appState.saveSlots[slotId]);
                   }
@@ -1785,15 +2570,10 @@ Future<bool> showSideQuestModal({
   required BuildContext context,
   required SideQuestSpec quest,
 }) async {
-  final result = await showGeneralDialog<bool>(
+  final result = await showGameOverlay<bool>(
     context: context,
-    barrierDismissible: false,
     barrierLabel: 'Side Quest',
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 160),
-    pageBuilder: (_, _, _) => _SideQuestBubbleDialog(quest: quest),
-    transitionBuilder: (_, anim, _, child) =>
-        FadeTransition(opacity: anim, child: child),
+    builder: (_) => _SideQuestBubbleDialog(quest: quest),
   );
   return result ?? false;
 }
@@ -1808,13 +2588,15 @@ class _SideQuestBubbleDialog extends StatefulWidget {
 }
 
 class _SideQuestBubbleDialogState extends State<_SideQuestBubbleDialog> {
-  String? _hintMsg;
+  late final List<int> _optionOrder =
+      List.generate(widget.quest.options.length, (index) => index)..shuffle();
+  bool _tryAgain = false;
 
   void _pick(int idx) {
     if (idx == widget.quest.correctIndex) {
       Navigator.of(context).pop(true);
     } else {
-      setState(() => _hintMsg = widget.quest.wrongHint);
+      setState(() => _tryAgain = true);
     }
   }
 
@@ -1866,12 +2648,12 @@ class _SideQuestBubbleDialogState extends State<_SideQuestBubbleDialog> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      ...List.generate(widget.quest.options.length, (i) {
+                      ...List.generate(_optionOrder.length, (i) {
+                        final optionIndex = _optionOrder[i];
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 5),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _pick(i),
+                          child: GamePressable(
+                            onTap: () => _pick(optionIndex),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 9,
@@ -1886,7 +2668,7 @@ class _SideQuestBubbleDialogState extends State<_SideQuestBubbleDialog> {
                                 ),
                               ),
                               child: Text(
-                                '${String.fromCharCode(65 + i)}. ${widget.quest.options[i]}',
+                                '${String.fromCharCode(65 + i)}. ${widget.quest.options[optionIndex]}',
                                 style: const TextStyle(
                                   color: Color(0xFF0F172A),
                                   fontSize: 11.5,
@@ -1897,7 +2679,7 @@ class _SideQuestBubbleDialogState extends State<_SideQuestBubbleDialog> {
                           ),
                         );
                       }),
-                      if (_hintMsg != null) ...[
+                      if (_tryAgain) ...[
                         const SizedBox(height: 3),
                         Container(
                           padding: const EdgeInsets.all(7),
@@ -1906,9 +2688,9 @@ class _SideQuestBubbleDialogState extends State<_SideQuestBubbleDialog> {
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(color: HudPalette.amber),
                           ),
-                          child: Text(
-                            'Hint: $_hintMsg',
-                            style: const TextStyle(
+                          child: const Text(
+                            'Try another answer.',
+                            style: TextStyle(
                               color: HudPalette.amber,
                               fontSize: 10.5,
                             ),

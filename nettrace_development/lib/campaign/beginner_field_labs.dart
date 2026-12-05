@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 enum FieldLabKind {
   osiStack,
@@ -202,7 +204,7 @@ Future<bool?> showBeginnerFieldLabModal({
   required OroquietaCampaignController controller,
   required BeginnerFieldLabSpec lab,
 }) {
-  return showDialog<bool>(
+  return showGameDialog<bool>(
     context: context,
     barrierDismissible: true,
     builder: (_) => _BeginnerFieldLabDialog(
@@ -313,9 +315,8 @@ class _BeginnerFieldLabDialogState extends State<_BeginnerFieldLabDialog> {
                         ),
                       ),
                     ),
-                    GestureDetector(
+                    GamePressable(
                       key: const Key('field_lab_close_btn'),
-                      behavior: HitTestBehavior.opaque,
                       onTap: () => Navigator.of(context).pop(_completedNow),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -413,9 +414,8 @@ class _BeginnerFieldLabDialogState extends State<_BeginnerFieldLabDialog> {
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerRight,
-            child: GestureDetector(
+            child: GamePressable(
               key: const Key('field_lab_done_btn'),
-              behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.of(context).pop(true),
               child: const PixelHudPanel(
                 fillColor: Color(0xFF17253D),
@@ -501,8 +501,7 @@ class _OsiStackLabGameState extends State<_OsiStackLabGame> {
       });
     } else {
       setState(() {
-        _feedback =
-            'Check what "${target.item}" works with: signals (L1), MAC (L2), IP (L3), or apps/ports (L4/7).';
+        _feedback = 'Try another answer.';
       });
     }
   }
@@ -512,8 +511,7 @@ class _OsiStackLabGameState extends State<_OsiStackLabGame> {
       widget.onComplete();
     } else {
       setState(() {
-        _feedback =
-            'Layer 3 (Network) wraps each Segment inside an IP Packet before Frame (Layer 2).';
+        _feedback = 'Try another answer.';
       });
     }
   }
@@ -634,10 +632,8 @@ class _Rj45CrimperLabGameState extends State<_Rj45CrimperLabGame> {
         _feedback = null;
       });
     } else {
-      final expected = _t568bOrder[expectedIdx];
       setState(() {
-        _feedback =
-            'Pin ${expectedIdx + 1} needs ${expected.name} (${expected.label}).';
+        _feedback = 'Try a different wire for pin ${expectedIdx + 1}.';
       });
     }
   }
@@ -655,8 +651,7 @@ class _Rj45CrimperLabGameState extends State<_Rj45CrimperLabGame> {
       });
     } else {
       setState(() {
-        _feedback =
-            'Use Straight-Through between PC and Switch, and Console for serial management.';
+        _feedback = 'Try another answer.';
       });
     }
   }
@@ -746,9 +741,8 @@ class _Rj45CrimperLabGameState extends State<_Rj45CrimperLabGame> {
             children: [3, 0, 6, 1, 4, 7, 2, 5].map((wireIdx) {
               final wire = _t568bOrder[wireIdx];
               final used = _pickedIndices.contains(wireIdx);
-              return GestureDetector(
+              return GamePressable(
                 key: Key('crimper_wire_${wire.label}'),
-                behavior: HitTestBehavior.opaque,
                 onTap: used ? null : () => _tapWire(wireIdx),
                 child: Opacity(
                   opacity: used ? 0.35 : 1.0,
@@ -801,9 +795,8 @@ class _Rj45CrimperLabGameState extends State<_Rj45CrimperLabGame> {
                 ),
               ),
               if (allPinned)
-                GestureDetector(
+                GamePressable(
                   key: const Key('crimper_crimp_btn'),
-                  behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() {
                     _round = 2;
                     _feedback = null;
@@ -883,8 +876,7 @@ class _BinaryDecoderLabGameState extends State<_BinaryDecoderLabGame> {
       widget.onComplete();
     } else {
       setState(() {
-        _feedback =
-            'In 192.168.1.0/24, .0 is the Network ID, .1-.254 are hosts, and .255 is Broadcast.';
+        _feedback = 'Try another answer.';
       });
     }
   }
@@ -933,9 +925,8 @@ class _BinaryDecoderLabGameState extends State<_BinaryDecoderLabGame> {
             children: List.generate(8, (i) {
               final on = _bits[i];
               return Expanded(
-                child: GestureDetector(
+                child: GamePressable(
                   key: Key('binary_bit_${_weights[i]}'),
-                  behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() => _bits[i] = !_bits[i]),
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
@@ -993,9 +984,8 @@ class _BinaryDecoderLabGameState extends State<_BinaryDecoderLabGame> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              GestureDetector(
+              GamePressable(
                 key: const Key('binary_check_btn'),
-                behavior: HitTestBehavior.opaque,
                 onTap: _checkOctet,
                 child: const PixelHudPanel(
                   fillColor: Color(0xFF17253D),
@@ -1058,8 +1048,7 @@ class _PortGatekeeperLabGameState extends State<_PortGatekeeperLabGame> {
       });
     } else {
       setState(() {
-        _feedback =
-            'Check the service: SSH=22, DNS=53, DHCP=67/68, HTTP=80, HTTPS=443.';
+        _feedback = 'Try another answer.';
       });
     }
   }
@@ -1131,8 +1120,7 @@ class _VlanMacSorterLabGameState extends State<_VlanMacSorterLabGame> {
       });
     } else {
       setState(() {
-        _feedback =
-            'Keep Staff devices in VLAN 10, Student kiosks in VLAN 20, and block unknown rogue MACs.';
+        _feedback = 'Try another answer.';
       });
     }
   }
@@ -1204,8 +1192,7 @@ class _WifiAclLabGameState extends State<_WifiAclLabGame> {
       });
     } else {
       setState(() {
-        _feedback =
-            '$ch overlaps busy neighbors. Pick Channel 11 for zero overlap.';
+        _feedback = 'Try another answer.';
       });
     }
   }
@@ -1223,8 +1210,7 @@ class _WifiAclLabGameState extends State<_WifiAclLabGame> {
       });
     } else {
       setState(() {
-        _feedback =
-            'Allow HTTPS and campus DNS, and block unencrypted Telnet.';
+        _feedback = 'Try another answer.';
       });
     }
   }
@@ -1245,15 +1231,10 @@ class _WifiAclLabGameState extends State<_WifiAclLabGame> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: const [
-                ('Channel 1', 'BUSY'),
-                ('Channel 3', 'OVERLAP'),
-                ('Channel 6', 'BUSY'),
-                ('Channel 11', 'CLEAR'),
-              ].map((entry) {
+              children: const ['Channel 1', 'Channel 3', 'Channel 6', 'Channel 11'].map((channel) {
                 return _OptionButton(
-                  label: '${entry.$1} (${entry.$2})',
-                  onTap: () => _pickChannel(entry.$1),
+                  label: channel,
+                  onTap: () => _pickChannel(channel),
                 );
               }).toList(),
             ),
@@ -1344,8 +1325,7 @@ class _OptionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),

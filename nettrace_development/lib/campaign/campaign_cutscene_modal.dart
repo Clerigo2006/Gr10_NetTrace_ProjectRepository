@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:nettrace_development/campaign/campaign_story_data.dart';
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 /// Displays a full-screen 60 FPS pixel-art cutscene with grounded animated characters.
 Future<void> showCampaignCutsceneModal({
@@ -12,18 +14,15 @@ Future<void> showCampaignCutsceneModal({
   required CutsceneSpec cutscene,
 }) {
   if (cutscene.frames.isEmpty) return Future.value();
-  return showGeneralDialog<void>(
+  return showGameOverlay<void>(
     context: context,
-    barrierDismissible: false,
     barrierLabel: 'Cutscene',
     barrierColor: Colors.black,
-    transitionDuration: const Duration(milliseconds: 320),
-    pageBuilder: (_, _, _) => Material(
+    duration: const Duration(milliseconds: 240),
+    builder: (_) => Material(
       color: Colors.black,
       child: _FullScreenCutsceneView(cutscene: cutscene),
     ),
-    transitionBuilder: (_, anim, _, child) =>
-        FadeTransition(opacity: anim, child: child),
   );
 }
 
@@ -205,6 +204,7 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
     final frame = widget.cutscene.frames[_index];
     final isLast = _index == widget.cutscene.frames.length - 1;
     final alignY = _sceneAlignY(frame.sceneKey);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return SizedBox.expand(
       child: Stack(
@@ -219,16 +219,22 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
                 child: AnimatedBuilder(
                   animation: Listenable.merge([_sceneCtrl, _fxCtrl]),
                   builder: (context, _) {
-                    final sceneT = _sceneCtrl.value;
-                    final fxT = _fxCtrl.value;
-                    final (camScale, camOffset) =
-                        _cameraTransform(frame.sceneKey, sceneT);
+                    final sceneT = reduceMotion ? 0.0 : _sceneCtrl.value;
+                    final fxT = reduceMotion ? 0.0 : _fxCtrl.value;
+                    final (camScale, camOffset) = reduceMotion
+                        ? (1.0, Offset.zero)
+                        : _cameraTransform(frame.sceneKey, sceneT);
 
                     return Stack(
                       fit: StackFit.expand,
                       children: [
                         AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 450),
+                          duration: gameMotionDuration(
+                            context,
+                            const Duration(milliseconds: 450),
+                          ),
+                          switchInCurve: Curves.easeInOutCubic,
+                          switchOutCurve: Curves.easeInOutCubic,
                           child: SizedBox.expand(
                             key: ValueKey<String>(
                               '${widget.cutscene.id}:$_index:${frame.sceneKey}',
@@ -341,88 +347,99 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
             right: 0,
             child: SafeArea(
               bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${widget.cutscene.header} · ${frame.title}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'Silkscreen',
-                              color: HudPalette.amber,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black,
-                                  blurRadius: 6,
-                                  offset: Offset(0, 1),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ...List.generate(widget.cutscene.frames.length, (i) {
-                                final active = i == _index;
-                                return Container(
-                                  width: active ? 18 : 8,
-                                  height: 5,
-                                  margin: const EdgeInsets.only(right: 4),
-                                  color: active
-                                      ? HudPalette.cyan
-                                      : (i < _index
-                                          ? const Color(0xFF22C55E)
-                                          : const Color(0xAA283548)),
-                                );
-                              }),
-                              const SizedBox(width: 6),
-                              Text(
-                                'SCENE ${_index + 1} / ${widget.cutscene.frames.length}',
+              child: GameEntrance(
+                from: const Offset(0, -12),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            GameContentTransition(
+                              selection: _index,
+                              child: Text(
+                                '${widget.cutscene.header} · ${frame.title}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontFamily: 'Silkscreen',
-                                  color: HudPalette.textPrimary,
-                                  fontSize: 8.5,
+                                  color: HudPalette.amber,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
                                   shadows: [
                                     Shadow(
                                       color: Colors.black,
-                                      blurRadius: 4,
+                                      blurRadius: 6,
                                       offset: Offset(0, 1),
                                     ),
                                   ],
                                 ),
                               ),
-                            ],
+                            ),
+                            const SizedBox(height: 5),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ...List.generate(widget.cutscene.frames.length, (i) {
+                                  final active = i == _index;
+                                  return AnimatedContainer(
+                                    duration: gameMotionDuration(
+                                      context,
+                                      const Duration(milliseconds: 180),
+                                    ),
+                                    curve: Curves.easeOutCubic,
+                                    width: active ? 18 : 8,
+                                    height: 5,
+                                    margin: const EdgeInsets.only(right: 4),
+                                    color: active
+                                        ? HudPalette.cyan
+                                        : (i < _index
+                                            ? const Color(0xFF22C55E)
+                                            : const Color(0xAA283548)),
+                                  );
+                                }),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'SCENE ${_index + 1} / ${widget.cutscene.frames.length}',
+                                  style: const TextStyle(
+                                    fontFamily: 'Silkscreen',
+                                    color: HudPalette.textPrimary,
+                                    fontSize: 8.5,
+                                    shadows: [
+                                      Shadow(
+                                        color: Colors.black,
+                                        blurRadius: 4,
+                                        offset: Offset(0, 1),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _OverlayPillButton(
+                            key: const Key('cutscene_pause_btn'),
+                            label: _paused ? 'PLAY' : 'PAUSE',
+                            borderColor:
+                                _paused ? HudPalette.amber : HudPalette.cyan,
+                            textColor:
+                                _paused ? HudPalette.amber : HudPalette.cyan,
+                            onTap: _togglePause,
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _OverlayPillButton(
-                          key: const Key('cutscene_pause_btn'),
-                          label: _paused ? 'PLAY' : 'PAUSE',
-                          borderColor:
-                              _paused ? HudPalette.amber : HudPalette.cyan,
-                          textColor:
-                              _paused ? HudPalette.amber : HudPalette.cyan,
-                          onTap: _togglePause,
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -435,94 +452,97 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
             bottom: 10,
             child: SafeArea(
               top: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: HudPalette.bgSlot,
-                        border: Border.all(color: HudPalette.cyan, width: 1.5),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x99000000),
-                            blurRadius: 8,
-                          ),
-                        ],
-                      ),
-                      child: Image.asset(
-                        frame.portraitAsset,
-                        fit: BoxFit.cover,
-                        filterQuality: FilterQuality.none,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _revealCaption,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              frame.speakerName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: 'Silkscreen',
-                                color: HudPalette.cyan,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.black,
-                                    blurRadius: 5,
-                                    offset: Offset(0, 1),
-                                  ),
-                                ],
-                              ),
+              child: GameEntrance(
+                from: const Offset(0, 15),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: HudPalette.bgSlot,
+                          border: Border.all(color: HudPalette.cyan, width: 1.5),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x99000000),
+                              blurRadius: 8,
                             ),
-                            const SizedBox(height: 3),
-                            AnimatedBuilder(
-                              animation: _sceneCtrl,
-                              builder: (context, _) => Text(
-                                _visibleCaption(
-                                  frame.caption,
-                                  _sceneCtrl.value,
-                                ),
-                                maxLines: 3,
+                          ],
+                        ),
+                        child: Image.asset(
+                          frame.portraitAsset,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.none,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _revealCaption,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                frame.speakerName,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  height: 1.3,
+                                  fontFamily: 'Silkscreen',
+                                  color: HudPalette.cyan,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
                                   shadows: [
                                     Shadow(
                                       color: Colors.black,
-                                      blurRadius: 6,
+                                      blurRadius: 5,
                                       offset: Offset(0, 1),
                                     ),
                                   ],
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 3),
+                              AnimatedBuilder(
+                                animation: _sceneCtrl,
+                                builder: (context, _) => Text(
+                                  _visibleCaption(
+                                    frame.caption,
+                                    _sceneCtrl.value,
+                                  ),
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    height: 1.3,
+                                    shadows: [
+                                      Shadow(
+                                        color: Colors.black,
+                                        blurRadius: 6,
+                                        offset: Offset(0, 1),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    CyberButton(
-                      label: isLast ? 'CONTINUE' : 'NEXT',
-                      width: 132,
-                      height: 34,
-                      variant: PixelButtonVariant.primary,
-                      onTap: _advanceScene,
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      CyberButton(
+                        label: isLast ? 'CONTINUE' : 'NEXT',
+                        width: 132,
+                        height: 34,
+                        variant: PixelButtonVariant.primary,
+                        onTap: _advanceScene,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -571,8 +591,7 @@ class _OverlayPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
