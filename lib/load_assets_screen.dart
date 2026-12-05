@@ -1,6 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:nettrace_development/services/auth_service.dart';
+import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/widget/animated_background.dart';
 import 'package:nettrace_development/widget/loading_bar_widget.dart';
 
@@ -28,7 +31,6 @@ class _LoadAssetsScreenState extends State<LoadAssetsScreen>
     'assets/buttons_icon/instructor_mode_buttons/instructorMode_default.png',
   ];
 
-  late final AnimationController _loadController;
   late final AnimationController _entranceController;
   late final Animation<double> _logoFade;
   late final Animation<double> _logoScale;
@@ -40,17 +42,13 @@ class _LoadAssetsScreenState extends State<LoadAssetsScreen>
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnimation;
 
-  Timer? _navTimer;
-  bool _precachedStarted = false;
+  bool _startupStarted = false;
+  double _loadProgress = 0;
+  Object? _loadingError;
 
   @override
   void initState() {
     super.initState();
-
-    _loadController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    );
 
     _entranceController = AnimationController(
       vsync: this,
@@ -108,41 +106,69 @@ class _LoadAssetsScreenState extends State<LoadAssetsScreen>
     _pulseController.repeat(reverse: true);
 
     _entranceController.forward();
-    _loadController.forward();
-
-    _loadController.addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted) {
-        _navTimer = Timer(const Duration(milliseconds: 300), () async {
-          final restored =
-              await AuthService.instance.restoreSignedInSessionIfAvailable();
-          if (!mounted) return;
-          Navigator.of(context).pushReplacementNamed(
-            restored ? '/main-menu' : '/login',
-          );
-        });
-      }
-    });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_precachedStarted) {
-      _precachedStarted = true;
+    _startStartup();
+  }
+
+  void _startStartup() {
+    if (_startupStarted) return;
+    _startupStarted = true;
+    unawaited(_loadAssetsAndRestoreSession());
+  }
+
+  Future<void> _loadAssetsAndRestoreSession() async {
+    try {
+      var loadedAssets = 0;
       for (final assetPath in _criticalAssets) {
-        precacheImage(
-          AssetImage(assetPath),
-          context,
-          onError: (exception, stackTrace) {},
+        await rootBundle.load(assetPath);
+        if (!mounted) return;
+        unawaited(
+          precacheImage(
+            AssetImage(assetPath),
+            context,
+            onError: (exception, stackTrace) {
+              debugPrint(
+                'Splash image cache failed for $assetPath: $exception',
+              );
+            },
+          ),
         );
+        loadedAssets++;
+        setState(() {
+          _loadProgress = loadedAssets / (_criticalAssets.length + 1);
+        });
       }
+
+      final restored = await AuthService.instance
+          .restoreSignedInSessionIfAvailable();
+      if (!mounted) return;
+      setState(() => _loadProgress = 1);
+      final hasSession = PlayerDatabaseService.instance.activeUid != null;
+      Navigator.of(context).pushReplacementNamed(
+        restored ? '/main-menu' : hasSession ? '/account-setup' : '/login',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('NetTrace startup failed: $error\n$stackTrace');
+      if (!mounted) return;
+      setState(() => _loadingError = error);
     }
+  }
+
+  void _retryStartup() {
+    setState(() {
+      _startupStarted = false;
+      _loadProgress = 0;
+      _loadingError = null;
+    });
+    _startStartup();
   }
 
   @override
   void dispose() {
-    _navTimer?.cancel();
-    _loadController.dispose();
     _entranceController.dispose();
     _pulseController.dispose();
     super.dispose();
@@ -152,111 +178,142 @@ class _LoadAssetsScreenState extends State<LoadAssetsScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: NetTraceBackground(
-        showScrim: true,
-        child: SafeArea(
-          child: RepaintBoundary(
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
+      body: _loadingError == null
+          ? NetTraceBackground(showScrim: true, child: _buildLoadingContent())
+          : SafeArea(
+              child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: const EdgeInsets.all(24),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      AnimatedBuilder(
-                        animation: Listenable.merge([
-                          _entranceController,
-                          _loadController,
-                          _pulseAnimation,
-                        ]),
-                        builder: (context, child) {
-                          return Opacity(
-                            opacity: _logoFade.value,
-                            child: Transform.scale(
-                              scale: _logoScale.value,
-                              child: CircularLoadingRing(
-                                progress: _loadController.value,
-                                ringOpacity: _ringFade.value,
-                                size: 176,
-                                strokeWidth: 6,
-                                segmentCount: 24,
-                                gapDegrees: 5,
-                                glowSpread: _pulseAnimation.value,
-                                child: child!,
-                              ),
-                            ),
-                          );
-                        },
-                        child: Image.asset(
-                          'assets/logo/nettrace_icon.png',
-                          width: 118,
-                          height: 118,
-                          filterQuality: FilterQuality.none,
-                        ),
+                      const Icon(
+                        Icons.error_outline,
+                        color: Color(0xFFF59E0B),
+                        size: 42,
                       ),
-
                       const SizedBox(height: 16),
-
-                      AnimatedBuilder(
-                        animation: _entranceController,
-                        builder: (context, child) {
-                          return SlideTransition(
-                            position: _wordmarkSlide,
-                            child: Opacity(
-                              opacity: _wordmarkFade.value,
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: Image.asset(
-                          'assets/logo/nettrace_wordmark.png',
-                          width: 240,
-                          filterQuality: FilterQuality.none,
+                      const Text(
+                        'NETTRACE COULD NOT START',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: Colors.white,
+                          fontSize: 14,
                         ),
                       ),
-
-                      const SizedBox(height: 12),
-
-                      AnimatedBuilder(
-                        animation: Listenable.merge([
-                          _entranceController,
-                          _loadController,
-                        ]),
-                        builder: (context, _) {
-                          final int percent =
-                              (_loadController.value * 100).round();
-                          return Opacity(
-                            opacity: _taglineFade.value,
-                            child: Column(
-                              children: [
-                                const Text(
-                                  'YOUR CCNA PATH STARTS HERE',
-                                  style: TextStyle(
-                                    fontFamily: 'Silkscreen',
-                                    color: Color(0xFFE2E8F0),
-                                    fontSize: 11,
-                                    letterSpacing: 1.0,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'LOADING $percent%',
-                                  style: const TextStyle(
-                                    fontFamily: 'Silkscreen',
-                                    color: Color(0xFF94A3B8),
-                                    fontSize: 10,
-                                    letterSpacing: 1.0,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Check the app files, then try again.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Color(0xFFCBD5E1)),
+                      ),
+                      const SizedBox(height: 18),
+                      TextButton(
+                        onPressed: _retryStartup,
+                        child: const Text('RETRY'),
                       ),
                     ],
                   ),
                 ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildLoadingContent() {
+    return SafeArea(
+      child: RepaintBoundary(
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedBuilder(
+                    animation: Listenable.merge([
+                      _entranceController,
+                      _pulseAnimation,
+                    ]),
+                    builder: (context, child) {
+                      return Opacity(
+                        opacity: _logoFade.value,
+                        child: Transform.scale(
+                          scale: _logoScale.value,
+                          child: CircularLoadingRing(
+                            progress: _loadProgress,
+                            ringOpacity: _ringFade.value,
+                            size: 176,
+                            strokeWidth: 6,
+                            segmentCount: 24,
+                            gapDegrees: 5,
+                            glowSpread: _pulseAnimation.value,
+                            child: child!,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Image.asset(
+                      'assets/logo/nettrace_icon.png',
+                      width: 118,
+                      height: 118,
+                      filterQuality: FilterQuality.none,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  AnimatedBuilder(
+                    animation: _entranceController,
+                    builder: (context, child) {
+                      return SlideTransition(
+                        position: _wordmarkSlide,
+                        child: Opacity(
+                          opacity: _wordmarkFade.value,
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: Image.asset(
+                      'assets/logo/nettrace_wordmark.png',
+                      width: 240,
+                      filterQuality: FilterQuality.none,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AnimatedBuilder(
+                    animation: _entranceController,
+                    builder: (context, _) {
+                      final percent = (_loadProgress * 100).round();
+                      return Opacity(
+                        opacity: _taglineFade.value,
+                        child: Column(
+                          children: [
+                            const Text(
+                              'YOUR CCNA PATH STARTS HERE',
+                              style: TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: Color(0xFFE2E8F0),
+                                fontSize: 11,
+                                letterSpacing: 1.0,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'LOADING $percent%',
+                              style: const TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: Color(0xFF94A3B8),
+                                fontSize: 10,
+                                letterSpacing: 1.0,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
           ),

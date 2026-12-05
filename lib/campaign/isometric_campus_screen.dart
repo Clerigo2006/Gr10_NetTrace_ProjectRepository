@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:math' show sqrt;
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,16 +14,15 @@ import 'package:nettrace_development/flame/iso_map_component.dart';
 import 'package:nettrace_development/flame/oroquieta_flame_game.dart';
 import 'package:nettrace_development/flame/world_lighting_fx.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
+import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/top_bar_modals.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
+import 'package:nettrace_development/widget/virtual_thumbstick.dart';
 
 class IsometricCampusScreen extends StatefulWidget {
-  const IsometricCampusScreen({
-    super.key,
-    this.initialSave,
-  });
+  const IsometricCampusScreen({super.key, this.initialSave});
 
   final CampaignSaveSlot? initialSave;
 
@@ -30,13 +30,7 @@ class IsometricCampusScreen extends StatefulWidget {
   State<IsometricCampusScreen> createState() => _IsometricCampusScreenState();
 }
 
-enum _PauseChoice {
-  resume,
-  tutorial,
-  brief,
-  save,
-  mainMenu,
-}
+enum _PauseChoice { resume, campusTour, tutorial, brief, save, mainMenu }
 
 class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     with WidgetsBindingObserver, TickerProviderStateMixin {
@@ -69,22 +63,25 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       duration: const Duration(milliseconds: 240),
       reverseDuration: const Duration(milliseconds: 220),
     );
-    _bannerSlide = Tween<Offset>(
-      begin: const Offset(-1.25, 0.0),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _bannerController,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      ),
-    );
+    _bannerSlide =
+        Tween<Offset>(
+          begin: const Offset(-1.25, 0.0),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(
+            parent: _bannerController,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          ),
+        );
     _roomTransitionController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 125),
       reverseDuration: const Duration(milliseconds: 190),
     );
-    _roomTransition = _roomTransitionController.drive(CurveTween(curve: Curves.easeInOut));
+    _roomTransition = _roomTransitionController.drive(
+      CurveTween(curve: Curves.easeInOut),
+    );
     _controller = OroquietaCampaignController(
       initialSave: widget.initialSave,
       enforceNpcQuestLoop: true,
@@ -106,7 +103,8 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         final choice = await showCampaignDialogueModal(
           context: context,
           pages: CampaignStoryData.whiteRoomOffer,
-          sceneAsset: 'assets/images/cutscenes/${CampaignStoryData.whiteRoomScene}.png',
+          sceneAsset:
+              'assets/images/cutscenes/${CampaignStoryData.whiteRoomScene}.png',
           instructionTargets: _controller.instructionTargets,
           requireChoice: true,
         );
@@ -130,10 +128,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     });
   }
 
-  Future<String?> _showDialogue(
-    List<DialoguePage> pages, {
-    String? speakerId,
-  }) {
+  Future<String?> _showDialogue(List<DialoguePage> pages, {String? speakerId}) {
     return showCampaignDialogueModal(
       context: context,
       pages: pages,
@@ -149,9 +144,13 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         state == AppLifecycleState.paused) {
       _clearMovementInputs();
       _flameGame.paused = true;
+      _controller.saveProgress();
     } else if (state == AppLifecycleState.resumed) {
       if (!_pauseOpen && !_opening) {
         _flameGame.paused = false;
+      }
+      if (PlayerDatabaseService.instance.activeUid != null) {
+        unawaited(PlayerDatabaseService.instance.syncCurrentState());
       }
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     }
@@ -214,8 +213,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     });
   }
 
-  void _showToast(String text) =>
-      _showSlideNotification(text, isReward: false);
+  void _showToast(String text) => _showSlideNotification(text, isReward: false);
 
   void _showRewardBanner(String text) =>
       _showSlideNotification(text, isReward: true);
@@ -246,30 +244,27 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 
       const String confirmLabel = 'Yes, I am done! Check my fix.';
       const String deferLabel = 'Not yet, let me double-check.';
-      final picked = await _showDialogue(
-        [
-          DialoguePage(
-            speakerName: mentorInfo.displayName.toUpperCase(),
-            speakerRole: mentorInfo.role.toUpperCase(),
-            portraitAsset: mentorInfo.portraitAsset,
-            text:
-                'Checking in on your work for $finishedTitle! Ready for me to verify the fix?',
-            choices: const [
-              DialogueChoice(
-                label: confirmLabel,
-                isQuestion: false,
-                advancesAfter: true,
-              ),
-              DialogueChoice(
-                label: deferLabel,
-                isQuestion: false,
-                advancesAfter: true,
-              ),
-            ],
-          ),
-        ],
-        speakerId: finishedMentorId,
-      );
+      final picked = await _showDialogue([
+        DialoguePage(
+          speakerName: mentorInfo.displayName.toUpperCase(),
+          speakerRole: mentorInfo.role.toUpperCase(),
+          portraitAsset: mentorInfo.portraitAsset,
+          text:
+              'Checking in on your work for $finishedTitle! Ready for me to verify the fix?',
+          choices: const [
+            DialogueChoice(
+              label: confirmLabel,
+              isQuestion: false,
+              advancesAfter: true,
+            ),
+            DialogueChoice(
+              label: deferLabel,
+              isQuestion: false,
+              advancesAfter: true,
+            ),
+          ],
+        ),
+      ], speakerId: finishedMentorId);
       if (!mounted) return;
 
       if (picked == deferLabel) {
@@ -415,11 +410,13 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         unawaited(
           _flameGame.playObjectInteractFx(
             kind: ContextActionKind.restockShelf,
-            floatingLabel:
-                _controller.inWhiteRoom ? '+2 STR CABLE' : '+4 STR · +3 XVR',
+            floatingLabel: _controller.inWhiteRoom
+                ? '+2 STR CABLE'
+                : '+4 STR · +3 XVR',
           ),
         );
-        if (_controller.inWhiteRoom && _controller.tutorialStep != previousStep) {
+        if (_controller.inWhiteRoom &&
+            _controller.tutorialStep != previousStep) {
           await _showWhiteRoomBriefing();
         }
         break;
@@ -478,8 +475,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
               if (_controller.questPhase == ChapterQuestPhase.inProgress) {
                 final msg = _controller.verifyCurrentChapterTask();
                 if (msg != null &&
-                    _controller.questPhase ==
-                        ChapterQuestPhase.readyToTurnIn) {
+                    _controller.questPhase == ChapterQuestPhase.readyToTurnIn) {
                   await _handlePostTaskMentorCheckOutAndHandoff();
                 }
               }
@@ -512,7 +508,9 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
             final newlyDone =
                 _controller.completedFieldLabs.length > beforeCount;
             if (newlyDone) {
-              _showRewardBanner('FIELD LAB CLEAR: ${lab.rewardLabel.toUpperCase()}');
+              _showRewardBanner(
+                'FIELD LAB CLEAR: ${lab.rewardLabel.toUpperCase()}',
+              );
             } else {
               _showToast('${lab.title} PRACTICE COMPLETE.');
             }
@@ -524,11 +522,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 
   void _handleSightEncounter(String npcId, {required bool isTurnIn}) {
     unawaited(
-      _runNpcStoryEncounter(
-        npcId,
-        approachFirst: true,
-        isTurnIn: isTurnIn,
-      ),
+      _runNpcStoryEncounter(npcId, approachFirst: true, isTurnIn: isTurnIn),
     );
   }
 
@@ -577,7 +571,10 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           color: const Color(0xFF22C55E),
         );
       }
-      final picked = await _showDialogue(outcome.dialoguePages, speakerId: npcId);
+      final picked = await _showDialogue(
+        outcome.dialoguePages,
+        speakerId: npcId,
+      );
       if (!mounted) return;
 
       final roomSlug = _controller.currentMapFolder.replaceFirst('rooms/', '');
@@ -602,8 +599,9 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
             emote: 'OK!',
             color: HudPalette.cyan,
           );
-          final rewardMsg =
-              _controller.completeSideQuest(outcome.sideQuestToOffer!);
+          final rewardMsg = _controller.completeSideQuest(
+            outcome.sideQuestToOffer!,
+          );
           await _showDialogue(
             outcome.sideQuestToOffer!.successPages,
             speakerId: npcId,
@@ -692,10 +690,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     }
   }
 
-  Future<void> _runDoorLockWarning(
-    IsoMapDoor door,
-    DoorLockEvent lock,
-  ) async {
+  Future<void> _runDoorLockWarning(IsoMapDoor door, DoorLockEvent lock) async {
     if (_encounterRunning || !mounted) return;
     _encounterRunning = true;
     _clearMovementInputs();
@@ -706,10 +701,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         emoteColor: const Color(0xFFEF4444),
       );
       if (!mounted) return;
-      await _showDialogue(
-        lock.dialoguePages,
-        speakerId: lock.guardNpcId,
-      );
+      await _showDialogue(lock.dialoguePages, speakerId: lock.guardNpcId);
       if (!mounted) return;
       _flameGame.nudgePlayerBackFromDoor(door);
       await _flameGame.returnNpcHome(lock.guardNpcId);
@@ -742,6 +734,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     } finally {
       _flameGame.inputLocked = false;
       _encounterRunning = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -935,6 +928,9 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           completed: _controller.isCampaignCompleted,
           locationLabel: _controller.readableLocationLabel,
           earnedBadges: _controller.earnedBadges,
+          tourEnabled: _controller.campusTourAvailable
+              ? _controller.campusTourEnabled
+              : null,
         ),
       );
     } finally {
@@ -947,6 +943,10 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     if (!mounted || choice == null || choice == _PauseChoice.resume) return;
     switch (choice) {
       case _PauseChoice.resume:
+        break;
+      case _PauseChoice.campusTour:
+        _controller.toggleCampusTour();
+        _keyboardFocus.requestFocus();
         break;
       case _PauseChoice.tutorial:
         _clearNotificationImmediate();
@@ -966,6 +966,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         }
         break;
       case _PauseChoice.mainMenu:
+        _controller.saveProgress();
         Navigator.of(context).pop();
         break;
     }
@@ -974,9 +975,9 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
   int get _kitItemCount => _controller.inWhiteRoom
       ? _controller.practiceCables
       : _controller.straightCables +
-          _controller.crossCables +
-          (_controller.hasConsoleCable ? 1 : 0) +
-          (_controller.hasSpareRouter ? 1 : 0);
+            _controller.crossCables +
+            (_controller.hasConsoleCable ? 1 : 0) +
+            (_controller.hasSpareRouter ? 1 : 0);
 
   @override
   Widget build(BuildContext context) {
@@ -1014,9 +1015,8 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
               child: RepaintBoundary(
                 child: GameWidget<OroquietaFlameGame>(
                   game: _flameGame,
-                  loadingBuilder: (_) => const ColoredBox(
-                    color: Color(0xFF070D18),
-                  ),
+                  loadingBuilder: (_) =>
+                      const ColoredBox(color: Color(0xFF070D18)),
                 ),
               ),
             ),
@@ -1029,192 +1029,235 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
             ),
 
             // Keep HUD controls and popups inside safe display cutouts
-            if (!_opening) Positioned.fill(
-              child: SafeArea(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final wideScreen = constraints.maxWidth >= 720;
-                    return Stack(
-                      children: [
-
-                  // White Room orientation strip OR Campaign Lesson / Boss objective pill
-                  if (_controller.inWhiteRoom && !_playingBusArrival)
-                    Positioned(
-                      left: 12,
-                      top: constraints.maxWidth < 470 ? 52 : 10,
-                      child: GameEntrance(
-                        from: const Offset(-16, 0),
-                        child: _WhiteRoomStepPill(
-                          step: _controller.tutorialStep,
-                          targets: _controller.instructionTargets,
-                          maxWidth:
-                              (constraints.maxWidth * 0.42).clamp(210.0, 270.0),
-                        ),
-                      ),
-                    )
-                  else if (!_controller.inWhiteRoom && !_playingBusArrival)
-                    Positioned(
-                      left: 12,
-                      top: constraints.maxWidth < 470 ? 52 : 10,
-                      child: GameEntrance(
-                        from: const Offset(-16, 0),
-                        child: _CampaignObjectivePill(
-                          controller: _controller,
-                          maxWidth:
-                              (constraints.maxWidth * 0.40).clamp(170.0, 270.0),
-                          onStartLesson: _runRoomLesson,
-                        ),
-                      ),
-                    ),
-
-                  // Top-right unified action dock
-                  if (!_playingBusArrival)
-                    Positioned(
-                      right: 12,
-                      top: 10,
-                      child: GameEntrance(
-                        from: const Offset(18, 0),
-                        order: 1,
-                        child: _TopRightHudBar(
-                          indoors: _controller.currentMapFolder != 'campus',
-                          inWhiteRoom: _controller.inWhiteRoom,
-                          kitCount: _kitItemCount,
-                          kitOpen: _kitOpen,
-                          notesBadge: '$notesUnlocked/12',
-                          onExitToCampus: () =>
-                              _transitionMap(_controller.exitToCampus),
-                          onOpenFieldGuide: _openFieldGuide,
-                          onToggleKit: () => setState(() => _kitOpen = !_kitOpen),
-                          onOpenNotes: () {
-                            _clearMovementInputs();
-                            showNoteModal(context);
-                          },
-                          onOpenMenu: _showPauseMenu,
-                        ),
-                      ),
-                    ),
-
-                  if (_playingBusArrival) ...[
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      top: 14,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xDE0B1220),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
-                                color: HudPalette.cyan,
-                                width: 1.2,
-                              ),
-                            ),
-                            child: const Text(
-                              'ARRIVING AT OROQUIETA CITY CAMPUS GATE',
-                              style: TextStyle(
-                                fontFamily: 'Silkscreen',
-                                color: HudPalette.cyan,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.7,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  // Anchored Field Kit cable/router drawer
-                  Positioned(
-                    top: 48,
-                    right: 12,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: constraints.maxWidth - 24,
-                      ),
-                      child: GameDrawer(
-                        open: _kitOpen && !_playingBusArrival,
-                        alignment: Alignment.topCenter,
-                        child: _FieldKitDrawer(
-                          key: const ValueKey<String>('kit_drawer_open'),
-                          straightCables: _controller.inWhiteRoom
-                              ? _controller.practiceCables
-                              : _controller.straightCables,
-                          crossCables: _controller.inWhiteRoom
-                              ? 0
-                              : _controller.crossCables,
-                          hasConsoleCable: !_controller.inWhiteRoom &&
-                              _controller.hasConsoleCable,
-                          hasSpareRouter: !_controller.inWhiteRoom &&
-                              _controller.hasSpareRouter,
-                          onSelectTip: _showToast,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Bottom-left low-profile virtual thumbstick
-                  if (!_playingBusArrival)
-                    Positioned(
-                      left: 14,
-                      bottom: 14,
-                      child: RepaintBoundary(
-                        child: GameEntrance(
-                          from: const Offset(0, 16),
-                          order: 2,
-                          child: _VirtualDPad(
-                            onDirectionChanged: _setMoveVector,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                  // Unified 3-second left slide notification banner (toast + milestones)
-                  if (_notificationText != null)
-                    Positioned(
-                      top: 52,
-                      left: 14,
-                      child: SlideTransition(
-                        position: _bannerSlide,
-                        child: FadeTransition(
-                          opacity: _bannerController,
-                          child: GestureDetector(
-                            onTap: () => unawaited(_hideSlideNotification()),
-                            child: _notificationIsReward
-                                ? _RewardFanfareBanner(text: _notificationText!)
-                                : _ToastNotificationBanner(
-                                    text: _notificationText!,
+            if (!_opening)
+              Positioned.fill(
+                child: SafeArea(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wideScreen = constraints.maxWidth >= 720;
+                      final appState = NetTraceAppState.instance;
+                      return Stack(
+                        children: [
+                          // White Room orientation strip OR Campaign Lesson / Boss objective pill
+                          if (_controller.inWhiteRoom && !_playingBusArrival)
+                            Positioned(
+                              left: 12,
+                              top: constraints.maxWidth < 470 ? 52 : 10,
+                              child: GameEntrance(
+                                from: const Offset(-16, 0),
+                                child: _WhiteRoomStepPill(
+                                  step: _controller.tutorialStep,
+                                  targets: _controller.instructionTargets,
+                                  maxWidth: (constraints.maxWidth * 0.42).clamp(
+                                    210.0,
+                                    270.0,
                                   ),
-                          ),
-                        ),
-                      ),
-                    ),
+                                ),
+                              ),
+                            )
+                          else if (!_controller.inWhiteRoom &&
+                              !_playingBusArrival)
+                            Positioned(
+                              left: 12,
+                              top: constraints.maxWidth < 470 ? 52 : 10,
+                              child: GameEntrance(
+                                from: const Offset(-16, 0),
+                                child: _CampaignObjectivePill(
+                                  controller: _controller,
+                                  maxWidth: (constraints.maxWidth * 0.40).clamp(
+                                    170.0,
+                                    270.0,
+                                  ),
+                                  onStartLesson: _runRoomLesson,
+                                ),
+                              ),
+                            ),
 
-                  // Bottom-right pop-in context action trigger
-                  if (!_playingBusArrival)
-                    Positioned(
-                      right: 14,
-                      bottom: 14,
-                      child: _PopInActionButton(
-                        action: nearAction,
-                        showKeyHint: wideScreen,
-                        onTap: nearAction != null
-                            ? () => _triggerAction(nearAction)
-                            : null,
-                      ),
-                    ),
-                      ],
-                    );
-                  },
+                          // Top-right unified action dock
+                          if (!_playingBusArrival)
+                            Positioned(
+                              right: 12,
+                              top: 10,
+                              child: GameEntrance(
+                                from: const Offset(18, 0),
+                                order: 1,
+                                child: _TopRightHudBar(
+                                  indoors:
+                                      _controller.currentMapFolder != 'campus',
+                                  inWhiteRoom: _controller.inWhiteRoom,
+                                  kitCount: _kitItemCount,
+                                  kitOpen: _kitOpen,
+                                  notesBadge: '$notesUnlocked/12',
+                                  onExitToCampus: () =>
+                                      _transitionMap(_controller.exitToCampus),
+                                  onOpenFieldGuide: _openFieldGuide,
+                                  onToggleKit: () =>
+                                      setState(() => _kitOpen = !_kitOpen),
+                                  onOpenNotes: () {
+                                    _clearMovementInputs();
+                                    showNoteModal(context);
+                                  },
+                                  onOpenMenu: _showPauseMenu,
+                                ),
+                              ),
+                            ),
+
+                          if (_playingBusArrival) ...[
+                            Positioned(
+                              left: 16,
+                              right: 16,
+                              top: 14,
+                              child: IgnorePointer(
+                                child: Center(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xDE0B1220),
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(
+                                        color: HudPalette.cyan,
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'ARRIVING AT OROQUIETA CITY CAMPUS GATE',
+                                      style: TextStyle(
+                                        fontFamily: 'Silkscreen',
+                                        color: HudPalette.cyan,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.7,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+
+                          // Anchored Field Kit cable/router drawer
+                          Positioned(
+                            top: 48,
+                            right: 12,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: constraints.maxWidth - 24,
+                              ),
+                              child: GameDrawer(
+                                open: _kitOpen && !_playingBusArrival,
+                                alignment: Alignment.topCenter,
+                                child: _FieldKitDrawer(
+                                  key: const ValueKey<String>(
+                                    'kit_drawer_open',
+                                  ),
+                                  straightCables: _controller.inWhiteRoom
+                                      ? _controller.practiceCables
+                                      : _controller.straightCables,
+                                  crossCables: _controller.inWhiteRoom
+                                      ? 0
+                                      : _controller.crossCables,
+                                  hasConsoleCable:
+                                      !_controller.inWhiteRoom &&
+                                      _controller.hasConsoleCable,
+                                  hasSpareRouter:
+                                      !_controller.inWhiteRoom &&
+                                      _controller.hasSpareRouter,
+                                  onSelectTip: _showToast,
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // Bottom-left low-profile virtual thumbstick
+                          if (!_playingBusArrival)
+                            Positioned(
+                              right: appState.leftHandedControls
+                                  ? 14 +
+                                        39 *
+                                            (appState.touchControlScale - 1)
+                                                .abs()
+                                  : null,
+                              left: appState.leftHandedControls
+                                  ? null
+                                  : 14 +
+                                        39 *
+                                            (appState.touchControlScale - 1)
+                                                .abs(),
+                              bottom: 14,
+                              child: Transform.scale(
+                                scale: appState.touchControlScale,
+                                child: RepaintBoundary(
+                                  child: GameEntrance(
+                                    from: const Offset(0, 16),
+                                    order: 2,
+                                    child: VirtualThumbstick(
+                                      onDirectionChanged: _setMoveVector,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                          // Unified 3-second left slide notification banner (toast + milestones)
+                          if (_notificationText != null)
+                            Positioned(
+                              top: 52,
+                              left: 14,
+                              child: SlideTransition(
+                                position: _bannerSlide,
+                                child: FadeTransition(
+                                  opacity: _bannerController,
+                                  child: GestureDetector(
+                                    onTap: () =>
+                                        unawaited(_hideSlideNotification()),
+                                    child: _notificationIsReward
+                                        ? _RewardFanfareBanner(
+                                            text: _notificationText!,
+                                          )
+                                        : _ToastNotificationBanner(
+                                            text: _notificationText!,
+                                          ),
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                          // Bottom-right pop-in context action trigger
+                          if (!_playingBusArrival)
+                            Positioned(
+                              left: appState.leftHandedControls
+                                  ? 14 +
+                                        124 *
+                                            (appState.touchControlScale - 1)
+                                                .abs()
+                                  : null,
+                              right: appState.leftHandedControls
+                                  ? null
+                                  : 14 +
+                                        124 *
+                                            (appState.touchControlScale - 1)
+                                                .abs(),
+                              bottom: 14,
+                              child: Transform.scale(
+                                scale: appState.touchControlScale,
+                                child: _PopInActionButton(
+                                  action: nearAction,
+                                  showKeyHint: wideScreen,
+                                  onTap: nearAction != null
+                                      ? () => _triggerAction(nearAction)
+                                      : null,
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
             if (_changingMap)
               Positioned.fill(
                 child: AbsorbPointer(
@@ -1266,16 +1309,24 @@ class _CampaignObjectivePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String roomSlug =
-        controller.currentMapFolder.replaceFirst('rooms/', '');
-    final bool canStartHere = controller.currentMapFolder.startsWith('rooms/') &&
+    final String roomSlug = controller.currentMapFolder.replaceFirst(
+      'rooms/',
+      '',
+    );
+    final bool canStartHere =
+        controller.currentMapFolder.startsWith('rooms/') &&
         controller.currentChapterLessonSlugs.contains(roomSlug) &&
         controller.isRoomLessonUnlocked(roomSlug) &&
         !controller.completedRoomLessons.contains(roomSlug);
-    final showBuilding = controller.currentMapFolder == 'campus' &&
-        controller.gateWelcomeShown && !controller.isCampaignCompleted;
-    final destination = showBuilding ? '${controller.currentChapter.targetZone.displayName} · ' : '';
+    final showBuilding =
+        controller.currentMapFolder == 'campus' &&
+        controller.gateWelcomeShown &&
+        !controller.isCampaignCompleted;
+    final destination = showBuilding
+        ? '${controller.currentChapter.targetZone.displayName} · '
+        : '';
     const accent = HudPalette.blue;
+    final tour = controller.campusTourStop;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
@@ -1297,18 +1348,52 @@ class _CampaignObjectivePill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(
-              child: Text(
-                '$destination${controller.currentObjectiveBannerLabel()}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'Silkscreen',
-                  color: accent,
-                  fontSize: 7.5,
-                  fontWeight: FontWeight.w700,
-                ),
+            if (tour != null) ...[
+              Image.asset(
+                'assets/images/portraits/ping.png',
+                width: 30,
+                height: 34,
+                filterQuality: FilterQuality.none,
+                excludeFromSemantics: true,
               ),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: tour != null
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'PING · CAMPUS TOUR',
+                          style: TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: HudPalette.amber,
+                            fontSize: 8,
+                          ),
+                        ),
+                        Text(
+                          tour.prompt,
+                          style: const TextStyle(
+                            color: accent,
+                            fontSize: 12,
+                            height: 1.15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(
+                      '$destination${controller.currentObjectiveBannerLabel()}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: accent,
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
             ),
             if (canStartHere) ...[
               const SizedBox(width: 8),
@@ -1520,9 +1605,7 @@ class _DockSegment extends StatelessWidget {
       child: Container(
         height: 34,
         color: fillColor ?? Colors.transparent,
-        padding: EdgeInsets.symmetric(
-          horizontal: label != null ? 9 : 10,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: label != null ? 9 : 10),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1705,12 +1788,14 @@ class _CampaignPauseDialog extends StatelessWidget {
     required this.completed,
     required this.locationLabel,
     required this.earnedBadges,
+    required this.tourEnabled,
   });
 
   final int chapterNumber;
   final bool completed;
   final String locationLabel;
   final Set<String> earnedBadges;
+  final bool? tourEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -1811,32 +1896,42 @@ class _CampaignPauseDialog extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-              _PauseMenuOption(
-                label: 'RESUME',
-                highlight: true,
-                onTap: () => Navigator.of(context).pop(_PauseChoice.resume),
-              ),
-              const SizedBox(height: 8),
-              _PauseMenuOption(
-                label: 'WHITE ROOM TUTORIAL',
-                onTap: () => Navigator.of(context).pop(_PauseChoice.tutorial),
-              ),
-              const SizedBox(height: 8),
-              _PauseMenuOption(
-                label: 'STORY BRIEF',
-                onTap: () => Navigator.of(context).pop(_PauseChoice.brief),
-              ),
-              const SizedBox(height: 8),
-              _PauseMenuOption(
-                label: 'SAVE GAME',
-                onTap: () => Navigator.of(context).pop(_PauseChoice.save),
-              ),
-              const SizedBox(height: 8),
-              _PauseMenuOption(
-                label: 'MAIN MENU',
-                onTap: () => Navigator.of(context).pop(_PauseChoice.mainMenu),
-              ),
-            ],
+                _PauseMenuOption(
+                  label: 'RESUME',
+                  highlight: true,
+                  onTap: () => Navigator.of(context).pop(_PauseChoice.resume),
+                ),
+                if (tourEnabled != null) ...[
+                  const SizedBox(height: 8),
+                  _PauseMenuOption(
+                    label: tourEnabled!
+                        ? 'HIDE CAMPUS TOUR'
+                        : 'SHOW CAMPUS TOUR',
+                    onTap: () =>
+                        Navigator.of(context).pop(_PauseChoice.campusTour),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                _PauseMenuOption(
+                  label: 'WHITE ROOM TUTORIAL',
+                  onTap: () => Navigator.of(context).pop(_PauseChoice.tutorial),
+                ),
+                const SizedBox(height: 8),
+                _PauseMenuOption(
+                  label: 'STORY BRIEF',
+                  onTap: () => Navigator.of(context).pop(_PauseChoice.brief),
+                ),
+                const SizedBox(height: 8),
+                _PauseMenuOption(
+                  label: 'SAVE GAME',
+                  onTap: () => Navigator.of(context).pop(_PauseChoice.save),
+                ),
+                const SizedBox(height: 8),
+                _PauseMenuOption(
+                  label: 'MAIN MENU',
+                  onTap: () => Navigator.of(context).pop(_PauseChoice.mainMenu),
+                ),
+              ],
             ),
           ),
         ),
@@ -1914,7 +2009,9 @@ class _PopInActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = action?.lockedReason == null ? HudPalette.blue : HudPalette.amber;
+    final accent = action?.lockedReason == null
+        ? HudPalette.blue
+        : HudPalette.amber;
     return AnimatedSwitcher(
       duration: gameMotionDuration(context, const Duration(milliseconds: 160)),
       switchInCurve: Curves.easeOutCubic,
@@ -1941,10 +2038,7 @@ class _PopInActionButton extends StatelessWidget {
               onTap: onTap,
               child: Container(
                 height: 38,
-                constraints: const BoxConstraints(
-                  minWidth: 132,
-                  maxWidth: 248,
-                ),
+                constraints: const BoxConstraints(minWidth: 132, maxWidth: 248),
                 decoration: BoxDecoration(
                   color: HudPalette.bgDark,
                   borderRadius: BorderRadius.circular(12),
@@ -1961,9 +2055,7 @@ class _PopInActionButton extends StatelessWidget {
                   borderRadius: BorderRadius.circular(11),
                   child: Container(
                     decoration: BoxDecoration(
-                      border: Border(
-                        left: BorderSide(color: accent, width: 3),
-                      ),
+                      border: Border(left: BorderSide(color: accent, width: 3)),
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 11),
                     child: Row(
@@ -2022,161 +2114,6 @@ class _PopInActionButton extends StatelessWidget {
             ),
     );
   }
-}
-
-class _VirtualDPad extends StatefulWidget {
-  const _VirtualDPad({required this.onDirectionChanged});
-
-  final ValueChanged<Offset> onDirectionChanged;
-
-  @override
-  State<_VirtualDPad> createState() => _VirtualDPadState();
-}
-
-class _VirtualDPadState extends State<_VirtualDPad> {
-  Offset _knobOffset = Offset.zero;
-  static const double _radius = 39.0;
-
-  void _updateStick(Offset localPos) {
-    const center = Offset(_radius, _radius);
-    final delta = localPos - center;
-    final dist = delta.distance;
-    if (dist < 5) {
-      setState(() => _knobOffset = Offset.zero);
-      widget.onDirectionChanged(Offset.zero);
-      return;
-    }
-    final clampedDist = min(dist, _radius - 15);
-    final norm = delta / dist;
-    setState(() => _knobOffset = norm * clampedDist);
-    widget.onDirectionChanged(norm);
-  }
-
-  void _resetStick() {
-    setState(() => _knobOffset = Offset.zero);
-    widget.onDirectionChanged(Offset.zero);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final active = _knobOffset != Offset.zero;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onPanStart: (d) => _updateStick(d.localPosition),
-      onPanUpdate: (d) => _updateStick(d.localPosition),
-      onPanEnd: (_) => _resetStick(),
-      onPanCancel: _resetStick,
-      child: SizedBox(
-        width: _radius * 2,
-        height: _radius * 2,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            CustomPaint(
-              size: const Size(_radius * 2, _radius * 2),
-              painter: _ThumbstickBasePainter(knobOffset: _knobOffset),
-            ),
-            Transform.translate(
-              offset: _knobOffset,
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: active
-                      ? const Color(0xEB101B2E)
-                      : const Color(0xCC0B1220),
-                  border: Border.all(
-                    color: active ? HudPalette.amber : HudPalette.cyan,
-                    width: 1.8,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: active
-                          ? const Color(0x66F3A833)
-                          : const Color(0x4438E8FF),
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-                child: Center(
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: active ? HudPalette.amber : HudPalette.cyan,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ThumbstickBasePainter extends CustomPainter {
-  const _ThumbstickBasePainter({required this.knobOffset});
-
-  final Offset knobOffset;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final outerR = size.width / 2 - 2;
-    final active = knobOffset != Offset.zero;
-
-    canvas.drawCircle(
-      center,
-      outerR,
-      Paint()..color = const Color(0x440B1220),
-    );
-    canvas.drawCircle(
-      center,
-      outerR,
-      Paint()
-        ..color = const Color(0x990B1220)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
-    );
-    canvas.drawCircle(
-      center,
-      outerR - 1.5,
-      Paint()
-        ..color = active ? HudPalette.cyan : const Color(0x8838E8FF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
-    );
-
-    final pipPaint = Paint()
-      ..color = active ? HudPalette.cyan : const Color(0xAA94A3B8);
-    const double pipR = 1.8;
-    canvas.drawCircle(Offset(center.dx, center.dy - outerR + 7), pipR, pipPaint);
-    canvas.drawCircle(Offset(center.dx, center.dy + outerR - 7), pipR, pipPaint);
-    canvas.drawCircle(Offset(center.dx - outerR + 7, center.dy), pipR, pipPaint);
-    canvas.drawCircle(Offset(center.dx + outerR - 7, center.dy), pipR, pipPaint);
-
-    if (active) {
-      final angle = atan2(knobOffset.dy, knobOffset.dx);
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: outerR - 1.5),
-        angle - 0.45,
-        0.90,
-        false,
-        Paint()
-          ..color = HudPalette.amber
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.6,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ThumbstickBasePainter oldDelegate) =>
-      oldDelegate.knobOffset != knobOffset;
 }
 
 class _ToastNotificationBanner extends StatelessWidget {

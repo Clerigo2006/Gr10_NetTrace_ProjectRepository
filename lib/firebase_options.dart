@@ -56,22 +56,24 @@ class DefaultFirebaseOptions {
     projectId: 'nettrace-database-flutter',
     storageBucket: 'nettrace-database-flutter.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDLHf1XX-S1DyBryhRXXq8zoLfDlcQ4XN0',
     appId: '1:64416243371:ios:ed49fb0dd1c7f7488b61ee',
     messagingSenderId: '64416243371',
     projectId: 'nettrace-database-flutter',
     storageBucket: 'nettrace-database-flutter.firebasestorage.app',
+    androidClientId: '64416243371-fuiuijuu00vg50ng4net6pnjd86rbu3b.apps.googleusercontent.com',
+    iosClientId: '64416243371-8vj2j90h8tbdolhprge7eh244ml8rbca.apps.googleusercontent.com',
     iosBundleId: 'com.example.nettraceDevelopment',
   );
-
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyDLHf1XX-S1DyBryhRXXq8zoLfDlcQ4XN0',
     appId: '1:64416243371:ios:ed49fb0dd1c7f7488b61ee',
     messagingSenderId: '64416243371',
     projectId: 'nettrace-database-flutter',
     storageBucket: 'nettrace-database-flutter.firebasestorage.app',
+    androidClientId: '64416243371-fuiuijuu00vg50ng4net6pnjd86rbu3b.apps.googleusercontent.com',
+    iosClientId: '64416243371-8vj2j90h8tbdolhprge7eh244ml8rbca.apps.googleusercontent.com',
     iosBundleId: 'com.example.nettraceDevelopment',
   );
 

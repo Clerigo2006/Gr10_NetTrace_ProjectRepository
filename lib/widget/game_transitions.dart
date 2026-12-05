@@ -82,10 +82,30 @@ Future<T?> showGameOverlay<T>({
     barrierColor: barrierColor,
     transitionDuration: gameMotionDuration(context, duration),
     pageBuilder: (context, _, _) => builder(context),
-    transitionBuilder: (_, animation, _, child) => FadeTransition(
-      opacity: animation.drive(CurveTween(curve: Curves.easeOutCubic)),
-      child: child,
-    ),
+    transitionBuilder: (_, animation, _, child) {
+      final fade = animation.drive(
+        CurveTween(curve: Curves.easeOutCubic),
+      );
+      final slide = animation
+          .drive(CurveTween(curve: Curves.easeOutCubic))
+          .drive(
+            Tween<Offset>(
+              begin: const Offset(0, 0.035),
+              end: Offset.zero,
+            ),
+          );
+      final scale = animation
+          .drive(CurveTween(curve: Curves.easeOutBack))
+          .drive(Tween<double>(begin: 0.94, end: 1));
+
+      return FadeTransition(
+        opacity: fade,
+        child: SlideTransition(
+          position: slide,
+          child: ScaleTransition(scale: scale, child: child),
+        ),
+      );
+    },
   );
 }
 

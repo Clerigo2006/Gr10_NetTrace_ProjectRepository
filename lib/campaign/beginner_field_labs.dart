@@ -780,17 +780,19 @@ class _Rj45CrimperLabGameState extends State<_Rj45CrimperLabGame> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              TextButton(
-                onPressed: () => setState(() {
-                  _pickedIndices.clear();
-                  _feedback = null;
-                }),
-                child: const Text(
-                  'RESET PINS',
-                  style: TextStyle(
-                    fontFamily: 'Silkscreen',
-                    color: Color(0xFF94A3B8),
-                    fontSize: 9,
+              GamePressFeedback(
+                child: TextButton(
+                  onPressed: () => setState(() {
+                    _pickedIndices.clear();
+                    _feedback = null;
+                  }),
+                  child: const Text(
+                    'RESET PINS',
+                    style: TextStyle(
+                      fontFamily: 'Silkscreen',
+                      color: Color(0xFF94A3B8),
+                      fontSize: 9,
+                    ),
                   ),
                 ),
               ),

@@ -1,10 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/classroom/classroom_repository.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 
 part 'classroom_panels.dart';
+
+Widget _buttonFeedback(Widget child, {required bool enabled}) =>
+    GamePressFeedback(enabled: enabled, child: child);
+
+String _classroomActionError(
+  Object error,
+  StackTrace stackTrace, {
+  required String action,
+}) {
+  debugPrint('Classroom action "$action" failed: $error\n$stackTrace');
+  if (error is FirebaseException) {
+    return switch (error.code) {
+      'unavailable' || 'deadline-exceeded' =>
+        'Network connection lost. Check your connection and retry.',
+      'permission-denied' =>
+        'Your account cannot $action. Ask your instructor for access.',
+      'unauthenticated' => 'Your sign-in expired. Sign in again, then retry.',
+      'not-found' => 'Classroom or task not found. Check the code, then retry.',
+      _ => 'Could not $action. Try again.',
+    };
+  }
+  return 'Could not $action. Try again.';
+}
 
 Future<void> showCampusBulletin(
   BuildContext context, {
@@ -110,10 +135,13 @@ class _ClassroomDialog extends StatelessWidget {
               _PanelHeading(
                 title: title,
                 icon: icon,
-                action: IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
+                action: _buttonFeedback(
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                  enabled: true,
                 ),
               ),
               Expanded(
@@ -210,11 +238,16 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
             message: widget.instructor
                 ? 'Create a classroom to post tasks and check player scores.'
                 : 'Enter the code from your instructor to see your tasks.',
-            action: FilledButton(
-              onPressed: _chooseClassroom,
-              child: Text(
-                widget.instructor ? 'Create classroom' : 'Join with class code',
+            action: _buttonFeedback(
+              FilledButton(
+                onPressed: _chooseClassroom,
+                child: Text(
+                  widget.instructor
+                      ? 'Create classroom'
+                      : 'Join with class code',
+                ),
               ),
+              enabled: true,
             ),
           );
         }
@@ -239,33 +272,45 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                     runSpacing: 4,
                     children: [
                       if (widget.instructor) ...[
-                        FilledButton(
-                          onPressed: () => _publish(room),
-                          child: const Text('New task'),
+                        _buttonFeedback(
+                          FilledButton(
+                            onPressed: () => _publish(room),
+                            child: const Text('New task'),
+                          ),
+                          enabled: true,
                         ),
-                        OutlinedButton(
-                          onPressed: () async {
-                            await Clipboard.setData(
-                              ClipboardData(text: room.code),
-                            );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Class code copied.'),
-                                ),
+                        _buttonFeedback(
+                          OutlinedButton(
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: room.code),
                               );
-                            }
-                          },
-                          child: const Text('Copy code'),
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Class code copied.'),
+                                  ),
+                                );
+                              }
+                            },
+                            child: const Text('Copy code'),
+                          ),
+                          enabled: true,
                         ),
                       ] else
-                        OutlinedButton(
-                          onPressed: _chooseClassroom,
-                          child: const Text('Switch classroom'),
+                        _buttonFeedback(
+                          OutlinedButton(
+                            onPressed: _chooseClassroom,
+                            child: const Text('Switch classroom'),
+                          ),
+                          enabled: true,
                         ),
-                      TextButton(
-                        onPressed: _refresh,
-                        child: const Text('Refresh'),
+                      _buttonFeedback(
+                        TextButton(
+                          onPressed: _refresh,
+                          child: const Text('Refresh'),
+                        ),
+                        enabled: true,
                       ),
                     ],
                   ),
@@ -356,13 +401,17 @@ class _ClassroomEntryState extends State<_ClassroomEntry> {
         await widget.repository.joinClassroom(value.toUpperCase());
       }
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = widget.instructor
-              ? 'Could not create the classroom. Check your connection.'
-              : 'Could not join. Check the class code and your connection.';
+          _error = _classroomActionError(
+            error,
+            stackTrace,
+            action: widget.instructor
+                ? 'create the classroom'
+                : 'join this classroom',
+          );
         });
       }
     }
@@ -388,11 +437,14 @@ class _ClassroomEntryState extends State<_ClassroomEntry> {
         ),
         Align(
           alignment: Alignment.centerRight,
-          child: FilledButton(
-            onPressed: _busy ? null : _submit,
-            child: Text(
-              _busy ? 'Connecting…' : (widget.instructor ? 'Create' : 'Join'),
+          child: _buttonFeedback(
+            FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: Text(
+                _busy ? 'Connecting…' : (widget.instructor ? 'Create' : 'Join'),
+              ),
             ),
+            enabled: !_busy,
           ),
         ),
       ],
@@ -456,11 +508,15 @@ class _TaskEditorState extends State<_TaskEditor> {
         _questions.map((question) => question.correct!).toList(),
       );
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'Could not publish. Check your connection and try again.';
+          _error = _classroomActionError(
+            error,
+            stackTrace,
+            action: 'publish the task',
+          );
         });
       }
     }
@@ -497,15 +553,22 @@ class _TaskEditorState extends State<_TaskEditor> {
             child: Wrap(
               spacing: 8,
               children: [
-                OutlinedButton(
-                  onPressed: _busy || _questions.length >= 5
-                      ? null
-                      : () => setState(() => _questions.add(_QuestionDraft())),
-                  child: const Text('Add question'),
+                _buttonFeedback(
+                  OutlinedButton(
+                    onPressed: _busy || _questions.length >= 5
+                        ? null
+                        : () =>
+                              setState(() => _questions.add(_QuestionDraft())),
+                    child: const Text('Add question'),
+                  ),
+                  enabled: !_busy && _questions.length < 5,
                 ),
-                FilledButton(
-                  onPressed: _busy ? null : _publish,
-                  child: Text(_busy ? 'Publishing…' : 'Publish task'),
+                _buttonFeedback(
+                  FilledButton(
+                    onPressed: _busy ? null : _publish,
+                    child: Text(_busy ? 'Publishing…' : 'Publish task'),
+                  ),
+                  enabled: !_busy,
                 ),
               ],
             ),
@@ -535,12 +598,15 @@ class _TaskEditorState extends State<_TaskEditor> {
                 ),
               ),
               if (_questions.length > 1)
-                IconButton(
-                  tooltip: 'Remove question ${index + 1}',
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() => _questions.remove(question)),
-                  icon: const Icon(Icons.remove_circle_outline),
+                _buttonFeedback(
+                  IconButton(
+                    tooltip: 'Remove question ${index + 1}',
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() => _questions.remove(question)),
+                    icon: const Icon(Icons.remove_circle_outline),
+                  ),
+                  enabled: !_busy,
                 ),
             ],
           ),
@@ -616,10 +682,14 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
         await widget.repository.acceptTask(widget.room.code, widget.task.id);
       }
       if (mounted) _refresh();
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (mounted) {
         setState(
-          () => _error = 'Could not save. Check your connection and try again.',
+          () => _error = _classroomActionError(
+            error,
+            stackTrace,
+            action: submit ? 'submit your answers' : 'accept the task',
+          ),
         );
       }
     } finally {
@@ -684,9 +754,12 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
                   if (attempt?.answers != null)
                     const Text('Submitted. Your instructor can see your score.')
                   else if (attempt == null)
-                    FilledButton(
-                      onPressed: _busy ? null : () => _save(submit: false),
-                      child: Text(_busy ? 'Accepting…' : 'Accept task'),
+                    _buttonFeedback(
+                      FilledButton(
+                        onPressed: _busy ? null : () => _save(submit: false),
+                        child: Text(_busy ? 'Accepting…' : 'Accept task'),
+                      ),
+                      enabled: !_busy,
                     )
                   else ...[
                     const Text(
@@ -699,11 +772,14 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
               ),
             ),
             if (attempt != null && !submitted)
-              FilledButton(
-                onPressed: _busy || _answers.contains(null)
-                    ? null
-                    : () => _save(submit: true),
-                child: Text(_busy ? 'Submitting…' : 'Submit answers'),
+              _buttonFeedback(
+                FilledButton(
+                  onPressed: _busy || _answers.contains(null)
+                      ? null
+                      : () => _save(submit: true),
+                  child: Text(_busy ? 'Submitting…' : 'Submit answers'),
+                ),
+                enabled: !_busy && !_answers.contains(null),
               ),
           ],
         );
@@ -791,9 +867,12 @@ class _ScoreDialogState extends State<_ScoreDialog> {
           children: [
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: _refresh,
-                child: const Text('Refresh scores'),
+              child: _buttonFeedback(
+                TextButton(
+                  onPressed: _refresh,
+                  child: const Text('Refresh scores'),
+                ),
+                enabled: true,
               ),
             ),
             if (results.attempts.isEmpty)
@@ -870,7 +949,10 @@ class _LoadError extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         const Text('Could not load classroom data.'),
-        TextButton(onPressed: onRetry, child: const Text('Try again')),
+        _buttonFeedback(
+          TextButton(onPressed: onRetry, child: const Text('Try again')),
+          enabled: true,
+        ),
       ],
     ),
   );

@@ -229,9 +229,10 @@ class _TaskNotice extends StatelessWidget {
     final count = task.questions.length;
     final action = instructor ? 'View scores' : 'Open task';
     final accent = instructor ? HudPalette.blue : _paperBlue;
-    return Semantics(
-      button: true,
-      child: Material(
+    return GamePressFeedback(
+      child: Semantics(
+        button: true,
+        child: Material(
         elevation: 3,
         shadowColor: Colors.black87,
         color: instructor ? HudPalette.bgSlot : _paper,
@@ -316,6 +317,7 @@ class _TaskNotice extends StatelessWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

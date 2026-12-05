@@ -151,6 +151,8 @@ class NetTraceAppState extends ChangeNotifier {
   double _sfxVolume = 0.90;
   bool _backgroundMotion = true;
   bool _highQualityShaders = true;
+  bool _leftHandedControls = false;
+  double _touchControlScale = 1.0;
 
   final Map<int, CampaignSaveSlot> _saveSlots = {};
   final Map<int, int> _deletedSaveSlots = {};
@@ -167,6 +169,8 @@ class NetTraceAppState extends ChangeNotifier {
   double get sfxVolume => _sfxVolume;
   bool get backgroundMotion => _backgroundMotion;
   bool get highQualityShaders => _highQualityShaders;
+  bool get leftHandedControls => _leftHandedControls;
+  double get touchControlScale => _touchControlScale;
 
   Map<int, CampaignSaveSlot> get saveSlots => Map.unmodifiable(_saveSlots);
   int get activeSaveSlot => _activeSaveSlot;
@@ -288,6 +292,21 @@ class NetTraceAppState extends ChangeNotifier {
     onPersistRequested?.call();
   }
 
+  void setLeftHandedControls(bool enabled) {
+    if (_leftHandedControls == enabled) return;
+    _leftHandedControls = enabled;
+    notifyListeners();
+    onPersistRequested?.call();
+  }
+
+  void setTouchControlScale(double scale) {
+    final value = scale.clamp(0.8, 1.3).toDouble();
+    if (_touchControlScale == value) return;
+    _touchControlScale = value;
+    notifyListeners();
+    onPersistRequested?.call();
+  }
+
   Map<String, dynamic> toAccountSnapshotJson() {
     return {
       'fullName': _fullName,
@@ -298,6 +317,8 @@ class NetTraceAppState extends ChangeNotifier {
       'sfxVolume': _sfxVolume,
       'backgroundMotion': _backgroundMotion,
       'highQualityShaders': _highQualityShaders,
+      'leftHandedControls': _leftHandedControls,
+      'touchControlScale': _touchControlScale,
       'activeSaveSlot': _activeSaveSlot,
       'unlockedLessons': _unlockedLessons.map((e) => e.toJson()).toList(),
       'saveSlots': {
@@ -322,6 +343,11 @@ class NetTraceAppState extends ChangeNotifier {
     _sfxVolume = (data['sfxVolume'] as num?)?.toDouble() ?? 0.90;
     _backgroundMotion = data['backgroundMotion'] as bool? ?? true;
     _highQualityShaders = data['highQualityShaders'] as bool? ?? true;
+    _leftHandedControls = data['leftHandedControls'] as bool? ?? false;
+    _touchControlScale =
+        ((data['touchControlScale'] as num?)?.toDouble() ?? 1.0)
+            .clamp(0.8, 1.3)
+            .toDouble();
     _activeSaveSlot = ((data['activeSaveSlot'] as num?)?.toInt() ?? 1).clamp(
       1,
       3,

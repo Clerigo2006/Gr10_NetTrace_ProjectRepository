@@ -1,6 +1,11 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
@@ -32,49 +37,117 @@ class AuthService {
   @visibleForTesting
   Future<AuthResult> Function()? debugGoogleSignInHandler;
 
-  Future<AuthResult> signInWithGoogle() async {
-    if (debugGoogleSignInHandler != null) {
-      return debugGoogleSignInHandler!();
-    }
-    try {
-      if (!_googleInitialized) {
-        await GoogleSignIn.instance.initialize();
-        _googleInitialized = true;
-      }
+  @visibleForTesting
+  Future<AuthResult> Function()? debugFacebookSignInHandler;
 
-      final GoogleSignInAccount account =
-          await GoogleSignIn.instance.authenticate();
-      final String? idToken = account.authentication.idToken;
-      if (idToken == null || idToken.isEmpty) {
-        return const AuthResult(
-          success: false,
-          errorMessage:
-              'Missing Google ID token. Update android/app/google-services.json after adding SHA-1.',
+  Future<AuthResult> signInWithGoogle() =>
+      debugGoogleSignInHandler?.call() ?? _signIn(GoogleAuthProvider());
+
+  Future<AuthResult> signInWithFacebook() =>
+      debugFacebookSignInHandler?.call() ??
+      _signIn(FacebookAuthProvider()..addScope('email'));
+
+  Future<AuthResult> _signIn(AuthProvider provider) async {
+    final google = provider is GoogleAuthProvider;
+    final name = google ? 'Google' : 'Facebook';
+    try {
+      final UserCredential credential;
+      if (kIsWeb) {
+        // Open the popup during the tap so the browser retains user activation.
+        credential = await FirebaseAuth.instance.signInWithPopup(provider);
+      } else if (google) {
+        if (defaultTargetPlatform == TargetPlatform.windows) {
+          return const AuthResult(
+            success: false,
+            errorMessage: 'Use the web version for Google sign-in, or choose Facebook on Windows.',
+          );
+        }
+        if (!_googleInitialized) {
+          await GoogleSignIn.instance.initialize(
+            serverClientId: '64416243371-rcu4636po7h9pinaq02r5o5iv89tusv9.apps.googleusercontent.com',
+          );
+          _googleInitialized = true;
+        }
+        final account = await GoogleSignIn.instance.authenticate();
+        final token = account.authentication.idToken;
+        if (token == null || token.isEmpty) {
+          return const AuthResult(
+            success: false,
+            errorMessage:
+                'Google did not return an ID token. Try signing in again.',
+          );
+        }
+        credential = await FirebaseAuth.instance.signInWithCredential(
+          GoogleAuthProvider.credential(idToken: token),
+        );
+      } else if (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS) {
+        credential = await FirebaseAuth.instance.signInWithProvider(provider);
+      } else {
+        final desktop =
+            defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.macOS;
+        if (!desktop) {
+          return const AuthResult(
+            success: false,
+            errorMessage: 'Facebook sign-in is not supported on this platform.',
+          );
+        }
+        await FacebookAuth.instance.webAndDesktopInitialize(
+          appId: '2723728818059826',
+          cookie: false,
+          xfbml: false,
+          version: 'v23.0',
+        );
+        final random = Random.secure();
+        final nonce = base64Url.encode(
+          List.generate(32, (_) => random.nextInt(256)),
+        );
+        final result = await FacebookAuth.instance.login(
+          nonce: sha256.convert(utf8.encode(nonce)).toString(),
+        );
+        if (result.status == LoginStatus.cancelled) {
+          return const AuthResult(success: false, cancelled: true);
+        }
+        if (result.status == LoginStatus.operationInProgress) {
+          return const AuthResult(
+            success: false,
+            errorMessage: 'Facebook sign-in is already in progress. Try again.',
+          );
+        }
+        final token = result.accessToken;
+        if (result.status != LoginStatus.success || token == null) {
+          return AuthResult(
+            success: false,
+            errorMessage:
+                'Facebook sign-in failed: ${result.message ?? 'Check the Facebook app settings and try again.'}',
+          );
+        }
+        final facebookCredential = token is LimitedToken
+            ? OAuthProvider('facebook.com')
+                  .credential(idToken: token.tokenString, rawNonce: nonce)
+            : FacebookAuthProvider.credential(token.tokenString);
+        credential = await FirebaseAuth.instance.signInWithCredential(
+          facebookCredential,
         );
       }
-
-      final OAuthCredential credential = GoogleAuthProvider.credential(
-        idToken: idToken,
+      final user = credential.user;
+      if (user == null) {
+        return AuthResult(
+          success: false,
+          errorMessage: '$name did not finish signing you in. Try again.',
+        );
+      }
+      final restored = await PlayerDatabaseService.instance.loadForSignedInUser(
+        uid: user.uid,
+        email: user.email,
+        provider: name.toLowerCase(),
+        displayName: user.displayName,
       );
-      final UserCredential userCred =
-          await FirebaseAuth.instance.signInWithCredential(credential);
-      final User? user = userCred.user;
-
-      final String displayName =
-          (user?.displayName ?? account.displayName ?? '').trim();
-      final bool hasRestoredProfile = user != null
-          ? await PlayerDatabaseService.instance.loadForSignedInUser(
-              uid: user.uid,
-              email: user.email,
-              provider: 'google',
-              displayName: displayName,
-            )
-          : false;
-
       return AuthResult(
         success: true,
-        hasRestoredProfile: hasRestoredProfile,
         user: user,
+        hasRestoredProfile: restored,
       );
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
@@ -82,70 +155,40 @@ class AuthService {
       }
       return AuthResult(
         success: false,
-        errorMessage: 'Google sign-in failed (${e.code.name}).',
+        errorMessage:
+            'Google sign-in failed (${e.code.name}): ${e.description ?? 'Check the Google sign-in configuration and try again.'}',
+      );
+    } on PlatformException catch (e) {
+      final detail = e.message?.trim();
+      return AuthResult(
+        success: false,
+        errorMessage: detail == null || detail.isEmpty
+            ? '$name sign-in failed (${e.code}). Check the provider configuration and try again.'
+            : '$name sign-in failed: $detail',
       );
     } on FirebaseAuthException catch (e) {
-      return AuthResult(
-        success: false,
-        errorMessage: e.message ?? 'Firebase authentication error (${e.code}).',
-      );
-    } catch (e) {
-      return AuthResult(
-        success: false,
-        errorMessage: 'Google login error: $e',
-      );
-    }
-  }
-
-  Future<AuthResult> signInWithFacebook() async {
-    try {
-      final LoginResult fbResult = await FacebookAuth.instance.login(
-        permissions: ['email', 'public_profile'],
-      );
-
-      if (fbResult.status == LoginStatus.cancelled) {
+      if (e.code == 'popup-closed-by-user' ||
+          e.code == 'cancelled-popup-request' ||
+          e.code == 'web-context-canceled') {
         return const AuthResult(success: false, cancelled: true);
       }
-      if (fbResult.status != LoginStatus.success ||
-          fbResult.accessToken == null) {
-        return AuthResult(
-          success: false,
-          errorMessage:
-              fbResult.message ?? 'Facebook sign-in failed. Try again.',
-        );
-      }
-
-      final OAuthCredential credential = FacebookAuthProvider.credential(
-        fbResult.accessToken!.tokenString,
-      );
-      final UserCredential userCred =
-          await FirebaseAuth.instance.signInWithCredential(credential);
-      final User? user = userCred.user;
-
-      final String displayName = (user?.displayName ?? '').trim();
-      final bool hasRestoredProfile = user != null
-          ? await PlayerDatabaseService.instance.loadForSignedInUser(
-              uid: user.uid,
-              email: user.email,
-              provider: 'facebook',
-              displayName: displayName,
-            )
-          : false;
-
-      return AuthResult(
-        success: true,
-        hasRestoredProfile: hasRestoredProfile,
-        user: user,
-      );
-    } on FirebaseAuthException catch (e) {
+      final message = switch (e.code) {
+        'popup-blocked' => 'Allow pop-ups for NetTrace and try again.',
+        'unauthorized-domain' =>
+          'This site needs approval in Firebase before you can sign in.',
+        'operation-not-allowed' =>
+          '$name sign-in is disabled in Firebase Authentication. Enable this provider in the Firebase console.',
+        'account-exists-with-different-credential' =>
+          'Use the sign-in method you used to create this account.',
+        'network-request-failed' => 'Check your connection and try again.',
+        _ =>
+          '$name sign-in failed (${e.code}): ${e.message ?? 'Check the provider settings and try again.'}',
+      };
+      return AuthResult(success: false, errorMessage: message);
+    } catch (error) {
       return AuthResult(
         success: false,
-        errorMessage: e.message ?? 'Firebase authentication error (${e.code}).',
-      );
-    } catch (e) {
-      return AuthResult(
-        success: false,
-        errorMessage: 'Facebook login error: $e',
+        errorMessage: '$name sign-in failed: $error',
       );
     }
   }
@@ -172,7 +215,10 @@ class AuthService {
       } catch (_) {}
     }
     try {
-      await FacebookAuth.instance.logOut();
+      if (defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.macOS) {
+        await FacebookAuth.instance.logOut();
+      }
     } catch (_) {}
     if (Firebase.apps.isNotEmpty) {
       try {

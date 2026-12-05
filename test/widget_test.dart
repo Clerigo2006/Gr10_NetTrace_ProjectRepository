@@ -6,12 +6,13 @@ import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/game_button.dart';
 
 void main() {
-  testWidgets('NetTrace onboarding, repositioned top bar, and modals test',
-      (WidgetTester tester) async {
+  testWidgets('NetTrace onboarding, repositioned top bar, and modals test', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 400);
     tester.view.devicePixelRatio = 1.0;
-    AuthService.instance.debugGoogleSignInHandler =
-        () async => const AuthResult(success: true);
+    AuthService.instance.debugGoogleSignInHandler = () async =>
+        const AuthResult(success: true);
     addTearDown(() {
       AuthService.instance.debugGoogleSignInHandler = null;
       tester.view.reset();
@@ -21,10 +22,11 @@ void main() {
 
     // 1. Splash screen advances to Login
     expect(find.text('YOUR CCNA PATH STARTS HERE'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 2300));
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 3)),
+    );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 500));
 
     // 2. Login advances to Account Setup
     expect(find.text('SIGN UP | SIGN IN'), findsOneWidget);
@@ -91,9 +93,8 @@ void main() {
       of: find.text('BACKGROUND MOTION'),
       matching: find.byType(Row),
     );
-    await tester.tap(
-      find.descendant(of: motionRow, matching: find.text('ON')),
-    );
+    await tester.ensureVisible(motionRow);
+    await tester.tap(find.descendant(of: motionRow, matching: find.text('ON')));
     await tester.pump();
     expect(NetTraceAppState.instance.backgroundMotion, isFalse);
     expect(
@@ -103,18 +104,22 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.ensureVisible(find.text('DONE'));
     await tester.tap(find.text('DONE'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   });
 
-  testWidgets('Menu buttons enter in order and Instructor Mode opens', (tester) async {
+  testWidgets('Menu buttons enter in order and Instructor Mode opens', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(806, 360);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const MyApp());
-    tester.state<NavigatorState>(find.byType(Navigator))
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
         .pushReplacementNamed<void, void>('/main-menu');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
@@ -129,7 +134,8 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 350));
     final startTravel = tester.getTopLeft(start).dx - enteringStart;
-    final instructorTravel = tester.getTopLeft(instructor).dx - enteringInstructor;
+    final instructorTravel =
+        tester.getTopLeft(instructor).dx - enteringInstructor;
     expect(instructorTravel, greaterThan(startTravel + 5));
 
     await tester.tap(instructor);
@@ -140,18 +146,27 @@ void main() {
   });
 
   testWidgets('Game buttons rebound after a tap', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
-      child: GameButton(
-        defaultAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_default.png',
-        width: 210,
-        height: 36,
-        semanticLabel: 'Instructor Mode',
-        onTap: () {},
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: GameButton(
+              defaultAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_default.png',
+              width: 210,
+              height: 36,
+              semanticLabel: 'Instructor Mode',
+              onTap: () {},
+            ),
+          ),
+        ),
       ),
-    ))));
+    );
     final instructor = find.byType(GameButton);
 
-    final face = find.descendant(of: instructor, matching: find.byType(Opacity));
+    final face = find.descendant(
+      of: instructor,
+      matching: find.byType(Opacity),
+    );
     final restingWidth = tester.getRect(face).width;
     await tester.tap(instructor);
     await tester.pump();
@@ -172,8 +187,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 
     await tester.pumpWidget(const MyApp());
-    tester.state<NavigatorState>(find.byType(Navigator))
-      .pushReplacementNamed<void, void>('/main-menu');
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .pushReplacementNamed<void, void>('/main-menu');
     await tester.pump();
     final notesButton = find.bySemanticsLabel('Notes');
     final page = ModalRoute.of(tester.element(notesButton))!;

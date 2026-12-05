@@ -1,4 +1,5 @@
 import 'package:flame/game.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
 import 'package:nettrace_development/campaign/isometric_campus_screen.dart';
 import 'package:nettrace_development/flame/campus_bulletin.dart';
@@ -18,6 +19,7 @@ class _ClassroomStore implements ClassroomRepository {
   ClassroomTask? publication;
   List<int> answerKey = [];
   TaskAttempt? playerAttempt;
+  Object? failure;
 
   @override
   bool get signedIn => true;
@@ -27,8 +29,10 @@ class _ClassroomStore implements ClassroomRepository {
       instructor || joined ? room : null;
 
   @override
-  Future<Classroom> createClassroom(String name) async =>
-      room = Classroom(code, name);
+  Future<Classroom> createClassroom(String name) async {
+    if (failure != null) throw failure!;
+    return room = Classroom(code, name);
+  }
 
   @override
   Future<Classroom> joinClassroom(String classCode) async {
@@ -82,6 +86,44 @@ class _ClassroomStore implements ClassroomRepository {
 }
 
 void main() {
+  testWidgets(
+    'Classroom action errors explain network failures and allow retry',
+    (tester) async {
+      tester.view.physicalSize = const Size(900, 450);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = _ClassroomStore()
+        ..failure = FirebaseException(plugin: 'test', code: 'unavailable');
+
+      await tester.pumpWidget(
+        MaterialApp(home: InstructorScreen(repository: store)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create classroom'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField &&
+              widget.decoration?.labelText == 'Classroom name',
+        ),
+        'Networking 1',
+      );
+      await tester.tap(find.text('Create').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Network connection lost. Check your connection and retry.'),
+        findsOneWidget,
+      );
+
+      store.failure = null;
+      await tester.tap(find.text('Create').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(_ClassroomStore.code), findsOneWidget);
+    },
+  );
+
   testWidgets('Instructor publishes a task that a player accepts and submits', (
     tester,
   ) async {
@@ -241,13 +283,33 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(game.inputLocked, isFalse);
-    game.controller.transitionToMap(
-      targetFolder: 'campus',
-      spawnGx: 59.5,
-      spawnGy: 70,
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+
+    Future<void> switchMap(String folder, double x, double y) async {
+      game.controller.transitionToMap(
+        targetFolder: folder,
+        spawnGx: x,
+        spawnGy: y,
+      );
+      await tester.runAsync(() async {
+        for (var frame = 0; frame < 300; frame++) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+          await tester.pump(const Duration(milliseconds: 16));
+          if (game.world.children.whereType<IsoMapComponent>().any(
+            (map) => map.folder == folder && map.isLoadedMap,
+          )) {
+            return;
+          }
+        }
+      });
+      expect(
+        game.world.children.whereType<IsoMapComponent>().single.folder,
+        folder,
+      );
+      expect(tester.takeException(), isNull);
+    }
+
+    await switchMap('rooms/it_hall_1f', 13, 9.6);
+    await switchMap('campus', 59.5, 70);
     expect(find.text('OPEN CAMPUS BULLETIN'), findsNothing);
   });
 }

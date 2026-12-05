@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/services/auth_service.dart';
+import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/input_field.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
+import 'package:nettrace_development/widget/virtual_thumbstick.dart';
 
 Future<void> showNoteModal(BuildContext context) {
   return showGameDialog<void>(
@@ -27,6 +29,14 @@ Future<void> showSettingsModal(BuildContext context) {
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.72),
     builder: (_) => const _SettingsDialog(),
+  );
+}
+
+Future<void> showTouchControlTestModal(BuildContext context) {
+  return showGameDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.72),
+    builder: (_) => const _TouchControlTestDialog(),
   );
 }
 
@@ -427,10 +437,7 @@ class _NoteDialogState extends State<_NoteDialog> {
                   border: InputBorder.none,
                   hintText:
                       'Write IP plans, VLAN IDs, or router commands here...',
-                  hintStyle: TextStyle(
-                    color: Color(0xFF64748B),
-                    fontSize: 12,
-                  ),
+                  hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12),
                 ),
               ),
             ),
@@ -499,8 +506,9 @@ class _TabToggle extends StatelessWidget {
       child: CustomPaint(
         painter: PixelChamferPainter(
           fillColor: active ? const Color(0xFF1E293B) : const Color(0xFF141C2E),
-          borderColor:
-              active ? const Color(0xFFF3A833) : const Color(0xFF546082),
+          borderColor: active
+              ? const Color(0xFFF3A833)
+              : const Color(0xFF546082),
           notchSize: 3,
           borderWidth: 2,
         ),
@@ -603,8 +611,8 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                     value: state.highestCompletedChapters >= 6
                         ? 'CCNA TECH'
                         : (state.highestCompletedChapters >= 3
-                            ? 'JR ADMIN'
-                            : 'TRAINEE'),
+                              ? 'JR ADMIN'
+                              : 'TRAINEE'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -680,10 +688,8 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                   onTap: () async {
                     await AuthService.instance.signOut();
                     if (!context.mounted) return;
-                    Navigator.of(context).pushNamedAndRemoveUntil(
-                      '/login',
-                      (route) => false,
-                    );
+                    Navigator.of(context)
+                        .pushNamedAndRemoveUntil('/login', (route) => false);
                   },
                 ),
                 CyberButton(
@@ -775,6 +781,102 @@ class _SettingsDialog extends StatelessWidget {
                   value: state.sfxVolume,
                   onChanged: state.setSfxVolume,
                 ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'LEFT-HANDED CONTROLS',
+                      style: TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    CyberButton(
+                      label: state.leftHandedControls ? 'ON' : 'OFF',
+                      width: 82,
+                      height: 32,
+                      variant: state.leftHandedControls
+                          ? PixelButtonVariant.primary
+                          : PixelButtonVariant.secondary,
+                      showChevron: false,
+                      onTap: () => state.setLeftHandedControls(
+                        !state.leftHandedControls,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _TouchControlSizeRow(
+                  value: state.touchControlScale,
+                  onChanged: state.setTouchControlScale,
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => showTouchControlTestModal(context),
+                    icon: const Icon(Icons.gamepad_outlined, size: 18),
+                    label: const Text('TEST TOUCH CONTROLS'),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ValueListenableBuilder<PlayerSyncStatus>(
+                  valueListenable: PlayerDatabaseService.instance.syncStatus,
+                  builder: (context, status, _) {
+                    final (label, color) = switch (status) {
+                      PlayerSyncStatus.idle => (
+                        'WAITING FOR SAVE',
+                        const Color(0xFF94A3B8),
+                      ),
+                      PlayerSyncStatus.syncing => (
+                        'SYNCING PROGRESS',
+                        const Color(0xFF38E8FF),
+                      ),
+                      PlayerSyncStatus.cloudSynced => (
+                        'CLOUD SAVE COMPLETE',
+                        const Color(0xFF4ADE80),
+                      ),
+                      PlayerSyncStatus.localOnly => (
+                        'SAVED ON THIS DEVICE',
+                        const Color(0xFFFBBF24),
+                      ),
+                      PlayerSyncStatus.error => (
+                        'SAVE FAILED',
+                        const Color(0xFFF87171),
+                      ),
+                    };
+                    return Align(
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            label,
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: color,
+                              fontSize: 9,
+                            ),
+                          ),
+                          if ((status == PlayerSyncStatus.localOnly &&
+                                  PlayerDatabaseService.instance.activeUid !=
+                                      null) ||
+                              status == PlayerSyncStatus.error) ...[
+                            const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: () => PlayerDatabaseService.instance
+                                  .syncCurrentState(),
+                              child: const Text('RETRY'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -796,9 +898,8 @@ class _SettingsDialog extends StatelessWidget {
                           ? PixelButtonVariant.primary
                           : PixelButtonVariant.secondary,
                       showChevron: false,
-                      onTap: () => state.setBackgroundMotion(
-                        !state.backgroundMotion,
-                      ),
+                      onTap: () =>
+                          state.setBackgroundMotion(!state.backgroundMotion),
                     ),
                   ],
                 ),
@@ -842,10 +943,9 @@ class _SettingsDialog extends StatelessWidget {
                       onTap: () async {
                         await AuthService.instance.signOut();
                         if (!context.mounted) return;
-                        Navigator.of(context).pushNamedAndRemoveUntil(
-                          '/login',
-                          (route) => false,
-                        );
+                        Navigator.of(
+                          context,
+                        ).pushNamedAndRemoveUntil('/login', (route) => false);
                       },
                     ),
                     CyberButton(
@@ -863,6 +963,152 @@ class _SettingsDialog extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _TouchControlTestDialog extends StatefulWidget {
+  const _TouchControlTestDialog();
+
+  @override
+  State<_TouchControlTestDialog> createState() =>
+      _TouchControlTestDialogState();
+}
+
+class _TouchControlTestDialogState extends State<_TouchControlTestDialog> {
+  Offset _direction = Offset.zero;
+  bool _actionPressed = false;
+
+  String get _directionLabel {
+    if (_direction == Offset.zero) return 'THUMBSTICK IDLE';
+    if (_direction.dx.abs() > _direction.dy.abs()) {
+      return _direction.dx > 0 ? 'MOVING RIGHT' : 'MOVING LEFT';
+    }
+    return _direction.dy > 0 ? 'MOVING DOWN' : 'MOVING UP';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = NetTraceAppState.instance;
+    return _PixelModalShell(
+      title: 'TOUCH CONTROL TEST',
+      maxWidth: 460,
+      child: ListenableBuilder(
+        listenable: state,
+        builder: (context, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'DRAG THE STICK, THEN TAP TEST ACTION.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Silkscreen',
+                color: Color(0xFFCBD5E1),
+                fontSize: 9,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: state.leftHandedControls
+                  ? [
+                      _buildActionButton(state.touchControlScale),
+                      _buildThumbstick(state.touchControlScale),
+                    ]
+                  : [
+                      _buildThumbstick(state.touchControlScale),
+                      _buildActionButton(state.touchControlScale),
+                    ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              _actionPressed ? 'ACTION INPUT RECEIVED' : _directionLabel,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: Color(0xFF38E8FF),
+                fontSize: 10,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildThumbstick(double scale) => Transform.scale(
+    scale: scale,
+    child: VirtualThumbstick(
+      onDirectionChanged: (value) => setState(() {
+        _direction = value;
+        if (value != Offset.zero) _actionPressed = false;
+      }),
+    ),
+  );
+
+  Widget _buildActionButton(double scale) => Transform.scale(
+    scale: scale,
+    child: CyberButton(
+      label: 'TEST ACTION',
+      width: 148,
+      height: 52,
+      variant: PixelButtonVariant.primary,
+      showChevron: false,
+      onTap: () => setState(() {
+        _direction = Offset.zero;
+        _actionPressed = true;
+      }),
+    ),
+  );
+}
+
+class _TouchControlSizeRow extends StatelessWidget {
+  const _TouchControlSizeRow({required this.value, required this.onChanged});
+
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'TOUCH CONTROL SIZE',
+              style: TextStyle(
+                fontFamily: 'Silkscreen',
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              '${(value * 100).round()}%',
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: Color(0xFFF3A833),
+                fontSize: 10,
+              ),
+            ),
+          ],
+        ),
+        Semantics(
+          label: 'Touch control size',
+          value: '${(value * 100).round()}%',
+          slider: true,
+          child: Slider(
+            value: value,
+            min: 0.8,
+            max: 1.3,
+            divisions: 5,
+            label: '${(value * 100).round()}%',
+            onChanged: onChanged,
+          ),
+        ),
+      ],
     );
   }
 }

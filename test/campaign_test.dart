@@ -31,19 +31,51 @@ Future<void> _finishOpeningCutscene(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('NPC follow-up questions use interaction markers', (tester) async {
+  test('chapter turn-in automatically saves campaign progress', () {
+    final app = NetTraceAppState.instance;
+    app
+      ..signOut()
+      ..setActiveSlot(2);
+    final campaign = OroquietaCampaignController();
+    addTearDown(campaign.dispose);
+
+    campaign
+      ..restockFromPartsShelf()
+      ..powerOnBsitServer()
+      ..patchBsitLanCables();
+    final server = campaign.topology.getDevice(campaign.bsitServerId)!;
+    server.primaryNic!
+      ..ipAddress = '192.168.10.2'
+      ..subnetMask = '255.255.255.0';
+
+    expect(campaign.tryCompleteCurrentChapter(), isNotNull);
+
+    expect(app.saveSlots[2]?.chapterIndex, 1);
+    expect(app.saveSlots[2]?.mapFolder, campaign.currentMapFolder);
+  });
+
+  testWidgets('NPC follow-up questions use interaction markers', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(900, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final controller = OroquietaCampaignController();
     addTearDown(controller.dispose);
     final pages = controller.dialogueForNpc('ping');
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: Builder(builder: (context) => TextButton(
-        onPressed: () => showCampaignDialogueModal(context: context, pages: pages),
-        child: const Text('Talk'),
-      ))),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  showCampaignDialogueModal(context: context, pages: pages),
+              child: const Text('Talk'),
+            ),
+          ),
+        ),
+      ),
+    );
     await tester.tap(find.text('Talk'));
     await tester.pumpAndSettle();
     for (final marker in ['A.', 'B.', 'C.', 'D.']) {
@@ -79,12 +111,7 @@ void main() {
     expect(campaign.chapterIndex, 1);
 
     // ── CHAPTER 2 (Day 1 IT): OSI, Default Gateways & Cisco IOS ──
-    for (final cmd in [
-      'en',
-      'conf t',
-      'banner motd #IT Dept Only#',
-      'end',
-    ]) {
+    for (final cmd in ['en', 'conf t', 'banner motd #IT Dept Only#', 'end']) {
       IosCliEngine.executeIos(topo, bsitSw, cmd);
     }
     for (final cmd in [
@@ -212,7 +239,13 @@ void main() {
     ]) {
       IosCliEngine.executeIos(topo, regSw, cmd);
     }
-    for (final cmd in ['en', 'conf t', 'int g0/3', 'switchport mode trunk', 'end']) {
+    for (final cmd in [
+      'en',
+      'conf t',
+      'int g0/3',
+      'switchport mode trunk',
+      'end',
+    ]) {
       IosCliEngine.executeIos(topo, bsitSw, cmd);
     }
     expect(campaign.tryCompleteCurrentChapter(), isNotNull);
@@ -411,193 +444,229 @@ void main() {
     );
   });
 
-  test('Official campus and room maps load, and save slots keep the map folder', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'Official campus and room maps load, and save slots keep the map folder',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
 
-    for (final folder in ['campus', 'rooms/it_server_room', 'rooms/instr_hall_1f']) {
-      final raw = await rootBundle.loadString('assets/images/$folder/map.json');
-      final json = jsonDecode(raw) as Map<String, dynamic>;
-      expect(json['doors'], isA<List<dynamic>>(), reason: folder);
-    }
-
-    expect(FlameSpriteRegistry.idleStateForDir('N'), IsoCharAnimState.idleN);
-    expect(FlameSpriteRegistry.idleStateForDir('S'), IsoCharAnimState.idleS);
-    expect(FlameSpriteRegistry.idleStateForDir('E'), IsoCharAnimState.idleE);
-    expect(FlameSpriteRegistry.idleStateForDir('W'), IsoCharAnimState.idleW);
-    expect(FlameSpriteRegistry.idleStateForDir('NE'), IsoCharAnimState.idleNE);
-    expect(FlameSpriteRegistry.idleStateForDir('NW'), IsoCharAnimState.idleNW);
-    expect(FlameSpriteRegistry.idleStateForDir('SE'), IsoCharAnimState.idleSE);
-    expect(FlameSpriteRegistry.idleStateForDir('SW'), IsoCharAnimState.idleSW);
-    final playerSheetBytes = await rootBundle.load('assets/images/characters/player.png');
-    final header = playerSheetBytes.buffer.asByteData();
-    expect(header.getUint32(16), 384);
-    expect(header.getUint32(20), 576);
-
-    final campusJson = jsonDecode(
-      await rootBundle.loadString('assets/images/campus/map.json'),
-    ) as Map<String, dynamic>;
-    expect(campusJson['grid'], equals([120, 100]));
-    expect(campusJson['tilemap'], isA<Map<String, dynamic>>());
-    final doorTargets = (campusJson['doors'] as List<dynamic>)
-        .map((d) => (d as Map<String, dynamic>)['to'])
-        .toList();
-    expect(
-      doorTargets,
-      containsAll([
-        'rooms/it_hall_1f',
-        'rooms/btled_hall_1f',
-        'rooms/bfpt_hall_1f',
+      for (final folder in [
+        'campus',
+        'rooms/it_server_room',
         'rooms/instr_hall_1f',
-        'rooms/admin_hall_1f',
-        'rooms/reg_hall_1f',
-      ]),
-    );
-    expect(doorTargets.where((t) => t == null), isEmpty);
+      ]) {
+        final raw = await rootBundle.loadString(
+          'assets/images/$folder/map.json',
+        );
+        final json = jsonDecode(raw) as Map<String, dynamic>;
+        expect(json['doors'], isA<List<dynamic>>(), reason: folder);
+      }
 
-    final hallJson = jsonDecode(
-      await rootBundle.loadString('assets/images/rooms/it_hall_1f/map.json'),
-    ) as Map<String, dynamic>;
-    final hallTargets = (hallJson['doors'] as List<dynamic>)
-        .map((d) => (d as Map<String, dynamic>)['to'])
-        .toList();
-    expect(hallTargets, contains('rooms/it_server_room'));
+      expect(FlameSpriteRegistry.idleStateForDir('N'), IsoCharAnimState.idleN);
+      expect(FlameSpriteRegistry.idleStateForDir('S'), IsoCharAnimState.idleS);
+      expect(FlameSpriteRegistry.idleStateForDir('E'), IsoCharAnimState.idleE);
+      expect(FlameSpriteRegistry.idleStateForDir('W'), IsoCharAnimState.idleW);
+      expect(
+        FlameSpriteRegistry.idleStateForDir('NE'),
+        IsoCharAnimState.idleNE,
+      );
+      expect(
+        FlameSpriteRegistry.idleStateForDir('NW'),
+        IsoCharAnimState.idleNW,
+      );
+      expect(
+        FlameSpriteRegistry.idleStateForDir('SE'),
+        IsoCharAnimState.idleSE,
+      );
+      expect(
+        FlameSpriteRegistry.idleStateForDir('SW'),
+        IsoCharAnimState.idleSW,
+      );
+      final playerSheetBytes = await rootBundle.load(
+        'assets/images/characters/player.png',
+      );
+      final header = playerSheetBytes.buffer.asByteData();
+      expect(header.getUint32(16), 384);
+      expect(header.getUint32(20), 576);
 
-    final campaign = OroquietaCampaignController();
-    addTearDown(campaign.dispose);
-    campaign.transitionToMap(
-      targetFolder: 'rooms/it_server_room',
-      spawnGx: 1.6,
-      spawnGy: 1.6,
-    );
-    campaign.saveProgress(2);
-    final slot = NetTraceAppState.instance.latestSaveSlot!;
-    expect(slot.mapFolder, 'rooms/it_server_room');
+      final campusJson = jsonDecode(
+        await rootBundle.loadString('assets/images/campus/map.json'),
+      ) as Map<String, dynamic>;
+      expect(campusJson['grid'], equals([120, 100]));
+      expect(campusJson['tilemap'], isA<Map<String, dynamic>>());
+      final doorTargets = (campusJson['doors'] as List<dynamic>)
+          .map((d) => (d as Map<String, dynamic>)['to'])
+          .toList();
+      expect(
+        doorTargets,
+        containsAll([
+          'rooms/it_hall_1f',
+          'rooms/btled_hall_1f',
+          'rooms/bfpt_hall_1f',
+          'rooms/instr_hall_1f',
+          'rooms/admin_hall_1f',
+          'rooms/reg_hall_1f',
+        ]),
+      );
+      expect(doorTargets.where((t) => t == null), isEmpty);
 
-    final restored = OroquietaCampaignController(initialSave: slot);
-    addTearDown(restored.dispose);
-    expect(restored.currentMapFolder, 'rooms/it_server_room');
-    restored.exitToCampus();
-    expect(restored.currentMapFolder, 'campus');
-    expect(restored.playerCol, 77.5);
-    expect(restored.playerRow, 40.0);
-  });
+      final hallJson = jsonDecode(
+        await rootBundle.loadString('assets/images/rooms/it_hall_1f/map.json'),
+      ) as Map<String, dynamic>;
+      final hallTargets = (hallJson['doors'] as List<dynamic>)
+          .map((d) => (d as Map<String, dynamic>)['to'])
+          .toList();
+      expect(hallTargets, contains('rooms/it_server_room'));
 
-  testWidgets('IsometricCampusScreen renders Oroquieta briefing and Field Guide on mobile',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 400);
-    tester.view.devicePixelRatio = 1.0;
-    tester.view.padding = const FakeViewPadding(left: 24, right: 20);
-    addTearDown(tester.view.reset);
+      final campaign = OroquietaCampaignController();
+      addTearDown(campaign.dispose);
+      campaign.transitionToMap(
+        targetFolder: 'rooms/it_server_room',
+        spawnGx: 1.6,
+        spawnGy: 1.6,
+      );
+      campaign.saveProgress(2);
+      final slot = NetTraceAppState.instance.latestSaveSlot!;
+      expect(slot.mapFolder, 'rooms/it_server_room');
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: IsometricCampusScreen(),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      final restored = OroquietaCampaignController(initialSave: slot);
+      addTearDown(restored.dispose);
+      expect(restored.currentMapFolder, 'rooms/it_server_room');
+      restored.exitToCampus();
+      expect(restored.currentMapFolder, 'campus');
+      expect(restored.playerCol, 77.5);
+      expect(restored.playerRow, 40.0);
+    },
+  );
 
-    expect(find.byType(GameWidget<OroquietaFlameGame>), findsOneWidget);
-    expect(
-      tester.getSize(find.byType(GameWidget<OroquietaFlameGame>)),
-      const Size(800, 400),
-    );
-    expect(
-      tester.getSize(find.byType(CampusAtmosphereShaderOverlay)),
-      const Size(800, 400),
-    );
+  testWidgets(
+    'IsometricCampusScreen renders Oroquieta briefing and Field Guide on mobile',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.padding = const FakeViewPadding(left: 24, right: 20);
+      addTearDown(tester.view.reset);
 
-    expect(find.textContaining('DAWN AFTER THE SQUALL'), findsOneWidget);
-    expect(find.text('SKIP'), findsNothing);
-    await _finishOpeningCutscene(tester);
+      await tester.pumpWidget(const MaterialApp(home: IsometricCampusScreen()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-    final backdrop = find.byKey(const Key('dialogue_scene_backdrop'));
-    expect(tester.getSize(backdrop), const Size(800, 400));
-    final backdropImage = tester.widget<Image>(backdrop).image as AssetImage;
-    expect(backdropImage.assetName, 'assets/images/cutscenes/white_room_boot.png');
-    expect(find.byKey(const Key('hud_menu_btn')), findsNothing);
-    expect(find.byKey(const Key('hud_objective_pill')), findsNothing);
+      expect(find.byType(GameWidget<OroquietaFlameGame>), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(GameWidget<OroquietaFlameGame>)),
+        const Size(800, 400),
+      );
+      expect(
+        tester.getSize(find.byType(CampusAtmosphereShaderOverlay)),
+        const Size(800, 400),
+      );
 
-    final bubble = tester.getRect(find.byKey(const Key('dialogue_bubble_tap_area')));
-    final enter = tester.getRect(find.byKey(const Key('dialogue_choice_0')));
-    final skip = tester.getRect(find.byKey(const Key('dialogue_choice_1')));
-    expect(enter.left, closeTo(bubble.left, 0.5));
-    expect(skip.width, closeTo(bubble.width, 0.5));
-    expect(enter.top, greaterThan(bubble.bottom));
-    expect(skip.top, greaterThan(enter.bottom));
+      expect(find.textContaining('DAWN AFTER THE SQUALL'), findsOneWidget);
+      expect(find.text('SKIP'), findsNothing);
+      await _finishOpeningCutscene(tester);
 
-    expect(find.text('Enter Tutorial'), findsOneWidget);
-    expect(find.text('Skip Tutorial'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(find.text('Enter Tutorial'), findsOneWidget);
+      final backdrop = find.byKey(const Key('dialogue_scene_backdrop'));
+      expect(tester.getSize(backdrop), const Size(800, 400));
+      final backdropImage = tester.widget<Image>(backdrop).image as AssetImage;
+      expect(
+        backdropImage.assetName,
+        'assets/images/cutscenes/white_room_boot.png',
+      );
+      expect(find.byKey(const Key('hud_menu_btn')), findsNothing);
+      expect(find.byKey(const Key('hud_objective_pill')), findsNothing);
 
-    await tester.tap(find.text('Enter Tutorial'));
-    await tester.pump();
-    final game = tester.widget<GameWidget<OroquietaFlameGame>>(
-      find.byType(GameWidget<OroquietaFlameGame>),
-    ).game!;
-    expect(game.inputLocked, isTrue);
-    await tester.pump(const Duration(milliseconds: 200));
+      final bubble = tester.getRect(
+        find.byKey(const Key('dialogue_bubble_tap_area')),
+      );
+      final enter = tester.getRect(find.byKey(const Key('dialogue_choice_0')));
+      final skip = tester.getRect(find.byKey(const Key('dialogue_choice_1')));
+      expect(enter.left, closeTo(bubble.left, 0.5));
+      expect(skip.width, closeTo(bubble.width, 0.5));
+      expect(enter.top, greaterThan(bubble.bottom));
+      expect(skip.top, greaterThan(enter.bottom));
 
-    // White Room tutorial HUD: step banner and no SKIP button
-    expect(find.text('STEP 1/7 · MOVE'), findsOneWidget);
-    expect(game.inputLocked, isFalse);
-    expect(backdrop, findsNothing);
-    expect(find.byKey(const Key('hud_skip_tutorial_btn')), findsNothing);
-    expect(find.text('SKIP'), findsNothing);
+      expect(find.text('Enter Tutorial'), findsOneWidget);
+      expect(find.text('Skip Tutorial'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('Enter Tutorial'), findsOneWidget);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyW);
-    expect(game.keyInput.y, lessThan(0));
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyW);
-    expect(game.keyInput.length, 0);
+      await tester.tap(find.text('Enter Tutorial'));
+      await tester.pump();
+      final game = tester
+          .widget<GameWidget<OroquietaFlameGame>>(
+            find.byType(GameWidget<OroquietaFlameGame>),
+          )
+          .game!;
+      expect(game.inputLocked, isTrue);
+      await tester.pump(const Duration(milliseconds: 200));
 
-    // Top-left objective box is removed on campus; no idle ACT/STR buttons
-    expect(find.byKey(const Key('hud_quest_objective')), findsNothing);
-    expect(find.byKey(const Key('hud_quest_toggle')), findsNothing);
-    expect(find.text('ACT'), findsNothing);
-    expect(find.text('STR'), findsNothing);
+      // White Room tutorial HUD: step banner and no SKIP button
+      expect(find.text('STEP 1/7 · MOVE'), findsOneWidget);
+      expect(game.inputLocked, isFalse);
+      expect(backdrop, findsNothing);
+      expect(find.byKey(const Key('hud_skip_tutorial_btn')), findsNothing);
+      expect(find.text('SKIP'), findsNothing);
 
-    // Open Field Kit drawer and tap STR slot tooltip
-    await tester.tap(find.byKey(const Key('hud_kit_toggle')));
-    await tester.pumpAndSettle();
-    expect(find.text('STR'), findsOneWidget);
-    await tester.tap(find.text('STR'));
-    await tester.pump();
-    expect(find.textContaining('Straight-Through UTP'), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyW);
+      expect(game.keyInput.y, lessThan(0));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyW);
+      expect(game.keyInput.length, 0);
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('WHITE ROOM TUTORIAL'), findsOneWidget);
-    expect(find.text('STORY BRIEF'), findsOneWidget);
-    expect(find.text('SAVE GAME'), findsOneWidget);
-    expect(find.text('MAIN MENU'), findsOneWidget);
-    await tester.tap(find.text('RESUME'));
-    await tester.pumpAndSettle();
-    expect(find.text('MAIN MENU'), findsNothing);
+      // Top-left objective box is removed on campus; no idle ACT/STR buttons
+      expect(find.byKey(const Key('hud_quest_objective')), findsNothing);
+      expect(find.byKey(const Key('hud_quest_toggle')), findsNothing);
+      expect(find.text('ACT'), findsNothing);
+      expect(find.text('STR'), findsNothing);
 
-    await tester.tap(find.text('FIELD GUIDE'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('PING (CAMPUS CAT)'), findsOneWidget);
-    expect(find.textContaining('Walk to the blue marker'), findsWidgets);
-  });
+      // Open Field Kit drawer and tap STR slot tooltip
+      await tester.tap(find.byKey(const Key('hud_kit_toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('STR'), findsOneWidget);
+      await tester.tap(find.text('STR'));
+      await tester.pump();
+      expect(find.textContaining('Straight-Through UTP'), findsOneWidget);
 
-  testWidgets('Skipping the tutorial starts the Main Gate welcome', (tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('WHITE ROOM TUTORIAL'), findsOneWidget);
+      expect(find.text('STORY BRIEF'), findsOneWidget);
+      expect(find.text('SAVE GAME'), findsOneWidget);
+      expect(find.text('MAIN MENU'), findsOneWidget);
+      await tester.tap(find.text('RESUME'));
+      await tester.pumpAndSettle();
+      expect(find.text('MAIN MENU'), findsNothing);
+
+      await tester.tap(find.text('FIELD GUIDE'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('PING (CAMPUS CAT)'), findsOneWidget);
+      expect(find.textContaining('Walk to the blue marker'), findsWidgets);
+    },
+  );
+
+  testWidgets('Skipping the tutorial starts the Main Gate welcome', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(540, 400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: IsometricCampusScreen()));
-    final game = tester.widget<GameWidget<OroquietaFlameGame>>(
-      find.byType(GameWidget<OroquietaFlameGame>),
-    ).game!;
+    final game = tester
+        .widget<GameWidget<OroquietaFlameGame>>(
+          find.byType(GameWidget<OroquietaFlameGame>),
+        )
+        .game!;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await _finishOpeningCutscene(tester);
 
     await tester.tap(find.text('Skip Tutorial'));
     await tester.pump();
-    for (var frame = 0; frame < 120 && find.text('KUYA GIL').evaluate().isEmpty; frame++) {
+    for (
+      var frame = 0;
+      frame < 120 && find.text('KUYA GIL').evaluate().isEmpty;
+      frame++
+    ) {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
@@ -609,100 +678,100 @@ void main() {
   });
 
   testWidgets(
-      'CampaignRackWorkbenchScreen runs Cisco Packet Tracer cabling, power, IP, and verification on mobile',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    'CampaignRackWorkbenchScreen runs Cisco Packet Tracer cabling, power, IP, and verification on mobile',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final campaign = OroquietaCampaignController()..restockFromPartsShelf();
-    addTearDown(campaign.dispose);
+      final campaign = OroquietaCampaignController()..restockFromPartsShelf();
+      addTearDown(campaign.dispose);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CampaignRackWorkbenchScreen(
-          controller: campaign,
-          rackId: 'rack_bsit',
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignRackWorkbenchScreen(
+            controller: campaign,
+            rackId: 'rack_bsit',
+          ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    // Cisco Packet Tracer icon toolbar controls with tooltips and BSIT rack devices
-    expect(find.byKey(const Key('workbench_select_btn')), findsOneWidget);
-    expect(find.byTooltip('SELECT'), findsOneWidget);
-    expect(find.byKey(const Key('workbench_pdu_btn')), findsOneWidget);
-    expect(find.byTooltip('PDU PING'), findsOneWidget);
-    expect(find.byKey(const Key('workbench_unplug_btn')), findsOneWidget);
-    expect(find.byTooltip('UNPLUG'), findsOneWidget);
-    expect(find.byKey(const Key('workbench_stp_btn')), findsOneWidget);
-    expect(find.byTooltip('+30S STP'), findsOneWidget);
-    expect(find.byKey(const Key('workbench_verify_btn')), findsOneWidget);
-    expect(find.text('BSIT-Server'), findsOneWidget);
-    expect(find.text('BSIT-SW1'), findsOneWidget);
-    expect(find.text('BSIT-LabPC'), findsOneWidget);
+      // Cisco Packet Tracer icon toolbar controls with tooltips and BSIT rack devices
+      expect(find.byKey(const Key('workbench_select_btn')), findsOneWidget);
+      expect(find.byTooltip('SELECT'), findsOneWidget);
+      expect(find.byKey(const Key('workbench_pdu_btn')), findsOneWidget);
+      expect(find.byTooltip('PDU PING'), findsOneWidget);
+      expect(find.byKey(const Key('workbench_unplug_btn')), findsOneWidget);
+      expect(find.byTooltip('UNPLUG'), findsOneWidget);
+      expect(find.byKey(const Key('workbench_stp_btn')), findsOneWidget);
+      expect(find.byTooltip('+30S STP'), findsOneWidget);
+      expect(find.byKey(const Key('workbench_verify_btn')), findsOneWidget);
+      expect(find.text('BSIT-Server'), findsOneWidget);
+      expect(find.text('BSIT-SW1'), findsOneWidget);
+      expect(find.text('BSIT-LabPC'), findsOneWidget);
 
-    // Pick Straight-Through cable and wire BSIT-Server(Fa0) -> BSIT-SW1(Fa0/1)
-    await tester.tap(find.text('Straight-Through'));
-    await tester.pump();
+      // Pick Straight-Through cable and wire BSIT-Server(Fa0) -> BSIT-SW1(Fa0/1)
+      await tester.tap(find.text('Straight-Through'));
+      await tester.pump();
 
-    await tester.tap(find.text('BSIT-Server'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('FastEthernet0'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('BSIT-Server'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FastEthernet0'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('BSIT-SW1'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('FastEthernet0/1'));
-    await tester.pumpAndSettle();
-    expect(campaign.straightCables, 3);
+      await tester.tap(find.text('BSIT-SW1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FastEthernet0/1'));
+      await tester.pumpAndSettle();
+      expect(campaign.straightCables, 3);
 
-    // Wire BSIT-LabPC(Fa0) -> BSIT-SW1(Fa0/2)
-    await tester.tap(find.text('BSIT-LabPC'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('FastEthernet0'));
-    await tester.pumpAndSettle();
+      // Wire BSIT-LabPC(Fa0) -> BSIT-SW1(Fa0/2)
+      await tester.tap(find.text('BSIT-LabPC'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FastEthernet0'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('BSIT-SW1'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('FastEthernet0/2'));
-    await tester.pumpAndSettle();
-    expect(campaign.straightCables, 2);
+      await tester.tap(find.text('BSIT-SW1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FastEthernet0/2'));
+      await tester.pumpAndSettle();
+      expect(campaign.straightCables, 2);
 
-    // Fast-forward switch port convergence and power on BSIT-Server via DeviceInspectorModal
-    await tester.tap(find.byKey(const Key('workbench_stp_btn')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('workbench_select_btn')));
-    await tester.pump();
+      // Fast-forward switch port convergence and power on BSIT-Server via DeviceInspectorModal
+      await tester.tap(find.byKey(const Key('workbench_stp_btn')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('workbench_select_btn')));
+      await tester.pump();
 
-    await tester.tap(find.text('BSIT-Server'));
-    await tester.pumpAndSettle();
-    expect(find.text('PWR: OFF'), findsOneWidget);
-    await tester.tap(find.text('PWR: OFF'));
-    await tester.pump();
-    expect(find.text('PWR: ON'), findsOneWidget);
-    await tester.tap(find.text('X'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('BSIT-Server'));
+      await tester.pumpAndSettle();
+      expect(find.text('PWR: OFF'), findsOneWidget);
+      await tester.tap(find.text('PWR: OFF'));
+      await tester.pump();
+      expect(find.text('PWR: ON'), findsOneWidget);
+      await tester.tap(find.text('X'));
+      await tester.pumpAndSettle();
 
-    // Assign BSIT-Server IPv4 and verify Chapter 1 completion
-    final srv = campaign.topology.getDevice(campaign.bsitServerId)!;
-    srv.primaryNic!
-      ..ipAddress = '192.168.10.2'
-      ..subnetMask = '255.255.255.0';
-    campaign.topology.notifyConfigChanged();
-    await tester.pump();
+      // Assign BSIT-Server IPv4 and verify Chapter 1 completion
+      final srv = campaign.topology.getDevice(campaign.bsitServerId)!;
+      srv.primaryNic!
+        ..ipAddress = '192.168.10.2'
+        ..subnetMask = '255.255.255.0';
+      campaign.topology.notifyConfigChanged();
+      await tester.pump();
 
-    await tester.tap(find.byKey(const Key('workbench_verify_btn')));
-    await tester.pumpAndSettle();
-    expect(campaign.chapterIndex, 1);
+      await tester.tap(find.byKey(const Key('workbench_verify_btn')));
+      await tester.pumpAndSettle();
+      expect(campaign.chapterIndex, 1);
 
-    // Allow switch convergence timers to finish cleanly
-    await tester.pump(const Duration(milliseconds: 1500));
-  });
+      // Allow switch convergence timers to finish cleanly
+      await tester.pump(const Duration(milliseconds: 1500));
+    },
+  );
 
-  test('White Room tutorial map asset and 36-room campaign story data load cleanly',
-      () async {
+  test('White Room tutorial map asset and 36-room campaign story data load cleanly', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final whiteRoomStr = await rootBundle.loadString(
       'assets/images/rooms/tutorial_white_room/map.json',
@@ -798,10 +867,16 @@ void main() {
       restoredPing,
     );
     expect(restored.finishPracticeTask(), isTrue);
-    final reversed = c.practiceTopology.sendSimplePdu(c.practiceServerId, c.practicePcId);
+    final reversed = c.practiceTopology.sendSimplePdu(
+      c.practiceServerId,
+      c.practicePcId,
+    );
     c.recordPracticePdu(c.practiceServerId, c.practicePcId, reversed);
     expect(c.finishPracticeTask(), isFalse);
-    final result = c.practiceTopology.sendSimplePdu(c.practicePcId, c.practiceServerId);
+    final result = c.practiceTopology.sendSimplePdu(
+      c.practicePcId,
+      c.practiceServerId,
+    );
     c.recordPracticePdu(c.practicePcId, c.practiceServerId, result);
     expect(c.finishPracticeTask(), isTrue);
     expect(c.tutorialStep, WhiteRoomStep.exit);
@@ -839,9 +914,11 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(home: IsometricCampusScreen(initialSave: save)),
       );
-      game = tester.widget<GameWidget<OroquietaFlameGame>>(
-        find.byType(GameWidget<OroquietaFlameGame>),
-      ).game!;
+      game = tester
+          .widget<GameWidget<OroquietaFlameGame>>(
+            find.byType(GameWidget<OroquietaFlameGame>),
+          )
+          .game!;
       await game.loaded;
     });
     await tester.pump();
@@ -878,7 +955,9 @@ void main() {
     expect(find.text('STEP 1/7 · MOVE'), findsOneWidget);
   });
 
-  testWidgets('White Room Ping follows and briefs the next task', (tester) async {
+  testWidgets('White Room Ping follows and briefs the next task', (
+    tester,
+  ) async {
     const save = CampaignSaveSlot(
       slotId: 1,
       chapterIndex: 0,
@@ -934,12 +1013,20 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.textContaining('Turn on the server'), findsOneWidget);
-    final briefing = tester.widget<Text>(find.textContaining('Turn on the server'));
-    final highlights = (briefing.textSpan! as TextSpan).children!.whereType<TextSpan>();
+    final briefing = tester.widget<Text>(
+      find.textContaining('Turn on the server'),
+    );
+    final highlights = (briefing.textSpan! as TextSpan).children!
+        .whereType<TextSpan>();
     expect(
-      highlights.where((span) => span.style?.color == const Color(0xFF1D4ED8))
+      highlights
+          .where((span) => span.style?.color == const Color(0xFF1D4ED8))
           .map((span) => span.text),
-      containsAll(['Turn on the server', 'Practice Rack', 'Connect Computer to Switch']),
+      containsAll([
+        'Turn on the server',
+        'Practice Rack',
+        'Connect Computer to Switch',
+      ]),
     );
     await tester.tap(find.text('CONTINUE'));
     await tester.pump();
@@ -961,17 +1048,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
 
     for (final name in ['Computer', 'Switch', 'Server']) {
-      expect(tester.widget<Text>(find.text(name)).style?.color, HudPalette.blue);
+      expect(
+        tester.widget<Text>(find.text(name)).style?.color,
+        HudPalette.blue,
+      );
     }
 
     c.practiceTopology.getDevice(c.practiceServerId)!.poweredOn = true;
-    expect(c.connectPracticeCable(
-      deviceAId: c.practicePcId,
-      deviceBId: c.practiceSwitchId,
-      cableType: CableType.straightThrough,
-      portAName: 'FastEthernet0',
-      portBName: 'FastEthernet0/1',
-    ), isNull);
+    expect(
+      c.connectPracticeCable(
+        deviceAId: c.practicePcId,
+        deviceBId: c.practiceSwitchId,
+        cableType: CableType.straightThrough,
+        portAName: 'FastEthernet0',
+        portBName: 'FastEthernet0/1',
+      ),
+      isNull,
+    );
     c.practiceTopology.fastForwardTime();
     await tester.pump();
     await tester.tap(find.byKey(const Key('workbench_verify_btn')));
@@ -981,31 +1074,20 @@ void main() {
     expect(c.tutorialStep, WhiteRoomStep.address);
   });
 
-  test('Networking 2 CLI supports ?, OSPF routing, ACL filtering, PAT overload, and port-security',
-      () {
+  test('Networking 2 CLI supports ?, OSPF routing, ACL filtering, PAT overload, and port-security', () {
     final topo = SandboxTopology();
     addTearDown(topo.dispose);
 
-    final pcA = topo.addDevice(
-      DeviceType.pc,
-      const Offset(40, 120),
-    )..hostname = 'PC-A';
-    final r1 = topo.addDevice(
-      DeviceType.router2911,
-      const Offset(160, 120),
-    )..hostname = 'R1';
-    final r2 = topo.addDevice(
-      DeviceType.router2911,
-      const Offset(280, 120),
-    )..hostname = 'R2';
-    final srv = topo.addDevice(
-      DeviceType.server,
-      const Offset(400, 120),
-    )..hostname = 'SRV-B';
-    final sw = topo.addDevice(
-      DeviceType.switch2960,
-      const Offset(160, 240),
-    )..hostname = 'SW1';
+    final pcA = topo.addDevice(DeviceType.pc, const Offset(40, 120))
+      ..hostname = 'PC-A';
+    final r1 = topo.addDevice(DeviceType.router2911, const Offset(160, 120))
+      ..hostname = 'R1';
+    final r2 = topo.addDevice(DeviceType.router2911, const Offset(280, 120))
+      ..hostname = 'R2';
+    final srv = topo.addDevice(DeviceType.server, const Offset(400, 120))
+      ..hostname = 'SRV-B';
+    final sw = topo.addDevice(DeviceType.switch2960, const Offset(160, 240))
+      ..hostname = 'SW1';
 
     topo.connectDevices(
       deviceAId: pcA.id,
@@ -1134,190 +1216,199 @@ void main() {
   });
 
   testWidgets(
-      'showCampaignCutsceneModal renders 60 FPS illustrated cinematics, toggles pause, advances, and skips',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    'showCampaignCutsceneModal renders 60 FPS illustrated cinematics, toggles pause, advances, and skips',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () => showCampaignCutsceneModal(
-                  context: context,
-                  cutscene: CampaignStoryData.cutsceneOpening,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showCampaignCutsceneModal(
+                    context: context,
+                    cutscene: CampaignStoryData.cutsceneOpening,
+                  ),
+                  child: const Text('OPEN CUTSCENE'),
                 ),
-                child: const Text('OPEN CUTSCENE'),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('OPEN CUTSCENE'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+      await tester.tap(find.text('OPEN CUTSCENE'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byType(Dialog), findsNothing);
-    expect(find.textContaining('DAWN AFTER THE SQUALL'), findsOneWidget);
-    expect(find.text('SCENE 1 / 4'), findsOneWidget);
-    expect(find.byType(Image), findsWidgets);
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.textContaining('DAWN AFTER THE SQUALL'), findsOneWidget);
+      expect(find.text('SCENE 1 / 4'), findsOneWidget);
+      expect(find.byType(Image), findsWidgets);
 
-    // Pause / Play toggle
-    expect(find.text('PAUSE'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('cutscene_pause_btn')));
-    await tester.pump();
-    expect(find.text('PLAY'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('cutscene_pause_btn')));
-    await tester.pump();
-    expect(find.text('PAUSE'), findsOneWidget);
+      // Pause / Play toggle
+      expect(find.text('PAUSE'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cutscene_pause_btn')));
+      await tester.pump();
+      expect(find.text('PLAY'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cutscene_pause_btn')));
+      await tester.pump();
+      expect(find.text('PAUSE'), findsOneWidget);
 
-    // Advance scene manually via NEXT through final CONTINUE (no SKIP button)
-    expect(find.text('SKIP'), findsNothing);
-    await tester.tap(find.text('NEXT'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('SCENE 2 / 4'), findsOneWidget);
-
-    while (find.text('NEXT').evaluate().isNotEmpty) {
+      // Advance scene manually via NEXT through final CONTINUE (no SKIP button)
+      expect(find.text('SKIP'), findsNothing);
       await tester.tap(find.text('NEXT'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-    }
-    await tester.tap(find.text('CONTINUE'));
-    await tester.pumpAndSettle();
-    expect(find.text('SCENE 4 / 4'), findsNothing);
-  });
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('SCENE 2 / 4'), findsOneWidget);
+
+      while (find.text('NEXT').evaluate().isNotEmpty) {
+        await tester.tap(find.text('NEXT'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await tester.tap(find.text('CONTINUE'));
+      await tester.pumpAndSettle();
+      expect(find.text('SCENE 4 / 4'), findsNothing);
+    },
+  );
 
   testWidgets(
-      'showCampaignDialogueModal renders transparent floating speech bubble above anchored character',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    'showCampaignDialogueModal renders transparent floating speech bubble above anchored character',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () => showCampaignDialogueModal(
-                  context: context,
-                  pages: [
-                    for (final step in const [WhiteRoomStep.supplies, WhiteRoomStep.link, WhiteRoomStep.address])
-                      ...CampaignStoryData.whiteRoomPingDialogue(step),
-                  ],
-                  anchorForSpeaker: (_) => const Offset(400, 260),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showCampaignDialogueModal(
+                    context: context,
+                    pages: [
+                      for (final step in const [
+                        WhiteRoomStep.supplies,
+                        WhiteRoomStep.link,
+                        WhiteRoomStep.address,
+                      ])
+                        ...CampaignStoryData.whiteRoomPingDialogue(step),
+                    ],
+                    anchorForSpeaker: (_) => const Offset(400, 260),
+                  ),
+                  child: const Text('TALK PING'),
                 ),
-                child: const Text('TALK PING'),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('TALK PING'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+      await tester.tap(find.text('TALK PING'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byType(Dialog), findsNothing);
-    expect(find.text('PING (CAMPUS CAT)'), findsOneWidget);
-    expect(find.text('1/3'), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.text('PING (CAMPUS CAT)'), findsOneWidget);
+      expect(find.text('1/3'), findsOneWidget);
 
-    await tester.tap(find.text('NEXT'));
-    await tester.pump();
-    expect(find.text('2/3'), findsOneWidget);
-    expect(find.text('? SWITCH'), findsOneWidget);
+      await tester.tap(find.text('NEXT'));
+      await tester.pump();
+      expect(find.text('2/3'), findsOneWidget);
+      expect(find.text('? SWITCH'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('? SWITCH'));
-    await tester.pump();
-    await tester.tap(find.text('? SWITCH'));
-    await tester.pump();
-    expect(find.textContaining('Campus picture:'), findsOneWidget);
+      await tester.ensureVisible(find.text('? SWITCH'));
+      await tester.pump();
+      await tester.tap(find.text('? SWITCH'));
+      await tester.pump();
+      expect(find.textContaining('Campus picture:'), findsOneWidget);
 
-    await tester.tap(find.text('NEXT'));
-    await tester.pump();
-    expect(find.text('CONTINUE'), findsOneWidget);
+      await tester.tap(find.text('NEXT'));
+      await tester.pump();
+      expect(find.text('CONTINUE'), findsOneWidget);
 
-    await tester.tap(find.text('CONTINUE'));
-    await tester.pumpAndSettle();
-    expect(find.text('PING (CAMPUS CAT)'), findsNothing);
-  });
+      await tester.tap(find.text('CONTINUE'));
+      await tester.pumpAndSettle();
+      expect(find.text('PING (CAMPUS CAT)'), findsNothing);
+    },
+  );
 
   testWidgets(
-      'showCampaignDialogueModal supports Wuthering Waves choices with return-to-hub questions and proceed branch',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    'showCampaignDialogueModal supports Wuthering Waves choices with return-to-hub questions and proceed branch',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () => showCampaignDialogueModal(
-                  context: context,
-                  pages: CampaignStoryData.buildMainGateGilDialogue('Mika'),
-                  anchorForSpeaker: (_) => const Offset(280, 250),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showCampaignDialogueModal(
+                    context: context,
+                    pages: CampaignStoryData.buildMainGateGilDialogue('Mika'),
+                    anchorForSpeaker: (_) => const Offset(280, 250),
+                  ),
+                  child: const Text('OPEN GIL'),
                 ),
-                child: const Text('OPEN GIL'),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('OPEN GIL'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('OPEN GIL'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('CHOOSE WHAT TO ASK'), findsOneWidget);
-    expect(find.text('What happened to the campus?'), findsOneWidget);
-    expect(find.text('I am Mika, the new BSIT Intern.'), findsOneWidget);
+      expect(find.text('CHOOSE WHAT TO ASK'), findsOneWidget);
+      expect(find.text('What happened to the campus?'), findsOneWidget);
+      expect(find.text('I am Mika, the new BSIT Intern.'), findsOneWidget);
 
-    // Optional question plays answer then returns to the same choice hub
-    await tester.tap(find.text('What happened to the campus?'));
-    await tester.pump();
-    expect(find.text('MIKA'), findsOneWidget);
-    await tester.tap(find.text('NEXT'));
-    await tester.pump();
-    expect(find.textContaining('Iligan Bay'), findsOneWidget);
-    expect(find.text('BACK TO CHOICES'), findsOneWidget);
+      // Optional question plays answer then returns to the same choice hub
+      await tester.tap(find.text('What happened to the campus?'));
+      await tester.pump();
+      expect(find.text('MIKA'), findsOneWidget);
+      await tester.tap(find.text('NEXT'));
+      await tester.pump();
+      expect(find.textContaining('Iligan Bay'), findsOneWidget);
+      expect(find.text('BACK TO CHOICES'), findsOneWidget);
 
-    await tester.tap(find.text('BACK TO CHOICES'));
-    await tester.pump();
-    expect(find.text('CHOOSE WHAT TO ASK'), findsOneWidget);
-    expect(find.text('[OK]'), findsOneWidget);
+      await tester.tap(find.text('BACK TO CHOICES'));
+      await tester.pump();
+      expect(find.text('CHOOSE WHAT TO ASK'), findsOneWidget);
+      expect(find.text('[OK]'), findsOneWidget);
 
-    // Main proceed choice plays introduction and advances to Page 2 choices
-    await tester.tap(find.text('I am Mika, the new BSIT Intern.'));
-    await tester.pump();
-    expect(find.text('MIKA'), findsOneWidget);
-    await tester.tap(find.text('NEXT'));
-    await tester.pump();
-    expect(find.textContaining('gate log'), findsOneWidget);
-    await tester.tap(find.text('NEXT'));
-    await tester.pump();
+      // Main proceed choice plays introduction and advances to Page 2 choices
+      await tester.tap(find.text('I am Mika, the new BSIT Intern.'));
+      await tester.pump();
+      expect(find.text('MIKA'), findsOneWidget);
+      await tester.tap(find.text('NEXT'));
+      await tester.pump();
+      expect(find.textContaining('gate log'), findsOneWidget);
+      await tester.tap(find.text('NEXT'));
+      await tester.pump();
 
-    expect(find.text('Got it! Heading to the BSIT Building now.'), findsOneWidget);
-    await tester.tap(find.text('Got it! Heading to the BSIT Building now.'));
-    await tester.pump();
-    expect(find.text('CONTINUE'), findsOneWidget);
-    await tester.tap(find.text('CONTINUE'));
-    await tester.pumpAndSettle();
-    expect(find.text('MIKA'), findsNothing);
-  });
+      expect(
+        find.text('Got it! Heading to the BSIT Building now.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Got it! Heading to the BSIT Building now.'));
+      await tester.pump();
+      expect(find.text('CONTINUE'), findsOneWidget);
+      await tester.tap(find.text('CONTINUE'));
+      await tester.pumpAndSettle();
+      expect(find.text('MIKA'), findsNothing);
+    },
+  );
 
-  test('Pokemon-style NPC mission loop requires accept, solve, report-back, badges, and side-quests',
-      () {
+  test('Pokemon-style NPC mission loop requires accept, solve, report-back, badges, and side-quests', () {
     final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
     addTearDown(c.dispose);
 
@@ -1369,134 +1460,135 @@ void main() {
   });
 
   testWidgets(
-      'Chapter 1 BSIT Rack Workbench completes all 4 steps via real UI taps and catches miswiring',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1000, 560);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    'Chapter 1 BSIT Rack Workbench completes all 4 steps via real UI taps and catches miswiring',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1000, 560);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final campaign = OroquietaCampaignController(enforceNpcQuestLoop: true);
-    addTearDown(campaign.dispose);
-    campaign.interactWithNpc('marco');
-    campaign.restockFromPartsShelf();
+      final campaign = OroquietaCampaignController(enforceNpcQuestLoop: true);
+      addTearDown(campaign.dispose);
+      campaign.interactWithNpc('marco');
+      campaign.restockFromPartsShelf();
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CampaignRackWorkbenchScreen(
-          controller: campaign,
-          rackId: 'rack_bsit',
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignRackWorkbenchScreen(
+            controller: campaign,
+            rackId: 'rack_bsit',
+          ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    // Power on BSIT-Server and assign 192.168.10.2 / 255.255.255.0 through UI
-    await tester.tap(find.text('BSIT-Server'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('PWR: OFF'));
-    await tester.pump();
-    expect(find.text('PWR: ON'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, '192.168.10.2');
-    await tester.tap(find.text('SAVE STATIC IP'));
-    await tester.pump();
-    await tester.tap(find.text('X'));
-    await tester.pumpAndSettle();
+      // Power on BSIT-Server and assign 192.168.10.2 / 255.255.255.0 through UI
+      await tester.tap(find.text('BSIT-Server'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PWR: OFF'));
+      await tester.pump();
+      expect(find.text('PWR: ON'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '192.168.10.2');
+      await tester.tap(find.text('SAVE STATIC IP'));
+      await tester.pump();
+      await tester.tap(find.text('X'));
+      await tester.pumpAndSettle();
 
-    // Negative check: wire BSIT-LabPC(Fa0) directly to BSIT-Server(Fa0)
-    await tester.tap(find.byKey(const Key('workbench_cable_btn')));
-    await tester.pump();
-    await tester.tap(find.text('BSIT-LabPC'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('FastEthernet0'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('BSIT-Server'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('FastEthernet0'));
-    await tester.pumpAndSettle();
+      // Negative check: wire BSIT-LabPC(Fa0) directly to BSIT-Server(Fa0)
+      await tester.tap(find.byKey(const Key('workbench_cable_btn')));
+      await tester.pump();
+      await tester.tap(find.text('BSIT-LabPC'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FastEthernet0'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('BSIT-Server'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FastEthernet0'));
+      await tester.pumpAndSettle();
 
-    // Step 2 and Step 4 stay unchecked (2/4) and Verify explains why
-    expect(find.byTooltip('TASKS 2/4'), findsOneWidget);
-    await tester.tap(find.text('VERIFY TASK'));
-    await tester.pump();
-    expect(
-      find.text('Unplug BSIT-Server(Fa0) and wire it to BSIT-SW1 (not another host).'),
-      findsOneWidget,
-    );
+      // Step 2 and Step 4 stay unchecked (2/4) and Verify explains why
+      expect(find.byTooltip('TASKS 2/4'), findsOneWidget);
+      await tester.tap(find.text('VERIFY TASK'));
+      await tester.pump();
+      expect(
+        find.text(
+          'Unplug BSIT-Server(Fa0) and wire it to BSIT-SW1 (not another host).',
+        ),
+        findsOneWidget,
+      );
 
-    // Ch.1 keeps Ch.5 VLAN 20 link disconnected & reserved ports hidden so Server doesn't look pre-wired
-    expect(
-      campaign.topology
-          .getDevice(campaign.bsitServerId)!
-          .getPort('FastEthernet1')!
-          .connectedLinkId,
-      isNull,
-    );
+      // Ch.1 keeps Ch.5 VLAN 20 link disconnected & reserved ports hidden so Server doesn't look pre-wired
+      expect(
+        campaign.topology
+            .getDevice(campaign.bsitServerId)!
+            .getPort('FastEthernet1')!
+            .connectedLinkId,
+        isNull,
+      );
 
-    // Unplug bad direct link between BSIT-LabPC and BSIT-Server
-    final badLinkId = campaign.topology
-        .getDevice(campaign.bsitLabPcId)!
-        .primaryNic!
-        .connectedLinkId!;
-    await tester.tap(find.byKey(const Key('workbench_unplug_btn')));
-    await tester.pump();
-    await tester.tap(find.byKey(Key('unplug_link_$badLinkId')));
-    await tester.pump();
-    expect(
-      campaign.topology
+      // Unplug bad direct link between BSIT-LabPC and BSIT-Server
+      final badLinkId = campaign.topology
           .getDevice(campaign.bsitLabPcId)!
           .primaryNic!
-          .connectedLinkId,
-      isNull,
-    );
+          .connectedLinkId!;
+      await tester.tap(find.byKey(const Key('workbench_unplug_btn')));
+      await tester.pump();
+      await tester.tap(find.byKey(Key('unplug_link_$badLinkId')));
+      await tester.pump();
+      expect(
+        campaign.topology
+            .getDevice(campaign.bsitLabPcId)!
+            .primaryNic!
+            .connectedLinkId,
+        isNull,
+      );
 
-    // Reserved Fa1 and Fa0/4 are hidden in Ch.1 port picker while Fa0 & Fa0/1..3 work cleanly
-    await tester.tap(find.byKey(const Key('workbench_cable_btn')));
-    await tester.pump();
-    await tester.tap(find.text('BSIT-Server'));
-    await tester.pumpAndSettle();
-    expect(find.text('FastEthernet1'), findsNothing);
-    await tester.tap(find.text('FastEthernet0'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('BSIT-SW1'));
-    await tester.pumpAndSettle();
-    expect(find.text('FastEthernet0/4'), findsNothing);
-    await tester.tap(find.text('FastEthernet0/1'));
-    await tester.pumpAndSettle();
+      // Reserved Fa1 and Fa0/4 are hidden in Ch.1 port picker while Fa0 & Fa0/1..3 work cleanly
+      await tester.tap(find.byKey(const Key('workbench_cable_btn')));
+      await tester.pump();
+      await tester.tap(find.text('BSIT-Server'));
+      await tester.pumpAndSettle();
+      expect(find.text('FastEthernet1'), findsNothing);
+      await tester.tap(find.text('FastEthernet0'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('BSIT-SW1'));
+      await tester.pumpAndSettle();
+      expect(find.text('FastEthernet0/4'), findsNothing);
+      await tester.tap(find.text('FastEthernet0/1'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('BSIT-LabPC'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('FastEthernet0'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('BSIT-SW1'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('FastEthernet0/2'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('BSIT-LabPC'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FastEthernet0'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('BSIT-SW1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FastEthernet0/2'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('workbench_stp_btn')));
-    await tester.pump(const Duration(milliseconds: 1500));
+      await tester.tap(find.byKey(const Key('workbench_stp_btn')));
+      await tester.pump(const Duration(milliseconds: 1500));
 
-    expect(find.byTooltip('TASKS 4/4'), findsOneWidget);
-    expect(find.text('[OK]'), findsNWidgets(4));
+      expect(find.byTooltip('TASKS 4/4'), findsOneWidget);
+      expect(find.text('[OK]'), findsNWidgets(4));
 
-    // Verify PDU Ping UI succeeds and VERIFY TASK unlocks report-back to Marco
-    await tester.tap(find.byKey(const Key('workbench_pdu_btn')));
-    await tester.pump();
-    await tester.tap(find.text('BSIT-LabPC'));
-    await tester.pump();
-    await tester.tap(find.text('BSIT-Server'));
-    await tester.pump();
-    expect(find.textContaining('SUCCESSFUL'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 1600));
+      // Verify PDU Ping UI succeeds and VERIFY TASK unlocks report-back to Marco
+      await tester.tap(find.byKey(const Key('workbench_pdu_btn')));
+      await tester.pump();
+      await tester.tap(find.text('BSIT-LabPC'));
+      await tester.pump();
+      await tester.tap(find.text('BSIT-Server'));
+      await tester.pump();
+      expect(find.textContaining('SUCCESSFUL'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1600));
 
-    await tester.tap(find.text('VERIFY TASK'));
-    await tester.pumpAndSettle();
-    expect(campaign.questPhase, ChapterQuestPhase.readyToTurnIn);
-  });
+      await tester.tap(find.text('VERIFY TASK'));
+      await tester.pumpAndSettle();
+      expect(campaign.questPhase, ChapterQuestPhase.readyToTurnIn);
+    },
+  );
 
-  test(
-      'Single-home NPC placement, sequential building locks, Ping outdoor guide, and Kuya Gil back-and-forth',
-      () {
+  test('Single-home NPC placement, sequential building locks, Ping outdoor guide, and Kuya Gil back-and-forth', () {
     final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
     addTearDown(c.dispose);
 
@@ -1507,10 +1599,7 @@ void main() {
       c.shouldSpawnNpcInMap('gil', 'rooms/admin_security_office'),
       isFalse,
     );
-    expect(
-      c.shouldSpawnNpcInMap('gil', 'rooms/instr_security_ops'),
-      isFalse,
-    );
+    expect(c.shouldSpawnNpcInMap('gil', 'rooms/instr_security_ops'), isFalse);
     expect(c.shouldSpawnNpcInMap('marco', 'campus'), isTrue);
     expect(c.shouldSpawnNpcInMap('marco', 'rooms/it_server_room'), isFalse);
     expect(c.shouldSpawnNpcInMap('cora', 'campus'), isTrue);
@@ -1634,7 +1723,9 @@ void main() {
     for (final ch in OroquietaCampaignController.chapters) {
       final choices = ch.introDialogue.first.choices;
       expect(
-        choices.where((choice) => choice.isQuestion && !choice.advancesAfter).length,
+        choices
+            .where((choice) => choice.isQuestion && !choice.advancesAfter)
+            .length,
         greaterThanOrEqualTo(2),
         reason: 'Chapter ${ch.number} needs optional beginner question choices',
       );
@@ -1668,10 +1759,7 @@ void main() {
     ];
     expect(nestedPlayerBubbles.length, 2);
     expect(nestedPlayerBubbles.every((p) => p.speakerName == 'MIKA'), isTrue);
-    expect(
-      marcoOutcome.dialoguePages.last.speakerName,
-      'MIKA',
-    );
+    expect(marcoOutcome.dialoguePages.last.speakerName, 'MIKA');
     expect(c.checkDoorAccess(bsitDoor), isNull);
     expect(c.checkDoorAccess(regDoor), isNotNull);
 
@@ -1693,9 +1781,20 @@ void main() {
     final topo = c.topology;
     IosCliEngine.executeIos(topo, topo.getDevice(c.bsitSwitchId)!, 'en');
     IosCliEngine.executeIos(topo, topo.getDevice(c.bsitSwitchId)!, 'conf t');
-    IosCliEngine.executeIos(topo, topo.getDevice(c.bsitSwitchId)!, 'banner motd #IT#');
+    IosCliEngine.executeIos(
+      topo,
+      topo.getDevice(c.bsitSwitchId)!,
+      'banner motd #IT#',
+    );
     final coreR1 = topo.getDevice(c.coreRouterId)!;
-    for (final cmd in ['en', 'conf t', 'int g0/0', 'ip address 192.168.10.1 255.255.255.0', 'no shut', 'end']) {
+    for (final cmd in [
+      'en',
+      'conf t',
+      'int g0/0',
+      'ip address 192.168.10.1 255.255.255.0',
+      'no shut',
+      'end',
+    ]) {
       IosCliEngine.executeIos(topo, coreR1, cmd);
     }
     bsitSrv.defaultGateway = '192.168.10.1';
@@ -1715,216 +1814,229 @@ void main() {
   });
 
   testWidgets(
-      'Zone repair LEDs flip online per chapter and interaction bursts/dust self-remove',
-      (WidgetTester tester) async {
-    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
-    addTearDown(c.dispose);
+    'Zone repair LEDs flip online per chapter and interaction bursts/dust self-remove',
+    (WidgetTester tester) async {
+      final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+      addTearDown(c.dispose);
 
-    // 1. Offline initially for all 6 buildings; walkway always online
-    expect(c.isZoneRepaired(CampusZoneId.walkway), isTrue);
-    expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isFalse);
-    expect(c.isZoneRepaired(CampusZoneId.registrar), isFalse);
-    expect(c.isZoneRepaired(CampusZoneId.bfptBuilding), isFalse);
-    expect(c.isZoneRepaired(CampusZoneId.facultyBuilding), isFalse);
-    expect(c.isZoneRepaired(CampusZoneId.btledBuilding), isFalse);
-    expect(c.isZoneRepaired(CampusZoneId.adminBuilding), isFalse);
+      // 1. Offline initially for all 6 buildings; walkway always online
+      expect(c.isZoneRepaired(CampusZoneId.walkway), isTrue);
+      expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isFalse);
+      expect(c.isZoneRepaired(CampusZoneId.registrar), isFalse);
+      expect(c.isZoneRepaired(CampusZoneId.bfptBuilding), isFalse);
+      expect(c.isZoneRepaired(CampusZoneId.facultyBuilding), isFalse);
+      expect(c.isZoneRepaired(CampusZoneId.btledBuilding), isFalse);
+      expect(c.isZoneRepaired(CampusZoneId.adminBuilding), isFalse);
 
-    // BSIT switches green once Day 1 (Ch.2) reaches readyToTurnIn and stays repaired after turn-in
-    c.interactWithNpc('marco');
-    c.restockFromPartsShelf();
-    c.powerOnBsitServer();
-    c.patchBsitLanCables();
-    c.topology.getDevice(c.bsitServerId)!.primaryNic!
-      ..ipAddress = '192.168.10.2'
-      ..subnetMask = '255.255.255.0';
-    c.verifyCurrentChapterTask();
-    c.interactWithNpc('marco');
-    expect(c.chapterIndex, 1);
-    expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isFalse);
-    c.interactWithNpc('dodong');
-    final sw = c.topology.getDevice(c.bsitSwitchId)!;
-    IosCliEngine.executeIos(c.topology, sw, 'en');
-    IosCliEngine.executeIos(c.topology, sw, 'conf t');
-    IosCliEngine.executeIos(c.topology, sw, 'banner motd #IT#');
-    final coreR1 = c.topology.getDevice(c.coreRouterId)!;
-    for (final cmd in ['en', 'conf t', 'int g0/0', 'ip address 192.168.10.1 255.255.255.0', 'no shut', 'end']) {
-      IosCliEngine.executeIos(c.topology, coreR1, cmd);
-    }
-    c.topology.getDevice(c.bsitServerId)!.defaultGateway = '192.168.10.1';
-    c.verifyCurrentChapterTask();
-    expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isTrue);
-    c.interactWithNpc('dodong');
-    expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isTrue);
-    expect(c.isZoneRepaired(CampusZoneId.bfptBuilding), isFalse);
+      // BSIT switches green once Day 1 (Ch.2) reaches readyToTurnIn and stays repaired after turn-in
+      c.interactWithNpc('marco');
+      c.restockFromPartsShelf();
+      c.powerOnBsitServer();
+      c.patchBsitLanCables();
+      c.topology.getDevice(c.bsitServerId)!.primaryNic!
+        ..ipAddress = '192.168.10.2'
+        ..subnetMask = '255.255.255.0';
+      c.verifyCurrentChapterTask();
+      c.interactWithNpc('marco');
+      expect(c.chapterIndex, 1);
+      expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isFalse);
+      c.interactWithNpc('dodong');
+      final sw = c.topology.getDevice(c.bsitSwitchId)!;
+      IosCliEngine.executeIos(c.topology, sw, 'en');
+      IosCliEngine.executeIos(c.topology, sw, 'conf t');
+      IosCliEngine.executeIos(c.topology, sw, 'banner motd #IT#');
+      final coreR1 = c.topology.getDevice(c.coreRouterId)!;
+      for (final cmd in [
+        'en',
+        'conf t',
+        'int g0/0',
+        'ip address 192.168.10.1 255.255.255.0',
+        'no shut',
+        'end',
+      ]) {
+        IosCliEngine.executeIos(c.topology, coreR1, cmd);
+      }
+      c.topology.getDevice(c.bsitServerId)!.defaultGateway = '192.168.10.1';
+      c.verifyCurrentChapterTask();
+      expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isTrue);
+      c.interactWithNpc('dodong');
+      expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isTrue);
+      expect(c.isZoneRepaired(CampusZoneId.bfptBuilding), isFalse);
 
-    // All zones report repaired upon completing Ch.12
-    c.chapterIndex = 12;
-    for (final z in CampusZoneId.values) {
-      expect(c.isZoneRepaired(z), isTrue);
-    }
+      // All zones report repaired upon completing Ch.12
+      c.chapterIndex = 12;
+      for (final z in CampusZoneId.values) {
+        expect(c.isZoneRepaired(z), isTrue);
+      }
 
-    // 2. Burst & footstep dust Flame components mount, render, and self-remove cleanly
-    final game = FlameGame();
-    await tester.pumpWidget(GameWidget(game: game));
-    await tester.pump();
+      // 2. Burst & footstep dust Flame components mount, render, and self-remove cleanly
+      final game = FlameGame();
+      await tester.pumpWidget(GameWidget(game: game));
+      await tester.pump();
 
-    final burst = InteractionBurstEffectComponent(
-      position: Vector2(120, 140),
-      primaryColor: const Color(0xFF38E8FF),
-      secondaryColor: const Color(0xFFF3A833),
-      showScanRing: true,
-      floatingLabel: '+4 STR · +3 XVR',
-    );
-    final dust = FootstepDustComponent(position: Vector2(100, 120));
-    await game.add(burst);
-    await game.add(dust);
-    await tester.pump();
-    expect(burst.isMounted, isTrue);
-    expect(dust.isMounted, isTrue);
+      final burst = InteractionBurstEffectComponent(
+        position: Vector2(120, 140),
+        primaryColor: const Color(0xFF38E8FF),
+        secondaryColor: const Color(0xFFF3A833),
+        showScanRing: true,
+        floatingLabel: '+4 STR · +3 XVR',
+      );
+      final dust = FootstepDustComponent(position: Vector2(100, 120));
+      await game.add(burst);
+      await game.add(dust);
+      await tester.pump();
+      expect(burst.isMounted, isTrue);
+      expect(dust.isMounted, isTrue);
 
-    // Advance in <=50ms chunks past the 0.68s burst duration
-    for (int i = 0; i < 18; i++) {
-      game.update(0.05);
-    }
-    await tester.pump();
-    expect(burst.isMounted, isFalse);
-    expect(dust.isMounted, isFalse);
-  });
+      // Advance in <=50ms chunks past the 0.68s burst duration
+      for (int i = 0; i < 18; i++) {
+        game.update(0.05);
+      }
+      await tester.pump();
+      expect(burst.isMounted, isFalse);
+      expect(dust.isMounted, isFalse);
+    },
+  );
 
   testWidgets(
-      'Shaders & bloom overlay, world lighting layers, and settings toggle work cleanly',
-      (WidgetTester tester) async {
-    final appState = NetTraceAppState.instance;
-    final originalSetting = appState.highQualityShaders;
-    appState.setHighQualityShaders(true);
-    addTearDown(() => appState.setHighQualityShaders(originalSetting));
+    'Shaders & bloom overlay, world lighting layers, and settings toggle work cleanly',
+    (WidgetTester tester) async {
+      final appState = NetTraceAppState.instance;
+      final originalSetting = appState.highQualityShaders;
+      appState.setHighQualityShaders(true);
+      addTearDown(() => appState.setHighQualityShaders(originalSetting));
 
-    // 1. CampusAtmosphereShaderOverlay paints in campus/indoor/white-room modes and hides when disabled
-    final uniforms = ValueNotifier<CampusLightingUniforms>(
-      const CampusLightingUniforms(
-        time: 1.2,
-        mode: 0.0,
-        online: 0.0,
-        camOffset: Offset(0.5, -0.2),
-        playerUv: Offset(0.5, 0.5),
-      ),
-    );
-    addTearDown(uniforms.dispose);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            width: 800,
-            height: 450,
-            child: CampusAtmosphereShaderOverlay(
-              uniformsListenable: uniforms,
-            ),
-          ),
+      // 1. CampusAtmosphereShaderOverlay paints in campus/indoor/white-room modes and hides when disabled
+      final uniforms = ValueNotifier<CampusLightingUniforms>(
+        const CampusLightingUniforms(
+          time: 1.2,
+          mode: 0.0,
+          online: 0.0,
+          camOffset: Offset(0.5, -0.2),
+          playerUv: Offset(0.5, 0.5),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      addTearDown(uniforms.dispose);
 
-    expect(
-      find.descendant(
-        of: find.byType(CampusAtmosphereShaderOverlay),
-        matching: find.byType(CustomPaint),
-      ),
-      findsOneWidget,
-    );
-
-    // Cycle indoor blackout -> indoor repaired -> white room
-    uniforms.value = const CampusLightingUniforms(
-      time: 2.0,
-      mode: 1.0,
-      online: 0.0,
-      camOffset: Offset.zero,
-      playerUv: Offset(0.45, 0.52),
-    );
-    await tester.pump();
-    uniforms.value = const CampusLightingUniforms(
-      time: 2.5,
-      mode: 1.0,
-      online: 1.0,
-    );
-    await tester.pump();
-    uniforms.value = const CampusLightingUniforms(
-      time: 3.0,
-      mode: 2.0,
-      online: 1.0,
-    );
-    await tester.pump();
-
-    // Turning SHADERS & BLOOM off collapses the full-screen shader overlay
-    appState.setHighQualityShaders(false);
-    await tester.pump();
-    expect(
-      find.descendant(
-        of: find.byType(CampusAtmosphereShaderOverlay),
-        matching: find.byType(CustomPaint),
-      ),
-      findsNothing,
-    );
-
-    // 2. Settings modal exposes SHADERS & BLOOM and toggles NetTraceAppState
-    await tester.binding.setSurfaceSize(const Size(900, 620));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () => showSettingsModal(context),
-                child: const Text('OPEN SETTINGS'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 800,
+              height: 450,
+              child: CampusAtmosphereShaderOverlay(
+                uniformsListenable: uniforms,
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('OPEN SETTINGS'));
-    await tester.pumpAndSettle();
+      );
+      await tester.pump();
 
-    expect(find.text('SHADERS & BLOOM'), findsOneWidget);
-    final shadersRow = find.ancestor(
-      of: find.text('SHADERS & BLOOM'),
-      matching: find.byType(Row),
-    );
-    expect(
-      find.descendant(of: shadersRow, matching: find.text('OFF')),
-      findsOneWidget,
-    );
-    await tester.tap(find.descendant(of: shadersRow, matching: find.text('OFF')));
-    await tester.pumpAndSettle();
-    expect(appState.highQualityShaders, isTrue);
-    expect(
-      find.descendant(of: shadersRow, matching: find.text('ON')),
-      findsOneWidget,
-    );
+      expect(
+        find.descendant(
+          of: find.byType(CampusAtmosphereShaderOverlay),
+          matching: find.byType(CustomPaint),
+        ),
+        findsOneWidget,
+      );
 
-    await tester.tap(find.text('DONE'));
-    await tester.pumpAndSettle();
+      // Cycle indoor blackout -> indoor repaired -> white room
+      uniforms.value = const CampusLightingUniforms(
+        time: 2.0,
+        mode: 1.0,
+        online: 0.0,
+        camOffset: Offset.zero,
+        playerUv: Offset(0.45, 0.52),
+      );
+      await tester.pump();
+      uniforms.value = const CampusLightingUniforms(
+        time: 2.5,
+        mode: 1.0,
+        online: 1.0,
+      );
+      await tester.pump();
+      uniforms.value = const CampusLightingUniforms(
+        time: 3.0,
+        mode: 2.0,
+        online: 1.0,
+      );
+      await tester.pump();
 
-    // 3. World shadow and bloom Flame layers mount cleanly without loading errors
-    final game = FlameGame();
-    await tester.pumpWidget(GameWidget(game: game));
-    await tester.pump();
-    final map = IsoMapComponent('campus');
-    final shadows = IsoWorldShadowLayer(mapRef: map, isCampus: true);
-    final bloom = IsoWorldBloomLayer(
-      mapRef: map,
-      isCampus: true,
-      isRoomOnline: () => true,
-    );
-    await game.addAll([shadows, bloom]);
-    game.update(0.05);
-    await tester.pump();
-    expect(shadows.isMounted, isTrue);
-    expect(bloom.isMounted, isTrue);
-  });
+      // Turning SHADERS & BLOOM off collapses the full-screen shader overlay
+      appState.setHighQualityShaders(false);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(CampusAtmosphereShaderOverlay),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+      );
+
+      // 2. Settings modal exposes SHADERS & BLOOM and toggles NetTraceAppState
+      await tester.binding.setSurfaceSize(const Size(900, 620));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showSettingsModal(context),
+                  child: const Text('OPEN SETTINGS'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('OPEN SETTINGS'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('SHADERS & BLOOM'), findsOneWidget);
+      final shadersRow = find.ancestor(
+        of: find.text('SHADERS & BLOOM'),
+        matching: find.byType(Row),
+      );
+      expect(
+        find.descendant(of: shadersRow, matching: find.text('OFF')),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(shadersRow);
+      await tester.tap(
+        find.descendant(of: shadersRow, matching: find.text('OFF')),
+      );
+      await tester.pumpAndSettle();
+      expect(appState.highQualityShaders, isTrue);
+      expect(
+        find.descendant(of: shadersRow, matching: find.text('ON')),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(find.text('DONE'));
+      await tester.tap(find.text('DONE'));
+      await tester.pumpAndSettle();
+
+      // 3. World shadow and bloom Flame layers mount cleanly without loading errors
+      final game = FlameGame();
+      await tester.pumpWidget(GameWidget(game: game));
+      await tester.pump();
+      final map = IsoMapComponent('campus');
+      final shadows = IsoWorldShadowLayer(mapRef: map, isCampus: true);
+      final bloom = IsoWorldBloomLayer(
+        mapRef: map,
+        isCampus: true,
+        isRoomOnline: () => true,
+      );
+      await game.addAll([shadows, bloom]);
+      game.update(0.05);
+      await tester.pump();
+      expect(shadows.isMounted, isTrue);
+      expect(bloom.isMounted, isTrue);
+    },
+  );
 
   test('Main Gate map shuttle and fence fixes keep asphalt and sidewalk unobstructed', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -1958,7 +2070,8 @@ void main() {
         final pf = (pillar['footprint'] as List<dynamic>)
             .map((e) => (e as num).toDouble())
             .toList();
-        final overlaps = ff[0] < pf[2] - 0.05 &&
+        final overlaps =
+            ff[0] < pf[2] - 0.05 &&
             ff[2] > pf[0] + 0.05 &&
             ff[1] < pf[3] - 0.05 &&
             ff[3] > pf[1] + 0.05;
@@ -1968,112 +2081,114 @@ void main() {
   });
 
   testWidgets(
-      'Grounded isometric shadows and campus surroundings render cleanly',
-      (WidgetTester tester) async {
-    final game = FlameGame();
-    await tester.pumpWidget(GameWidget(game: game));
-    await tester.pump();
+    'Grounded isometric shadows and campus surroundings render cleanly',
+    (WidgetTester tester) async {
+      final game = FlameGame();
+      await tester.pumpWidget(GameWidget(game: game));
+      await tester.pump();
 
-    final map = IsoMapComponent('campus')
-      ..ox = 3296.0
-      ..oy = 240.0
-      ..bounds = [1.0, 1.0, 119.0, 99.6]
-      ..isLoadedMap = true;
+      final map = IsoMapComponent('campus')
+        ..ox = 3296.0
+        ..oy = 240.0
+        ..bounds = [1.0, 1.0, 119.0, 99.6]
+        ..isLoadedMap = true;
 
-    final ground = CampusSurroundingsGroundComponent(mapRef: map);
-    final backProps = CampusSurroundingsPropsComponent(
-      mapRef: map,
-      foreground: false,
-    );
-    final frontProps = CampusSurroundingsPropsComponent(
-      mapRef: map,
-      foreground: true,
-    );
-    final shadows = IsoWorldShadowLayer(mapRef: map, isCampus: true);
+      final ground = CampusSurroundingsGroundComponent(mapRef: map);
+      final backProps = CampusSurroundingsPropsComponent(
+        mapRef: map,
+        foreground: false,
+      );
+      final frontProps = CampusSurroundingsPropsComponent(
+        mapRef: map,
+        foreground: true,
+      );
+      final shadows = IsoWorldShadowLayer(mapRef: map, isCampus: true);
 
-    await game.addAll([ground, backProps, frontProps, shadows]);
-    game.update(0.05);
-    await tester.pump();
+      await game.addAll([ground, backProps, frontProps, shadows]);
+      game.update(0.05);
+      await tester.pump();
 
-    expect(ground.isMounted, isTrue);
-    expect(backProps.isMounted, isTrue);
-    expect(frontProps.isMounted, isTrue);
-    expect(shadows.isMounted, isTrue);
-    expect(backProps.propCount, greaterThan(10));
-    expect(frontProps.propCount, greaterThan(10));
-    expect(backProps.allPropsStrictlyOutsideCampus, isTrue);
-    expect(frontProps.allPropsStrictlyOutsideCampus, isTrue);
-  });
+      expect(ground.isMounted, isTrue);
+      expect(backProps.isMounted, isTrue);
+      expect(frontProps.isMounted, isTrue);
+      expect(shadows.isMounted, isTrue);
+      expect(backProps.propCount, greaterThan(10));
+      expect(frontProps.propCount, greaterThan(10));
+      expect(backProps.allPropsStrictlyOutsideCampus, isTrue);
+      expect(frontProps.allPropsStrictlyOutsideCampus, isTrue);
+    },
+  );
 
   testWidgets(
-      'ArrivalBusComponent drives to Main Gate, drops player off, walks in, and self-removes',
-      (WidgetTester tester) async {
-    final game = FlameGame();
-    await tester.pumpWidget(GameWidget(game: game));
-    await tester.pump();
+    'ArrivalBusComponent drives to Main Gate, drops player off, walks in, and self-removes',
+    (WidgetTester tester) async {
+      final game = FlameGame();
+      await tester.pumpWidget(GameWidget(game: game));
+      await tester.pump();
 
-    final map = IsoMapComponent('campus')
-      ..ox = 3296.0
-      ..oy = 240.0
-      ..bounds = [1.0, 1.0, 119.0, 99.6]
-      ..isLoadedMap = true;
+      final map = IsoMapComponent('campus')
+        ..ox = 3296.0
+        ..oy = 240.0
+        ..bounds = [1.0, 1.0, 119.0, 99.6]
+        ..isLoadedMap = true;
 
-    int dropCount = 0;
-    int walkDoneCount = 0;
-    double lastWalkT = 0.0;
-    bool sawWalkPhase = false;
+      int dropCount = 0;
+      int walkDoneCount = 0;
+      double lastWalkT = 0.0;
+      bool sawWalkPhase = false;
 
-    final bus = ArrivalBusComponent(
-      mapRef: map,
-      onFrameUpdate: (busGx, walkT, inWalkPhase) {
-        if (inWalkPhase) {
-          sawWalkPhase = true;
-          lastWalkT = walkT;
-        }
-      },
-      onDropOff: () => dropCount++,
-      onWalkComplete: () => walkDoneCount++,
-    );
+      final bus = ArrivalBusComponent(
+        mapRef: map,
+        onFrameUpdate: (busGx, walkT, inWalkPhase) {
+          if (inWalkPhase) {
+            sawWalkPhase = true;
+            lastWalkT = walkT;
+          }
+        },
+        onDropOff: () => dropCount++,
+        onWalkComplete: () => walkDoneCount++,
+      );
 
-    await game.add(bus);
-    await tester.pump();
-    expect(bus.isMounted, isTrue);
+      await game.add(bus);
+      await tester.pump();
+      expect(bus.isMounted, isTrue);
 
-    // 1. Approach phase (~1.0s): moving toward stopGx, not dropped off yet
-    for (int i = 0; i < 20; i++) {
-      game.update(0.05);
-    }
-    await tester.pump();
-    expect(bus.busGx, greaterThan(45.0));
-    expect(bus.busGx, lessThanOrEqualTo(bus.stopGx + 0.05));
-    expect(dropCount, 0);
+      // 1. Approach phase (~1.0s): moving toward stopGx, not dropped off yet
+      for (int i = 0; i < 20; i++) {
+        game.update(0.05);
+      }
+      await tester.pump();
+      expect(bus.busGx, greaterThan(45.0));
+      expect(bus.busGx, lessThanOrEqualTo(bus.stopGx + 0.05));
+      expect(dropCount, 0);
 
-    // 2. Curb stop (~1.9s): braking + door opens + player steps off
-    for (int i = 0; i < 18; i++) {
-      game.update(0.05);
-    }
-    await tester.pump();
-    expect(bus.braking, isTrue);
-    expect(bus.doorOpen, isTrue);
-    expect(dropCount, 1);
+      // 2. Curb stop (~1.9s): braking + door opens + player steps off
+      for (int i = 0; i < 18; i++) {
+        game.update(0.05);
+      }
+      await tester.pump();
+      expect(bus.braking, isTrue);
+      expect(bus.doorOpen, isTrue);
+      expect(dropCount, 1);
 
-    // 3. Gate walk & departure (~3.5s): player finishes walking through gate
-    for (int i = 0; i < 32; i++) {
-      game.update(0.05);
-    }
-    await tester.pump();
-    expect(sawWalkPhase, isTrue);
-    expect(lastWalkT, closeTo(1.0, 0.01));
-    expect(walkDoneCount, 1);
-    expect(bus.busGx, greaterThan(bus.stopGx));
+      // 3. Gate walk & departure (~3.5s): player finishes walking through gate
+      for (int i = 0; i < 32; i++) {
+        game.update(0.05);
+      }
+      await tester.pump();
+      expect(sawWalkPhase, isTrue);
+      expect(lastWalkT, closeTo(1.0, 0.01));
+      expect(walkDoneCount, 1);
+      expect(bus.busGx, greaterThan(bus.stopGx));
 
-    // 4. Finish coasting off-screen -> component removes itself cleanly
-    for (int i = 0; i < 40; i++) {
-      game.update(0.05);
-    }
-    await tester.pump();
-    expect(bus.isMounted, isFalse);
-  });
+      // 4. Finish coasting off-screen -> component removes itself cleanly
+      for (int i = 0; i < 40; i++) {
+        game.update(0.05);
+      }
+      await tester.pump();
+      expect(bus.isMounted, isFalse);
+    },
+  );
 
   test('All 32 student NPCs load sheets, portraits, single-home spawns, and choices', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -2125,12 +2240,16 @@ void main() {
       expect(c.shouldSpawnNpcInMap(sid, otherRoom), isFalse);
 
       // Verify sprite sheet 384x576 & 48x48 portrait assets load cleanly
-      final sheetBytes = await rootBundle.load('assets/images/characters/$sid.png');
+      final sheetBytes = await rootBundle.load(
+        'assets/images/characters/$sid.png',
+      );
       final sh = sheetBytes.buffer.asByteData();
       expect(sh.getUint32(16), 384, reason: '$sid sheet width');
       expect(sh.getUint32(20), 576, reason: '$sid sheet height');
 
-      final portBytes = await rootBundle.load('assets/images/portraits/$sid.png');
+      final portBytes = await rootBundle.load(
+        'assets/images/portraits/$sid.png',
+      );
       final ph = portBytes.buffer.asByteData();
       expect(ph.getUint32(16), 48, reason: '$sid portrait width');
       expect(ph.getUint32(20), 48, reason: '$sid portrait height');
@@ -2139,8 +2258,9 @@ void main() {
       final mPath = home == 'campus'
           ? 'assets/images/campus/map.json'
           : 'assets/images/$home/map.json';
-      final mapData = mapCache[mPath] ??=
-          jsonDecode(await rootBundle.loadString(mPath)) as Map<String, dynamic>;
+      final mapData = mapCache[mPath] ??= jsonDecode(
+        await rootBundle.loadString(mPath),
+      ) as Map<String, dynamic>;
       final spawns = (mapData['spawn_points'] as List<dynamic>)
           .cast<Map<String, dynamic>>();
       expect(
@@ -2164,191 +2284,199 @@ void main() {
     expect(onlineJoshua, isNot(equals(offlineJoshua)));
   });
 
-  testWidgets('Rack links surface fault badges and tapping reveals diagnostic tip',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1000, 560);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'Rack links surface fault badges and tapping reveals diagnostic tip',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1000, 560);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
-    addTearDown(c.dispose);
-    final topo = c.topology;
+      final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+      addTearDown(c.dispose);
+      final topo = c.topology;
 
-    // 1. Engine linkFaultTag & diagnoseLinkFault cover L1, L2, Power, and STP faults
-    final caseALinkId =
-        topo.getDevice(c.caseAPcId)!.primaryNic!.connectedLinkId!;
-    final caseALink = topo.links.firstWhere((l) => l.id == caseALinkId);
-    expect(topo.linkFaultTag(caseALink), 'NEED STR');
-    expect(topo.diagnoseLinkFault(caseALink), contains('Straight-Through'));
+      // 1. Engine linkFaultTag & diagnoseLinkFault cover L1, L2, Power, and STP faults
+      final caseALinkId = topo
+          .getDevice(c.caseAPcId)!
+          .primaryNic!
+          .connectedLinkId!;
+      final caseALink = topo.links.firstWhere((l) => l.id == caseALinkId);
+      expect(topo.linkFaultTag(caseALink), 'NEED STR');
+      expect(topo.diagnoseLinkFault(caseALink), contains('Straight-Through'));
 
-    final bfptSensorLinkId =
-        topo.getDevice(c.bfptSensorPcId)!.primaryNic!.connectedLinkId!;
-    final bfptSensorLink =
-        topo.links.firstWhere((l) => l.id == bfptSensorLinkId);
-    expect(topo.linkFaultTag(bfptSensorLink), 'ADMIN SHUT');
+      final bfptSensorLinkId = topo
+          .getDevice(c.bfptSensorPcId)!
+          .primaryNic!
+          .connectedLinkId!;
+      final bfptSensorLink = topo.links.firstWhere(
+        (l) => l.id == bfptSensorLinkId,
+      );
+      expect(topo.linkFaultTag(bfptSensorLink), 'ADMIN SHUT');
 
-    final facPcLinkId =
-        topo.getDevice(c.facultyPcId)!.primaryNic!.connectedLinkId!;
-    final facPcLink = topo.links.firstWhere((l) => l.id == facPcLinkId);
-    expect(topo.linkFaultTag(facPcLink), isNull);
+      final facPcLinkId = topo
+          .getDevice(c.facultyPcId)!
+          .primaryNic!
+          .connectedLinkId!;
+      final facPcLink = topo.links.firstWhere((l) => l.id == facPcLinkId);
+      expect(topo.linkFaultTag(facPcLink), isNull);
 
-    // 2. Tapping the CaseA-PC fault badge in Instructor Rack shows the L1 reason banner
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CampaignRackWorkbenchScreen(
-          controller: c,
-          rackId: 'rack_faculty',
+      // 2. Tapping the CaseA-PC fault badge in Instructor Rack shows the L1 reason banner
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignRackWorkbenchScreen(
+            controller: c,
+            rackId: 'rack_faculty',
+          ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    final badgeFinder = find.byKey(Key('fault_badge_$caseALinkId'));
-    expect(badgeFinder, findsOneWidget);
-    await tester.ensureVisible(badgeFinder);
-    await tester.tap(badgeFinder);
-    await tester.pump();
-    expect(
-      find.textContaining('CaseA-PC<->Faculty-SW1'),
-      findsOneWidget,
-    );
-  });
+      final badgeFinder = find.byKey(Key('fault_badge_$caseALinkId'));
+      expect(badgeFinder, findsOneWidget);
+      await tester.ensureVisible(badgeFinder);
+      await tester.tap(badgeFinder);
+      await tester.pump();
+      expect(find.textContaining('CaseA-PC<->Faculty-SW1'), findsOneWidget);
+    },
+  );
 
   testWidgets(
-      'Rack workbench toolbar fits without scroll and task drawer slides shut/open',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 420);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    'Rack workbench toolbar fits without scroll and task drawer slides shut/open',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 420);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
-    addTearDown(c.dispose);
-    c.interactWithNpc('marco');
+      final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+      addTearDown(c.dispose);
+      c.interactWithNpc('marco');
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CampaignRackWorkbenchScreen(
-          controller: c,
-          rackId: 'rack_bsit',
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignRackWorkbenchScreen(controller: c, rackId: 'rack_bsit'),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-    // Toolbar controls fit on a narrow mobile viewport without horizontal scroll
-    expect(find.byKey(const Key('workbench_back_btn')), findsOneWidget);
-    expect(find.byKey(const Key('workbench_select_btn')), findsOneWidget);
-    expect(find.byKey(const Key('workbench_cable_btn')), findsOneWidget);
-    expect(find.byKey(const Key('workbench_pdu_btn')), findsOneWidget);
-    expect(find.byKey(const Key('workbench_unplug_btn')), findsOneWidget);
-    expect(find.byKey(const Key('workbench_stp_btn')), findsOneWidget);
-    expect(find.byKey(const Key('workbench_scope_toggle')), findsOneWidget);
-    expect(find.byKey(const Key('workbench_tasks_toggle')), findsOneWidget);
-    expect(find.byKey(const Key('workbench_tray_toggle')), findsOneWidget);
-    expect(find.byKey(const Key('workbench_verify_btn')), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      // Toolbar controls fit on a narrow mobile viewport without horizontal scroll
+      expect(find.byKey(const Key('workbench_back_btn')), findsOneWidget);
+      expect(find.byKey(const Key('workbench_select_btn')), findsOneWidget);
+      expect(find.byKey(const Key('workbench_cable_btn')), findsOneWidget);
+      expect(find.byKey(const Key('workbench_pdu_btn')), findsOneWidget);
+      expect(find.byKey(const Key('workbench_unplug_btn')), findsOneWidget);
+      expect(find.byKey(const Key('workbench_stp_btn')), findsOneWidget);
+      expect(find.byKey(const Key('workbench_scope_toggle')), findsOneWidget);
+      expect(find.byKey(const Key('workbench_tasks_toggle')), findsOneWidget);
+      expect(find.byKey(const Key('workbench_tray_toggle')), findsOneWidget);
+      expect(find.byKey(const Key('workbench_verify_btn')), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-    // Slide checklist closed with close handle and reopen with edge pull tab
-    expect(find.byKey(const Key('workbench_tasks_close_handle')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('workbench_tasks_close_handle')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workbench_tasks_pull_tab')), findsOneWidget);
+      // Slide checklist closed with close handle and reopen with edge pull tab
+      expect(
+        find.byKey(const Key('workbench_tasks_close_handle')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('workbench_tasks_close_handle')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('workbench_tasks_pull_tab')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('workbench_tasks_pull_tab')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workbench_tasks_close_handle')), findsOneWidget);
-  });
+      await tester.tap(find.byKey(const Key('workbench_tasks_pull_tab')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('workbench_tasks_close_handle')),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets(
-      'Device inspector handles mobile soft keyboard without CLI overflow and keeps unsent drafts',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    'Device inspector handles mobile soft keyboard without CLI overflow and keeps unsent drafts',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
-    addTearDown(c.dispose);
-    c.interactWithNpc('marco');
+      final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+      addTearDown(c.dispose);
+      c.interactWithNpc('marco');
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CampaignRackWorkbenchScreen(
-          controller: c,
-          rackId: 'rack_bsit',
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignRackWorkbenchScreen(controller: c, rackId: 'rack_bsit'),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-    // 1. Open BSIT-SW1 (IOS CLI), type an unsent command with mobile keyboard open
-    await tester.tap(find.text('BSIT-SW1'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('IOS CLI'));
-    await tester.pumpAndSettle();
+      // 1. Open BSIT-SW1 (IOS CLI), type an unsent command with mobile keyboard open
+      await tester.tap(find.text('BSIT-SW1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('IOS CLI'));
+      await tester.pumpAndSettle();
 
-    tester.view.viewInsets = const FakeViewPadding(bottom: 220);
-    await tester.pump();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      await tester.pump();
 
-    final iosField = find.byType(TextField).first;
-    await tester.enterText(iosField, 'conf t');
-    await tester.pump();
-    expect(tester.takeException(), isNull);
+      final iosField = find.byType(TextField).first;
+      await tester.enterText(iosField, 'conf t');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
 
-    // Close without sending and reopen: draft IOS command & tab remain intact
-    tester.view.viewInsets = FakeViewPadding.zero;
-    await tester.pump();
-    await tester.tap(find.text('X'));
-    await tester.pumpAndSettle();
+      // Close without sending and reopen: draft IOS command & tab remain intact
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pump();
+      await tester.tap(find.text('X'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('BSIT-SW1'));
-    await tester.pumpAndSettle();
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is TextField && w.controller?.text == 'conf t',
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('X'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('BSIT-SW1'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.controller?.text == 'conf t',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('X'));
+      await tester.pumpAndSettle();
 
-    // 2. Open BSIT-LabPC, enter unsent static IP & Command Prompt text under keyboard
-    await tester.tap(find.text('BSIT-LabPC'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '192.168.10.55');
-    await tester.tap(find.text('COMMAND PROMPT'));
-    await tester.pumpAndSettle();
+      // 2. Open BSIT-LabPC, enter unsent static IP & Command Prompt text under keyboard
+      await tester.tap(find.text('BSIT-LabPC'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '192.168.10.55');
+      await tester.tap(find.text('COMMAND PROMPT'));
+      await tester.pumpAndSettle();
 
-    tester.view.viewInsets = const FakeViewPadding(bottom: 220);
-    await tester.pump();
-    await tester.enterText(find.byType(TextField).first, 'ping 192.168.10.2');
-    await tester.pump();
-    expect(tester.takeException(), isNull);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'ping 192.168.10.2');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
 
-    tester.view.viewInsets = FakeViewPadding.zero;
-    await tester.pump();
-    await tester.tap(find.text('X'));
-    await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pump();
+      await tester.tap(find.text('X'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('BSIT-LabPC'));
-    await tester.pumpAndSettle();
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is TextField && w.controller?.text == 'ping 192.168.10.2',
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('IP CONFIG'));
-    await tester.pumpAndSettle();
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is TextField && w.controller?.text == '192.168.10.55',
-      ),
-      findsOneWidget,
-    );
-  });
+      await tester.tap(find.text('BSIT-LabPC'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.controller?.text == 'ping 192.168.10.2',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('IP CONFIG'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.controller?.text == '192.168.10.55',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
   test('Beginner field labs resolve room props, grant cables, and persist in saves', () {
     expect(BeginnerFieldLabSpec.allLabs.length, 6);
@@ -2357,7 +2485,10 @@ void main() {
       'lab_osi_stack',
     );
     expect(
-      BeginnerFieldLabSpec.forRoomAndProp('bfpt_packaging_lab', 'steel_table')?.id,
+      BeginnerFieldLabSpec.forRoomAndProp(
+        'bfpt_packaging_lab',
+        'steel_table',
+      )?.id,
       'lab_rj45_crimper',
     );
     expect(
@@ -2365,7 +2496,10 @@ void main() {
       'lab_binary_subnet',
     );
     expect(
-      BeginnerFieldLabSpec.forRoomAndProp('admin_conference_room', 'screen')?.id,
+      BeginnerFieldLabSpec.forRoomAndProp(
+        'admin_conference_room',
+        'screen',
+      )?.id,
       'lab_wifi_firewall',
     );
 
@@ -2393,157 +2527,161 @@ void main() {
     expect(restored.completedFieldLabs, contains('lab_rj45_crimper'));
   });
 
-  testWidgets('Beginner T568B Cable Crimper & 8-Bit Binary Decoder labs run interactively',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(844, 420);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'Beginner T568B Cable Crimper & 8-Bit Binary Decoder labs run interactively',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(844, 420);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
-    addTearDown(c.dispose);
-    final startStraight = c.straightCables;
-    final startCross = c.crossCables;
+      final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+      addTearDown(c.dispose);
+      final startStraight = c.straightCables;
+      final startCross = c.crossCables;
 
-    // 1. T568B Cable Crimper modal
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: ElevatedButton(
-              onPressed: () => showBeginnerFieldLabModal(
-                context: context,
-                controller: c,
-                lab: BeginnerFieldLabSpec.byId('lab_rj45_crimper')!,
+      // 1. T568B Cable Crimper modal
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => showBeginnerFieldLabModal(
+                  context: context,
+                  controller: c,
+                  lab: BeginnerFieldLabSpec.byId('lab_rj45_crimper')!,
+                ),
+                child: const Text('OPEN CRIMPER'),
               ),
-              child: const Text('OPEN CRIMPER'),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('OPEN CRIMPER'));
-    await tester.pumpAndSettle();
-
-    for (final pin in ['W-O', 'O', 'W-G', 'BL', 'W-BL', 'G', 'W-BR', 'BR']) {
-      await tester.tap(find.byKey(Key('crimper_wire_$pin')));
-      await tester.pump();
-    }
-    await tester.tap(find.byKey(const Key('crimper_crimp_btn')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Straight-Through'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Console'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('LAB PASSED'), findsOneWidget);
-    expect(c.straightCables, startStraight + 2);
-    expect(c.crossCables, startCross + 1);
-    await tester.tap(find.byKey(const Key('field_lab_done_btn')));
-    await tester.pumpAndSettle();
-
-    // 2. 8-Bit Binary Decoder modal
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: ElevatedButton(
-              onPressed: () => showBeginnerFieldLabModal(
-                context: context,
-                controller: c,
-                lab: BeginnerFieldLabSpec.byId('lab_binary_subnet')!,
-              ),
-              child: const Text('OPEN BINARY'),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('OPEN BINARY'));
-    await tester.pumpAndSettle();
-
-    // Build 192 = 128 + 64
-    await tester.tap(find.byKey(const Key('binary_bit_128')));
-    await tester.tap(find.byKey(const Key('binary_bit_64')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('binary_check_btn')));
-    await tester.pumpAndSettle();
-
-    // Build 168 = 128 + 32 + 8
-    await tester.tap(find.byKey(const Key('binary_bit_128')));
-    await tester.tap(find.byKey(const Key('binary_bit_32')));
-    await tester.tap(find.byKey(const Key('binary_bit_8')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('binary_check_btn')));
-    await tester.pumpAndSettle();
-
-    // Pick Broadcast address
-    await tester.tap(find.text('192.168.1.255'));
-    await tester.pumpAndSettle();
-    expect(find.text('LAB PASSED'), findsOneWidget);
-    expect(c.hasConsoleCable, isTrue);
-    expect(c.completedFieldLabs, contains('lab_binary_subnet'));
-  });
-
-  testWidgets('Field Guide FIELD LABS tab launches beginner Port Matcher and marks DONE',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(900, 480);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
-    addTearDown(c.dispose);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: ElevatedButton(
-              onPressed: () => showRackWorkbenchModal(
-                context: context,
-                controller: c,
-              ),
-              child: const Text('OPEN GUIDE'),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('OPEN GUIDE'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('FIELD LABS (0/6)'));
-    await tester.pumpAndSettle();
-    expect(find.text('PORT & SERVICE MATCHER'), findsOneWidget);
-
-    final playBtn = find.byKey(const Key('guide_play_lab_port_gatekeeper'));
-    await tester.scrollUntilVisible(
-      playBtn,
-      120,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(playBtn);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('PORT 80'));
-    await tester.pumpAndSettle();
-    expect(find.text('Try another answer.'), findsOneWidget);
-    expect(find.textContaining('HTTPS=443'), findsNothing);
-
-    for (final port in ['PORT 443', 'PORT 67 / 68', 'PORT 53', 'PORT 22']) {
-      await tester.tap(find.text(port));
+      );
+      await tester.tap(find.text('OPEN CRIMPER'));
       await tester.pumpAndSettle();
-    }
-    expect(find.text('LAB PASSED'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('field_lab_done_btn')));
-    await tester.pumpAndSettle();
 
-    expect(find.text('FIELD LABS (1/6)'), findsOneWidget);
-    expect(c.completedFieldLabs, contains('lab_port_gatekeeper'));
-  });
+      for (final pin in ['W-O', 'O', 'W-G', 'BL', 'W-BL', 'G', 'W-BR', 'BR']) {
+        await tester.tap(find.byKey(Key('crimper_wire_$pin')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const Key('crimper_crimp_btn')));
+      await tester.pumpAndSettle();
 
-  testWidgets('Wi-Fi field lab shows channel names without answer clues', (tester) async {
+      await tester.tap(find.text('Straight-Through'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Console'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('LAB PASSED'), findsOneWidget);
+      expect(c.straightCables, startStraight + 2);
+      expect(c.crossCables, startCross + 1);
+      await tester.tap(find.byKey(const Key('field_lab_done_btn')));
+      await tester.pumpAndSettle();
+
+      // 2. 8-Bit Binary Decoder modal
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => showBeginnerFieldLabModal(
+                  context: context,
+                  controller: c,
+                  lab: BeginnerFieldLabSpec.byId('lab_binary_subnet')!,
+                ),
+                child: const Text('OPEN BINARY'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('OPEN BINARY'));
+      await tester.pumpAndSettle();
+
+      // Build 192 = 128 + 64
+      await tester.tap(find.byKey(const Key('binary_bit_128')));
+      await tester.tap(find.byKey(const Key('binary_bit_64')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('binary_check_btn')));
+      await tester.pumpAndSettle();
+
+      // Build 168 = 128 + 32 + 8
+      await tester.tap(find.byKey(const Key('binary_bit_128')));
+      await tester.tap(find.byKey(const Key('binary_bit_32')));
+      await tester.tap(find.byKey(const Key('binary_bit_8')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('binary_check_btn')));
+      await tester.pumpAndSettle();
+
+      // Pick Broadcast address
+      await tester.tap(find.text('192.168.1.255'));
+      await tester.pumpAndSettle();
+      expect(find.text('LAB PASSED'), findsOneWidget);
+      expect(c.hasConsoleCable, isTrue);
+      expect(c.completedFieldLabs, contains('lab_binary_subnet'));
+    },
+  );
+
+  testWidgets(
+    'Field Guide FIELD LABS tab launches beginner Port Matcher and marks DONE',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(900, 480);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+      addTearDown(c.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () =>
+                    showRackWorkbenchModal(context: context, controller: c),
+                child: const Text('OPEN GUIDE'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('OPEN GUIDE'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('FIELD LABS (0/6)'));
+      await tester.pumpAndSettle();
+      expect(find.text('PORT & SERVICE MATCHER'), findsOneWidget);
+
+      final playBtn = find.byKey(const Key('guide_play_lab_port_gatekeeper'));
+      await tester.scrollUntilVisible(
+        playBtn,
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(playBtn);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('PORT 80'));
+      await tester.pumpAndSettle();
+      expect(find.text('Try another answer.'), findsOneWidget);
+      expect(find.textContaining('HTTPS=443'), findsNothing);
+
+      for (final port in ['PORT 443', 'PORT 67 / 68', 'PORT 53', 'PORT 22']) {
+        await tester.tap(find.text(port));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('LAB PASSED'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('field_lab_done_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('FIELD LABS (1/6)'), findsOneWidget);
+      expect(c.completedFieldLabs, contains('lab_port_gatekeeper'));
+    },
+  );
+
+  testWidgets('Wi-Fi field lab shows channel names without answer clues', (
+    tester,
+  ) async {
     final controller = OroquietaCampaignController();
     addTearDown(controller.dispose);
     await tester.pumpWidget(
@@ -2565,7 +2703,12 @@ void main() {
     await tester.tap(find.text('OPEN FIELD LAB'));
     await tester.pumpAndSettle();
 
-    for (final channel in ['Channel 1', 'Channel 3', 'Channel 6', 'Channel 11']) {
+    for (final channel in [
+      'Channel 1',
+      'Channel 3',
+      'Channel 6',
+      'Channel 11',
+    ]) {
       expect(find.text(channel), findsOneWidget);
     }
     expect(find.textContaining('(CLEAR)'), findsNothing);
@@ -2578,67 +2721,69 @@ void main() {
     expect(find.textContaining('PART 2/2'), findsOneWidget);
   });
 
-  testWidgets('Dialogue bubble taps to proceed and keeps NEXT button inside mobile viewport',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 390);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'Dialogue bubble taps to proceed and keeps NEXT button inside mobile viewport',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 390);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    const pages = [
-      DialoguePage(
-        speakerName: 'KUYA MARCO',
-        speakerRole: 'IT LAB LEAD',
-        portraitAsset: 'assets/images/portraits/marco.png',
-        text: 'First line of a tall anchored dialogue box near the top.',
-      ),
-      DialoguePage(
-        speakerName: 'KUYA MARCO',
-        speakerRole: 'IT LAB LEAD',
-        portraitAsset: 'assets/images/portraits/marco.png',
-        text: 'Second line closes when you tap the bubble.',
-      ),
-    ];
+      const pages = [
+        DialoguePage(
+          speakerName: 'KUYA MARCO',
+          speakerRole: 'IT LAB LEAD',
+          portraitAsset: 'assets/images/portraits/marco.png',
+          text: 'First line of a tall anchored dialogue box near the top.',
+        ),
+        DialoguePage(
+          speakerName: 'KUYA MARCO',
+          speakerRole: 'IT LAB LEAD',
+          portraitAsset: 'assets/images/portraits/marco.png',
+          text: 'Second line closes when you tap the bubble.',
+        ),
+      ];
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: ElevatedButton(
-              onPressed: () => showCampaignDialogueModal(
-                context: context,
-                pages: pages,
-                anchorForSpeaker: (_) => const Offset(400, 140),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => showCampaignDialogueModal(
+                  context: context,
+                  pages: pages,
+                  anchorForSpeaker: (_) => const Offset(400, 140),
+                ),
+                child: const Text('OPEN DIALOGUE'),
               ),
-              child: const Text('OPEN DIALOGUE'),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('OPEN DIALOGUE'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('OPEN DIALOGUE'));
+      await tester.pumpAndSettle();
 
-    // NEXT button stays inside the 390px viewport even when anchored below a near-top speaker
-    final nextRect = tester.getRect(find.text('NEXT'));
-    expect(nextRect.bottom, lessThanOrEqualTo(390.0));
+      // NEXT button stays inside the 390px viewport even when anchored below a near-top speaker
+      final nextRect = tester.getRect(find.text('NEXT'));
+      expect(nextRect.bottom, lessThanOrEqualTo(390.0));
 
-    // Tapping the dialogue bubble advances from page 1 to page 2
-    await tester.tap(find.byKey(const Key('dialogue_bubble_tap_area')));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Second line closes when you tap the bubble.'),
-      findsOneWidget,
-    );
+      // Tapping the dialogue bubble advances from page 1 to page 2
+      await tester.tap(find.byKey(const Key('dialogue_bubble_tap_area')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Second line closes when you tap the bubble.'),
+        findsOneWidget,
+      );
 
-    // Tapping the dialogue bubble on the last page closes it
-    await tester.tap(find.byKey(const Key('dialogue_bubble_tap_area')));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Second line closes when you tap the bubble.'),
-      findsNothing,
-    );
-  });
+      // Tapping the dialogue bubble on the last page closes it
+      await tester.tap(find.byKey(const Key('dialogue_bubble_tap_area')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Second line closes when you tap the bubble.'),
+        findsNothing,
+      );
+    },
+  );
 
   test('Main story rack and workstation tasks only unlock in the target mission room', () {
     final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
@@ -2673,10 +2818,7 @@ void main() {
       c.storyTaskBlockReasonForCurrentRoom(),
       contains('Wrong room for Ch.1 rack!'),
     );
-    expect(
-      c.storyTaskBlockReasonForCurrentRoom(),
-      contains('IT Server Room'),
-    );
+    expect(c.storyTaskBlockReasonForCurrentRoom(), contains('IT Server Room'));
 
     // Entering the target mission room unlocks the rack task, while another room's rack stays blocked
     c.transitionToMap(
@@ -2719,41 +2861,41 @@ void main() {
     expect(c.storyTaskBlockReasonForCurrentRoom(), isNull);
   });
 
-  testWidgets('Continuing from a saved slot resumes directly without auto Marco dialogue',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'Continuing from a saved slot resumes directly without auto Marco dialogue',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    const saved = CampaignSaveSlot(
-      slotId: 1,
-      chapterIndex: 0,
-      chapterTitle: 'CH.1: FIRST LIGHT IN BSIT',
-      buildingName: 'IT Server Room (1F-R1)',
-      mapFolder: 'rooms/it_server_room',
-      playerCol: 1.6,
-      playerRow: 1.6,
-      hasSpareRouter: false,
-      straightCables: 4,
-      crossCables: 3,
-      hasConsoleCable: true,
-      questPhaseName: 'inProgress',
-      savedAtLabel: '2026-12-03 21:30',
-    );
+      const saved = CampaignSaveSlot(
+        slotId: 1,
+        chapterIndex: 0,
+        chapterTitle: 'CH.1: FIRST LIGHT IN BSIT',
+        buildingName: 'IT Server Room (1F-R1)',
+        mapFolder: 'rooms/it_server_room',
+        playerCol: 1.6,
+        playerRow: 1.6,
+        hasSpareRouter: false,
+        straightCables: 4,
+        crossCables: 3,
+        hasConsoleCable: true,
+        questPhaseName: 'inProgress',
+        savedAtLabel: '2026-12-03 21:30',
+      );
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: IsometricCampusScreen(initialSave: saved),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpWidget(
+        const MaterialApp(home: IsometricCampusScreen(initialSave: saved)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.byKey(const Key('dialogue_bubble_tap_area')), findsNothing);
-    expect(find.text('Enter Tutorial'), findsNothing);
-    expect(find.text('ENGR. MARCO DELA CRUZ'), findsNothing);
-    expect(find.byKey(const Key('hud_exit_btn')), findsOneWidget);
-  });
+      expect(find.byKey(const Key('dialogue_bubble_tap_area')), findsNothing);
+      expect(find.text('Enter Tutorial'), findsNothing);
+      expect(find.text('ENGR. MARCO DELA CRUZ'), findsNothing);
+      expect(find.byKey(const Key('hud_exit_btn')), findsOneWidget);
+    },
+  );
 
   test('Each NPC always speaks their own dialogue and portrait', () {
     final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
@@ -2793,14 +2935,21 @@ void main() {
     final campaign = OroquietaCampaignController()..saveProgress(1);
     addTearDown(campaign.dispose);
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: Builder(builder: (context) {
-        return TextButton(
-          onPressed: () => showSaveSlotsModal(context: context, isSaveMode: false),
-          child: const Text('Open saves'),
-        );
-      })),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              return TextButton(
+                onPressed: () =>
+                    showSaveSlotsModal(context: context, isSaveMode: false),
+                child: const Text('Open saves'),
+              );
+            },
+          ),
+        ),
+      ),
+    );
     await tester.tap(find.text('Open saves'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('DEL').first);
@@ -2844,111 +2993,132 @@ void main() {
     );
   });
 
-  testWidgets('Lesson-first pacing, visual example cards, quiz retry, and save backfill work', (tester) async {
-    tester.view.physicalSize = const Size(800, 400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Lesson-first pacing, visual example cards, quiz retry, and save backfill work',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
-    addTearDown(c.dispose);
+      final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+      addTearDown(c.dispose);
 
-    // Strict 1-by-1 order in Chapter 1
-    expect(c.isRoomLessonUnlocked('it_help_desk'), isTrue);
-    expect(c.isRoomLessonUnlocked('it_computer_lab1'), isFalse);
-    expect(c.isRoomLessonUnlocked('it_server_room'), isFalse);
-    expect(c.areCurrentChapterLessonsComplete, isFalse);
+      // Strict 1-by-1 order in Chapter 1
+      expect(c.isRoomLessonUnlocked('it_help_desk'), isTrue);
+      expect(c.isRoomLessonUnlocked('it_computer_lab1'), isFalse);
+      expect(c.isRoomLessonUnlocked('it_server_room'), isFalse);
+      expect(c.areCurrentChapterLessonsComplete, isFalse);
 
-    c.completeRoomLesson('it_help_desk');
-    expect(c.isRoomLessonUnlocked('it_computer_lab1'), isTrue);
-    expect(c.isRoomLessonUnlocked('it_server_room'), isFalse);
+      c.completeRoomLesson('it_help_desk');
+      expect(c.isRoomLessonUnlocked('it_computer_lab1'), isTrue);
+      expect(c.isRoomLessonUnlocked('it_server_room'), isFalse);
 
-    c.completeRoomLesson('it_computer_lab1');
-    expect(c.isRoomLessonUnlocked('it_server_room'), isTrue);
+      c.completeRoomLesson('it_computer_lab1');
+      expect(c.isRoomLessonUnlocked('it_server_room'), isTrue);
 
-    c.completeRoomLesson('it_server_room');
-    expect(c.areCurrentChapterLessonsComplete, isTrue);
+      c.completeRoomLesson('it_server_room');
+      expect(c.areCurrentChapterLessonsComplete, isTrue);
 
-    // Visual Example Card + wrong-answer explanation + retry inside floating dialogue bubble
-    final pages = CampaignStoryData.roomStoryMap['it_help_desk']!.dialoguePages;
-    String? result;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => ElevatedButton(
-              onPressed: () async {
-                result = await showCampaignDialogueModal(
-                  context: context,
-                  pages: pages,
-                );
-              },
-              child: const Text('OPEN LESSON'),
+      // Visual Example Card + wrong-answer explanation + retry inside floating dialogue bubble
+      final pages =
+          CampaignStoryData.roomStoryMap['it_help_desk']!.dialoguePages;
+      String? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  result = await showCampaignDialogueModal(
+                    context: context,
+                    pages: pages,
+                  );
+                },
+                child: const Text('OPEN LESSON'),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('OPEN LESSON'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('OPEN LESSON'));
+      await tester.pumpAndSettle();
 
-    // Page 1: plain-English story & "What is it?" intro -> NEXT to Page 2
-    await tester.tap(find.text('NEXT'));
-    await tester.pumpAndSettle();
+      // Page 1: plain-English story & "What is it?" intro -> NEXT to Page 2
+      await tester.tap(find.text('NEXT'));
+      await tester.pumpAndSettle();
 
-    // Page 2: Visual Example Card + realistic diagram
-    expect(find.byKey(const Key('dialogue_example_card')), findsOneWidget);
-    expect(find.byKey(const Key('dialogue_realistic_visual')), findsOneWidget);
-    expect(find.text('EXAMPLE · DEVICE ROLES'), findsOneWidget);
+      // Page 2: Visual Example Card + realistic diagram
+      expect(find.byKey(const Key('dialogue_example_card')), findsOneWidget);
+      expect(
+        find.byKey(const Key('dialogue_realistic_visual')),
+        findsOneWidget,
+      );
+      expect(find.text('EXAMPLE · DEVICE ROLES'), findsOneWidget);
 
-    await tester.tap(find.text('NEXT'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('NEXT'));
+      await tester.pumpAndSettle();
 
-    // Page 3: Quiz options must use uniform A./B./C. markers (no highlighted right answer)
-    expect(find.text('A.'), findsOneWidget);
-    expect(find.text('B.'), findsOneWidget);
-    expect(find.text('C.'), findsOneWidget);
-    expect(find.byKey(const Key('dialogue_example_card')), findsNothing);
-    expect(find.textContaining(RegExp(r'^\? ')), findsNothing);
-    final options = pages.last.choices.map((choice) =>
-        tester.widget<Text>(find.text(choice.label)));
-    expect(options.map((option) => option.style).toSet(), hasLength(1));
-    expect(options.every((option) => option.textSpan == null), isTrue);
+      // Page 3: Quiz options must use uniform A./B./C. markers (no highlighted right answer)
+      expect(find.text('A.'), findsOneWidget);
+      expect(find.text('B.'), findsOneWidget);
+      expect(find.text('C.'), findsOneWidget);
+      expect(find.byKey(const Key('dialogue_example_card')), findsNothing);
+      expect(find.textContaining(RegExp(r'^\? ')), findsNothing);
+      final options = pages.last.choices.map(
+        (choice) => tester.widget<Text>(find.text(choice.label)),
+      );
+      expect(options.map((option) => option.style).toSet(), hasLength(1));
+      expect(options.every((option) => option.textSpan == null), isTrue);
 
-    await tester.tap(find.text(pages.last.choices.first.label));
-    await tester.pumpAndSettle();
-    expect(find.text('Try another answer.'), findsOneWidget);
-    expect(find.textContaining('Routers separate different networks'), findsNothing);
+      await tester.tap(find.text(pages.last.choices.first.label));
+      await tester.pumpAndSettle();
+      expect(find.text('Try another answer.'), findsOneWidget);
+      expect(
+        find.textContaining('Routers separate different networks'),
+        findsNothing,
+      );
 
-    await tester.tap(find.text('BACK TO CHOICES'));
-    await tester.pumpAndSettle();
-    expect(find.text('A.'), findsOneWidget);
+      await tester.tap(find.text('BACK TO CHOICES'));
+      await tester.pumpAndSettle();
+      expect(find.text('A.'), findsOneWidget);
 
-    // Tap right choice -> advances and finishes
-    await tester.tap(find.text(pages.last.choices[1].label));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('CONTINUE'));
-    await tester.pumpAndSettle();
-    expect(result, contains('A Switch'));
+      // Tap right choice -> advances and finishes
+      await tester.tap(find.text(pages.last.choices[1].label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('CONTINUE'));
+      await tester.pumpAndSettle();
+      expect(result, contains('A Switch'));
 
-    // Older save slot without completedRoomLessons backfills completed chapters
-    final legacySave = const CampaignSaveSlot(
-      slotId: 2,
-      chapterIndex: 2,
-      chapterTitle: 'CH.3: COLD CHAIN',
-      buildingName: 'BFPT',
-      playerCol: 10,
-      playerRow: 10,
-      hasSpareRouter: false,
-      straightCables: 2,
-      crossCables: 0,
-      hasConsoleCable: true,
-      savedAtLabel: '2026-12-04 09:00',
-    );
-    final loaded = OroquietaCampaignController(initialSave: legacySave);
-    addTearDown(loaded.dispose);
-    expect(loaded.completedRoomLessons, containsAll(['it_help_desk', 'it_computer_lab1', 'it_server_room', 'it_model_room', 'it_console_room', 'it_noc_office']));
-    expect(loaded.nextLessonRoomSlug, 'bfpt_cold_entrance');
-  });
+      // Older save slot without completedRoomLessons backfills completed chapters
+      final legacySave = const CampaignSaveSlot(
+        slotId: 2,
+        chapterIndex: 2,
+        chapterTitle: 'CH.3: COLD CHAIN',
+        buildingName: 'BFPT',
+        playerCol: 10,
+        playerRow: 10,
+        hasSpareRouter: false,
+        straightCables: 2,
+        crossCables: 0,
+        hasConsoleCable: true,
+        savedAtLabel: '2026-12-04 09:00',
+      );
+      final loaded = OroquietaCampaignController(initialSave: legacySave);
+      addTearDown(loaded.dispose);
+      expect(
+        loaded.completedRoomLessons,
+        containsAll([
+          'it_help_desk',
+          'it_computer_lab1',
+          'it_server_room',
+          'it_model_room',
+          'it_console_room',
+          'it_noc_office',
+        ]),
+      );
+      expect(loaded.nextLessonRoomSlug, 'bfpt_cold_entrance');
+    },
+  );
 }

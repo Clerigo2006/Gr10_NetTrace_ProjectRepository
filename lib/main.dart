@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ import 'package:nettrace_development/login_page.dart';
 import 'package:nettrace_development/main_menu.dart';
 import 'package:nettrace_development/sandbox/sandbox_screen.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
+import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 
@@ -40,6 +43,7 @@ Future<void> main() async {
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]).then((_) {
+    unawaited(GameAudioService.instance.initialize());
     runApp(const MyApp());
   });
 }

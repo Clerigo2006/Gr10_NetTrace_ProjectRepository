@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -8,6 +10,9 @@ plugins {
 }
 
 android {
+    buildFeatures {
+        resValues = true
+    }
     namespace = "com.example.nettrace_development"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -18,6 +23,10 @@ android {
     }
 
     defaultConfig {
+        val facebookConfig = Properties().apply {
+            rootProject.file("../assets/config/facebook.xcconfig").inputStream().use { load(it) }
+        }
+        resValue("string", "facebook_client_token", facebookConfig.getProperty("FACEBOOK_CLIENT_TOKEN", "").trim())
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.nettrace_development"
         // You can update the following values to match your application needs.

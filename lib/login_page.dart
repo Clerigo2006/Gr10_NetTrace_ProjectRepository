@@ -23,13 +23,17 @@ class _LoginPageState extends State<LoginPage> {
   ) async {
     if (_activeProvider != null) return;
     setState(() => _activeProvider = provider);
-    final result = await signInFn();
+    late final AuthResult result;
+    try {
+      result = await signInFn();
+    } catch (_) {
+      result = const AuthResult(success: false, errorMessage: 'Could not finish signing in. Try again.');
+    }
     if (!mounted) return;
     setState(() => _activeProvider = null);
 
     if (result.success) {
-      final hasName = (result.user?.displayName ?? '').trim().isNotEmpty;
-      if (result.hasRestoredProfile || hasName) {
+      if (result.hasRestoredProfile) {
         Navigator.of(context)
             .pushNamedAndRemoveUntil('/main-menu', (route) => false);
       } else {
@@ -132,7 +136,7 @@ class _LoginPageState extends State<LoginPage> {
                                 variant: PixelButtonVariant.primary,
                                 badgeText: 'G',
                                 width: double.infinity,
-                                onTap: () => _handleSocialSignIn(
+                                onTap: _activeProvider != null ? null : () => _handleSocialSignIn(
                                   'google',
                                   AuthService.instance.signInWithGoogle,
                                 ),
@@ -149,7 +153,7 @@ class _LoginPageState extends State<LoginPage> {
                                     : 'CONTINUE WITH FACEBOOK',
                                 badgeText: 'F',
                                 width: double.infinity,
-                                onTap: () => _handleSocialSignIn(
+                                onTap: _activeProvider != null ? null : () => _handleSocialSignIn(
                                   'facebook',
                                   AuthService.instance.signInWithFacebook,
                                 ),
@@ -164,7 +168,8 @@ class _LoginPageState extends State<LoginPage> {
                                 label: 'PLAY OFFLINE',
                                 variant: PixelButtonVariant.secondary,
                                 width: double.infinity,
-                                onTap: () async {
+                                onTap: _activeProvider != null ? null : () async {
+                                  setState(() => _activeProvider = 'offline');
                                   NetTraceAppState.instance.signInAsGuest();
                                   await PlayerDatabaseService.instance
                                       .loadGuestState();

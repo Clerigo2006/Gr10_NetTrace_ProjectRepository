@@ -16,6 +16,14 @@ For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
 
+## Player sign-in
+
+Use either provider button to create an account or return to a saved profile. New players choose a nickname on the profile screen.
+
+On Android and iOS, Facebook sign-in uses Firebase's native OAuth flow. Enable Facebook in Firebase Authentication and store the Meta app ID and app secret there. Add Firebase's OAuth redirect URI to the Facebook Login settings in Meta app `2723728818059826`.
+
+For browser builds, serve the game on a Firebase Authentication authorized domain. Allow the Firebase callback `https://nettrace-database-flutter.firebaseapp.com/__/auth/handler` in the Meta app's Facebook Login settings. For native desktop Facebook sign-in, the desktop SDK uses `https://www.facebook.com/connect/login_success.html`.
+
 ## Classroom tasks
 
 Sign in and open **Instructor Mode** to create a classroom and copy its class code. Publish a task with up to five multiple-choice questions. Open **View scores** on a task to see who accepted it and each submitted score.

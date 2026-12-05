@@ -3326,6 +3326,7 @@ class OroquietaCampaignController extends ChangeNotifier {
     if (enforceNpcQuestLoop && !isCampaignCompleted) {
       questPhase = ChapterQuestPhase.awaitingAccept;
     }
+    saveProgress();
     notifyListeners();
     return badge;
   }

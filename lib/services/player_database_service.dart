@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum PlayerSyncStatus { idle, syncing, cloudSynced, localOnly, error }
+
 abstract class CloudUserStore {
   Future<Map<String, dynamic>?> readUserDoc(String uid);
   Future<void> writeUserDoc(String uid, Map<String, dynamic> data);
@@ -89,6 +91,9 @@ class PlayerDatabaseService {
   String? _activeUid;
   String? _activeEmail;
   String? _activeProvider;
+  final ValueNotifier<PlayerSyncStatus> syncStatus = ValueNotifier(
+    PlayerSyncStatus.idle,
+  );
 
   String? get activeUid => _activeUid;
 
@@ -108,6 +113,7 @@ class PlayerDatabaseService {
     _activeUid = null;
     _activeEmail = null;
     _activeProvider = null;
+    syncStatus.value = PlayerSyncStatus.idle;
     NetTraceAppState.instance.onPersistRequested = null;
   }
 
@@ -152,7 +158,8 @@ class PlayerDatabaseService {
     Map<String, dynamic>? cloudData;
     try {
       cloudData = await _cloudStore.readUserDoc(uid);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Cloud profile read failed: $error\n$stackTrace');
       cloudData = null;
     }
 
@@ -178,6 +185,8 @@ class PlayerDatabaseService {
     // If local had newer offline slots or cloud doc didn't exist yet, sync up.
     if (cloudData == null || localData != null) {
       await syncCurrentState();
+    } else {
+      syncStatus.value = PlayerSyncStatus.cloudSynced;
     }
 
     final app = NetTraceAppState.instance;
@@ -187,6 +196,7 @@ class PlayerDatabaseService {
   }
 
   Future<void> syncCurrentState() async {
+    syncStatus.value = PlayerSyncStatus.syncing;
     final now = DateTime.now().millisecondsSinceEpoch;
     _lastSnapshotTime = now > _lastSnapshotTime ? now : _lastSnapshotTime + 1;
     final snapshot = {
@@ -197,11 +207,14 @@ class PlayerDatabaseService {
     final email = _activeEmail;
     final provider = _activeProvider;
     if (uid == null || NetTraceAppState.instance.isGuest) {
-      await _writeLocalCache(_guestCacheKey, snapshot);
+      final saved = await _writeLocalCache(_guestCacheKey, snapshot);
+      syncStatus.value = saved
+          ? PlayerSyncStatus.localOnly
+          : PlayerSyncStatus.error;
       return;
     }
 
-    await _writeLocalCache(_userCacheKey(uid), snapshot);
+    final localSaved = await _writeLocalCache(_userCacheKey(uid), snapshot);
 
     final payload = <String, dynamic>{
       ...snapshot,
@@ -212,8 +225,12 @@ class PlayerDatabaseService {
 
     try {
       await _cloudStore.writeUserDoc(uid, payload);
-    } catch (_) {
-      // Local cache preserves progress offline until the next online sync.
+      syncStatus.value = PlayerSyncStatus.cloudSynced;
+    } catch (error, stackTrace) {
+      debugPrint('Cloud profile write failed: $error\n$stackTrace');
+      syncStatus.value = localSaved
+          ? PlayerSyncStatus.localOnly
+          : PlayerSyncStatus.error;
     }
   }
 
@@ -221,6 +238,7 @@ class PlayerDatabaseService {
     _activeUid = null;
     _activeEmail = null;
     _activeProvider = null;
+    syncStatus.value = PlayerSyncStatus.idle;
   }
 
   Map<String, dynamic> _mergeSnapshots({
@@ -239,20 +257,11 @@ class PlayerDatabaseService {
       localData?['saveSlots'],
     );
 
-    // Seed profile from OAuth displayName when no saved nickname exists yet.
-    final currentNick = (base['nickname'] as String?)?.trim() ?? '';
     final cleanDisplay = (displayName ?? '').trim();
-    if (currentNick.isEmpty || currentNick.toUpperCase() == 'GUEST') {
-      if (cleanDisplay.isNotEmpty) {
-        base['fullName'] = cleanDisplay;
-        base['nickname'] = cleanDisplay.split(' ').first.toUpperCase();
-        base['isGuest'] = false;
-      } else {
-        base['isGuest'] = false;
-      }
-    } else {
-      base['isGuest'] = false;
+    if (cleanDisplay.isNotEmpty && (base['fullName'] as String? ?? '').trim().isEmpty) {
+      base['fullName'] = cleanDisplay;
     }
+    base['isGuest'] = false;
 
     return base;
   }
@@ -270,10 +279,14 @@ class PlayerDatabaseService {
     return null;
   }
 
-  Future<void> _writeLocalCache(String key, Map<String, dynamic> data) async {
+  Future<bool> _writeLocalCache(String key, Map<String, dynamic> data) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(key, jsonEncode(data));
-    } catch (_) {}
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Local profile write failed: $error\n$stackTrace');
+      return false;
+    }
   }
 }

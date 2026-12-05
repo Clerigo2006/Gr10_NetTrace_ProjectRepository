@@ -2375,13 +2375,17 @@ class _SaveSlotsDialog extends StatelessWidget {
           builder: (dialogContext) => AlertDialog(
             title: Text('$action save in Slot $slotId?'),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel'),
+              GamePressFeedback(
+                child: TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancel'),
+                ),
               ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(action),
+              GamePressFeedback(
+                child: FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: Text(action),
+                ),
               ),
             ],
           ),

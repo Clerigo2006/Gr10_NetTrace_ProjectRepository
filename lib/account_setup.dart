@@ -25,7 +25,8 @@ class _AccountSetupState extends State<AccountSetup> {
   @override
   void initState() {
     super.initState();
-    _fullNameController = TextEditingController();
+    final name = NetTraceAppState.instance.fullName;
+    _fullNameController = TextEditingController(text: name == 'Guest Student' ? '' : name);
     _nicknameController = TextEditingController();
   }
 
