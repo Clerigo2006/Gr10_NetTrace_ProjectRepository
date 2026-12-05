@@ -3,6 +3,8 @@ import 'package:nettrace_development/sandbox/cisco_canvas_painter.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 enum SandboxToolMode {
   select,
@@ -148,7 +150,7 @@ class _SandboxScreenState extends State<SandboxScreen>
       return null;
     }
 
-    return showDialog<String>(
+    return showGameDialog<String>(
       context: context,
       barrierColor: Colors.black54,
       builder: (ctx) {
@@ -300,7 +302,10 @@ class _SandboxScreenState extends State<SandboxScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // ── Top Packet Tracer Mobile Toolbar ──
-            _buildTopToolbar(),
+            GameEntrance(
+              from: const Offset(0, -16),
+              child: _buildTopToolbar(),
+            ),
 
             // ── Main Interactive Topology Canvas ──
             Expanded(
@@ -381,7 +386,10 @@ class _SandboxScreenState extends State<SandboxScreen>
             ),
 
             // ── Bottom Collapsible Device & Cable Picker ──
-            if (_showDrawer) _buildBottomPicker(),
+            GameDrawer(
+              open: _showDrawer,
+              child: GameEntrance(order: 2, child: _buildBottomPicker()),
+            ),
           ],
         ),
       ),
@@ -713,9 +721,13 @@ class _SandboxScreenState extends State<SandboxScreen>
 
           // Scrollable Tray Items
           Expanded(
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: _buildTrayItems(),
+            child: GameContentTransition(
+              selection: _drawerCategory,
+              child: ListView(
+                key: PageStorageKey(_drawerCategory),
+                scrollDirection: Axis.horizontal,
+                children: _buildTrayItems(),
+              ),
             ),
           ),
         ],
@@ -800,8 +812,7 @@ class _ToolbarButton extends StatelessWidget {
         ? (danger ? const Color(0xFF450A0A) : const Color(0xFF1E293B))
         : const Color(0xFF141C2E);
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         height: 28,
@@ -852,8 +863,7 @@ class _CategoryTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -896,8 +906,7 @@ class _TraySpriteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: GamePressable(
         onTap: onTap,
         child: Container(
           width: 96,

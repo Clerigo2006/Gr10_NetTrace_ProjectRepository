@@ -82,22 +82,8 @@ def draw_pixel_cloud(draw: ImageDraw.ImageDraw, cx: int, cy: int, w: int, color)
 
 
 def build_white_room_boot() -> Image.Image:
-    w, h = 480, 270
-    scene = Image.new("RGBA", (w, h), (244, 248, 252, 255))
-    d = ImageDraw.Draw(scene)
-
-    # Subtle cyan holographic grid lines behind the White Room chamber
-    for x in range(0, w, 24):
-        d.line([(x, 0), (x, h)], fill=(212, 234, 247, 190), width=1)
-    for y in range(0, h, 24):
-        d.line([(0, y), (w, y)], fill=(212, 234, 247, 190), width=1)
-
     room = composite_room("tutorial_white_room")
-    crop_box = (110, 90, 825, 515)
-    cropped = room.crop(crop_box)
-    scaled = cropped.resize((440, 262), Image.Resampling.NEAREST)
-    scene.alpha_composite(scaled, (20, 4))
-    return scene.resize((960, 540), Image.Resampling.NEAREST)
+    return room.crop((78, 84, 858, 523)).resize((960, 540), Image.Resampling.NEAREST)
 
 
 def build_bfpt_alarm() -> Image.Image:

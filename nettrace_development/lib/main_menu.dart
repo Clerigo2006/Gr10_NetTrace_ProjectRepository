@@ -6,12 +6,11 @@ import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/game_button.dart';
 import 'package:nettrace_development/widget/nettrace_branding.dart';
 import 'package:nettrace_development/widget/top_bar_modals.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 class MainMenu extends StatefulWidget {
-  const MainMenu({
-    super.key,
-    this.hasSavedProgress,
-  });
+  const MainMenu({super.key, this.hasSavedProgress});
 
   final bool? hasSavedProgress;
 
@@ -56,21 +55,6 @@ class _MainMenuState extends State<MainMenu> {
     }
   }
 
-  void _showStatus(String label) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(milliseconds: 1400),
-          width: 300,
-          content: Text(
-            '$label: IN DEVELOPMENT',
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
-  }
-
   Future<void> _openLoadGameModal() async {
     final chosen = await showSaveSlotsModal(
       context: context,
@@ -87,18 +71,25 @@ class _MainMenuState extends State<MainMenu> {
     final double screenWidth = screenSize.width;
     final state = NetTraceAppState.instance;
 
-    final double leftPadding =
-        (screenWidth * (52.0 / 991.0)).clamp(20.0, 68.0);
-    final double buttonIndent =
-        (screenWidth * (14.0 / 991.0)).clamp(6.0, 14.0);
-    final double rightPadding =
-        (screenWidth * (28.0 / 991.0)).clamp(14.0, 32.0);
-    final double menuButtonWidth =
-        (screenWidth * (250.0 / 991.0)).clamp(210.0, 255.0);
-    final double logoIconSize =
-        (screenWidth * (54.0 / 991.0)).clamp(42.0, 54.0);
-    final double wordmarkHeight =
-        (screenWidth * (28.0 / 991.0)).clamp(22.0, 28.0);
+    final double leftPadding = (screenWidth * (52.0 / 991.0)).clamp(20.0, 68.0);
+    final double buttonIndent = (screenWidth * (14.0 / 991.0)).clamp(6.0, 14.0);
+    final double rightPadding = (screenWidth * (28.0 / 991.0)).clamp(
+      14.0,
+      32.0,
+    );
+    final double menuButtonWidth = (screenWidth * (250.0 / 991.0)).clamp(
+      210.0,
+      255.0,
+    );
+    final double menuButtonHeight = menuButtonWidth * (52.0 / 300.0);
+    final double logoIconSize = (screenWidth * (54.0 / 991.0)).clamp(
+      42.0,
+      54.0,
+    );
+    final double wordmarkHeight = (screenWidth * (28.0 / 991.0)).clamp(
+      22.0,
+      28.0,
+    );
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -127,9 +118,12 @@ class _MainMenuState extends State<MainMenu> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          NetTraceBranding.horizontal(
-                            iconSize: logoIconSize,
-                            wordmarkHeight: wordmarkHeight,
+                          GameEntrance(
+                            from: const Offset(-20, 0),
+                            child: NetTraceBranding.horizontal(
+                              iconSize: logoIconSize,
+                              wordmarkHeight: wordmarkHeight,
+                            ),
                           ),
                           const SizedBox(height: 12),
                           Expanded(
@@ -145,87 +139,99 @@ class _MainMenuState extends State<MainMenu> {
                                         CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      GameButton(
-                                        defaultAsset: hasSave
-                                            ? 'assets/buttons_icon/start_game_buttons/startGame_default.png'
-                                            : 'assets/buttons_icon/start_game_buttons/startGame_hovered.png',
-                                        hoveredAsset:
-                                            'assets/buttons_icon/start_game_buttons/startGame_hovered.png',
-                                        pressedAsset:
-                                            'assets/buttons_icon/start_game_buttons/startGame_pressed.png',
-                                        width: menuButtonWidth,
-                                        scaleOnHover: 1.02,
-                                        scaleOnPress: 0.97,
-                                        semanticLabel: 'Start Game',
-                                        onTap: () => Navigator.of(context)
-                                            .pushNamed('/campaign'),
+                                      GameEntrance(
+                                        from: const Offset(-23, 0),
+                                        order: 1,
+                                        child: GameButton(
+                                          defaultAsset: hasSave
+                                              ? 'assets/buttons_icon/start_game_buttons/startGame_default.png'
+                                              : 'assets/buttons_icon/start_game_buttons/startGame_hovered.png',
+                                          hoveredAsset: 'assets/buttons_icon/start_game_buttons/startGame_hovered.png',
+                                          pressedAsset: 'assets/buttons_icon/start_game_buttons/startGame_pressed.png',
+                                          width: menuButtonWidth,
+                                          height: menuButtonHeight,
+                                          scaleOnHover: 1.02,
+                                          scaleOnPress: 0.97,
+                                          semanticLabel: 'Start Game',
+                                          onTap: () =>
+                                              Navigator.of(context)
+                                                  .pushNamed('/campaign'),
+                                        ),
                                       ),
                                       const SizedBox(height: 8),
-                                      GameButton(
-                                        defaultAsset:
-                                            'assets/buttons_icon/continue_buttons/continue_default.png',
-                                        hoveredAsset:
-                                            'assets/buttons_icon/continue_buttons/continue_default.png',
-                                        pressedAsset:
-                                            'assets/buttons_icon/continue_buttons/continue_pressed.png',
-                                        width: menuButtonWidth,
-                                        scaleOnHover: 1.02,
-                                        scaleOnPress: 0.97,
-                                        semanticLabel: 'Continue Game',
-                                        onTap: hasSave
-                                            ? () => Navigator.of(context)
-                                                .pushNamed(
-                                                  '/campaign',
-                                                  arguments:
-                                                      state.latestSaveSlot,
-                                                )
-                                            : null,
+                                      GameEntrance(
+                                        from: const Offset(-23, 0),
+                                        order: 2,
+                                        child: GameButton(
+                                          defaultAsset: 'assets/buttons_icon/continue_buttons/continue_default.png',
+                                          hoveredAsset: 'assets/buttons_icon/continue_buttons/continue_default.png',
+                                          pressedAsset: 'assets/buttons_icon/continue_buttons/continue_pressed.png',
+                                          width: menuButtonWidth,
+                                          height: menuButtonHeight,
+                                          scaleOnHover: 1.02,
+                                          scaleOnPress: 0.97,
+                                          semanticLabel: 'Continue Game',
+                                          onTap: hasSave
+                                              ? () => Navigator.of(context)
+                                                    .pushNamed(
+                                                      '/campaign',
+                                                      arguments:
+                                                          state.latestSaveSlot,
+                                                    )
+                                              : null,
+                                        ),
                                       ),
                                       const SizedBox(height: 8),
-                                      GameButton(
-                                        defaultAsset:
-                                            'assets/buttons_icon/load_game_buttons/loadGame_default.png',
-                                        hoveredAsset:
-                                            'assets/buttons_icon/load_game_buttons/loadGame_hovered.png',
-                                        pressedAsset:
-                                            'assets/buttons_icon/load_game_buttons/loadGame_pressed.png',
-                                        width: menuButtonWidth,
-                                        scaleOnHover: 1.02,
-                                        scaleOnPress: 0.97,
-                                        semanticLabel: 'Load Game',
-                                        onTap: hasSave
-                                            ? _openLoadGameModal
-                                            : null,
+                                      GameEntrance(
+                                        from: const Offset(-23, 0),
+                                        order: 3,
+                                        child: GameButton(
+                                          defaultAsset: 'assets/buttons_icon/load_game_buttons/loadGame_default.png',
+                                          hoveredAsset: 'assets/buttons_icon/load_game_buttons/loadGame_hovered.png',
+                                          pressedAsset: 'assets/buttons_icon/load_game_buttons/loadGame_pressed.png',
+                                          width: menuButtonWidth,
+                                          height: menuButtonHeight,
+                                          scaleOnHover: 1.02,
+                                          scaleOnPress: 0.97,
+                                          semanticLabel: 'Load Game',
+                                          onTap: hasSave
+                                              ? _openLoadGameModal
+                                              : null,
+                                        ),
                                       ),
                                       const SizedBox(height: 8),
-                                      GameButton(
-                                        defaultAsset:
-                                            'assets/buttons_icon/sandbox_buttons/sandbox_default.png',
-                                        hoveredAsset:
-                                            'assets/buttons_icon/sandbox_buttons/sandbox_hovered.png',
-                                        pressedAsset:
-                                            'assets/buttons_icon/sandbox_buttons/sandbox_pressed.png',
-                                        width: menuButtonWidth,
-                                        scaleOnHover: 1.02,
-                                        scaleOnPress: 0.97,
-                                        semanticLabel: 'Sandbox Mode',
-                                        onTap: () => Navigator.of(context)
-                                            .pushNamed('/sandbox'),
+                                      GameEntrance(
+                                        from: const Offset(-23, 0),
+                                        order: 4,
+                                        child: GameButton(
+                                          defaultAsset: 'assets/buttons_icon/sandbox_buttons/sandbox_default.png',
+                                          hoveredAsset: 'assets/buttons_icon/sandbox_buttons/sandbox_hovered.png',
+                                          pressedAsset: 'assets/buttons_icon/sandbox_buttons/sandbox_pressed.png',
+                                          width: menuButtonWidth,
+                                          height: menuButtonHeight,
+                                          scaleOnHover: 1.02,
+                                          scaleOnPress: 0.97,
+                                          semanticLabel: 'Sandbox Mode',
+                                          onTap: () =>
+                                              Navigator.of(context)
+                                                  .pushNamed('/sandbox'),
+                                        ),
                                       ),
                                       const SizedBox(height: 8),
-                                      GameButton(
-                                        defaultAsset:
-                                            'assets/buttons_icon/instructor_mode_buttons/instructorMode_default.png',
-                                        hoveredAsset:
-                                            'assets/buttons_icon/instructor_mode_buttons/instructorMode_hovered.png',
-                                        pressedAsset:
-                                            'assets/buttons_icon/instructor_mode_buttons/instructorMode_pressed.png',
-                                        width: menuButtonWidth,
-                                        scaleOnHover: 1.02,
-                                        scaleOnPress: 0.97,
-                                        semanticLabel: 'Instructor Mode',
-                                        onTap: () =>
-                                            _showStatus('INSTRUCTOR MODE'),
+                                      GameEntrance(
+                                        from: const Offset(-23, 0),
+                                        order: 5,
+                                        child: GameButton(
+                                          defaultAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_default.png',
+                                          hoveredAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_hovered.png',
+                                          pressedAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_pressed.png',
+                                          width: menuButtonWidth,
+                                          height: menuButtonHeight,
+                                          scaleOnHover: 1.02,
+                                          scaleOnPress: 0.97,
+                                          semanticLabel: 'Instructor Mode',
+                                          onTap: () => Navigator.of(context).pushNamed('/instructor'),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -241,8 +247,7 @@ class _MainMenuState extends State<MainMenu> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        GamePressable(
                           onTap: () => showProfileModal(context),
                           child: CustomPaint(
                             painter: const PixelChamferPainter(
@@ -274,46 +279,49 @@ class _MainMenuState extends State<MainMenu> {
                         Expanded(
                           child: Align(
                             alignment: Alignment.centerRight,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerRight,
-                              child: CustomPaint(
-                                painter: PixelChamferPainter(
-                                  fillColor: const Color(0xFF141C2E)
-                                      .withValues(alpha: 0.88),
-                                  borderColor: const Color(0xFF546082),
-                                  notchSize: 4,
-                                  borderWidth: 2,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 10,
+                            child: GameEntrance(
+                              from: const Offset(20, 0),
+                              order: 3,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: CustomPaint(
+                                  painter: PixelChamferPainter(
+                                    fillColor: const Color(0xFF141C2E)
+                                        .withValues(alpha: 0.88),
+                                    borderColor: const Color(0xFF546082),
+                                    notchSize: 4,
+                                    borderWidth: 2,
                                   ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _RightRailIconSlot(
-                                        asset:
-                                            'assets/buttons_icon/header_buttons/notes.png',
-                                        label: 'Notes',
-                                        onTap: () => showNoteModal(context),
-                                      ),
-                                      const _RailDivider(),
-                                      _RightRailIconSlot(
-                                        asset:
-                                            'assets/buttons_icon/header_buttons/profile.png',
-                                        label: 'Profile',
-                                        onTap: () => showProfileModal(context),
-                                      ),
-                                      const _RailDivider(),
-                                      _RightRailIconSlot(
-                                        asset:
-                                            'assets/buttons_icon/header_buttons/settings.png',
-                                        label: 'Settings',
-                                        onTap: () => showSettingsModal(context),
-                                      ),
-                                    ],
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 10,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _RightRailIconSlot(
+                                          asset: 'assets/buttons_icon/header_buttons/notes.png',
+                                          label: 'Notes',
+                                          onTap: () => showNoteModal(context),
+                                        ),
+                                        const _RailDivider(),
+                                        _RightRailIconSlot(
+                                          asset: 'assets/buttons_icon/header_buttons/profile.png',
+                                          label: 'Profile',
+                                          onTap: () =>
+                                              showProfileModal(context),
+                                        ),
+                                        const _RailDivider(),
+                                        _RightRailIconSlot(
+                                          asset: 'assets/buttons_icon/header_buttons/settings.png',
+                                          label: 'Settings',
+                                          onTap: () =>
+                                              showSettingsModal(context),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),

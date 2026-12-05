@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 /// Shared palette constants for campaign HUD widgets.
 class HudPalette {
@@ -16,6 +17,52 @@ class HudPalette {
   static const Color blue = Color(0xFF60A5FA);
   static const Color textPrimary = Color(0xFFF8FAFC);
   static const Color textMuted = Color(0xFF94A3B8);
+}
+
+class CampaignInstructionText extends StatelessWidget {
+  const CampaignInstructionText(
+    this.text, {
+    super.key,
+    required this.style,
+    this.targets = const [],
+    this.accent = HudPalette.blue,
+  });
+
+  final String text;
+  final TextStyle style;
+  final Iterable<String> targets;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final lower = text.toLowerCase();
+    final terms = targets
+        .map((target) => target.toLowerCase())
+        .where((target) => target.isNotEmpty && lower.contains(target))
+        .toSet()
+        .toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    final marked = r'`([^`]+)`';
+    final pattern = RegExp(
+      terms.isEmpty ? marked : '$marked|\\b(?:${terms.map(RegExp.escape).join('|')})\\b',
+      caseSensitive: false,
+    );
+    final highlights = <TextSpan>[];
+    var offset = 0;
+    for (final match in pattern.allMatches(text)) {
+      if (offset < match.start) {
+        highlights.add(TextSpan(text: text.substring(offset, match.start)));
+      }
+      highlights.add(TextSpan(
+        text: match[1] ?? match[0],
+        style: TextStyle(color: accent, fontWeight: FontWeight.w700),
+      ));
+      offset = match.end;
+    }
+    if (highlights.isEmpty) return Text(text, style: style);
+    if (offset < text.length) highlights.add(TextSpan(text: text.substring(offset)));
+    return Text.rich(TextSpan(children: highlights), style: style);
+  }
 }
 
 /// Stepped pixel-bevel panel with drop shadow, top rim highlight, and optional accent bar.
@@ -532,8 +579,7 @@ class PixelIconSquareButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Widget button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final Widget button = GamePressable(
       onTap: onTap,
       child: Stack(
         clipBehavior: Clip.none,

@@ -5,6 +5,7 @@ import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/animated_background.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/nettrace_branding.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -29,10 +30,8 @@ class _LoginPageState extends State<LoginPage> {
     if (result.success) {
       final hasName = (result.user?.displayName ?? '').trim().isNotEmpty;
       if (result.hasRestoredProfile || hasName) {
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          '/main-menu',
-          (route) => false,
-        );
+        Navigator.of(context)
+            .pushNamedAndRemoveUntil('/main-menu', (route) => false);
       } else {
         Navigator.of(context).pushNamed('/account-setup');
       }
@@ -40,9 +39,8 @@ class _LoginPageState extends State<LoginPage> {
     }
 
     if (!result.cancelled && result.errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.errorMessage!)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.errorMessage!)));
     }
   }
 
@@ -62,105 +60,124 @@ class _LoginPageState extends State<LoginPage> {
                 children: [
                   const Flexible(
                     flex: 5,
-                    child: NetTraceBranding.stacked(),
+                    child: GameEntrance(
+                      from: Offset(-26, 0),
+                      child: NetTraceBranding.stacked(),
+                    ),
                   ),
 
                   const SizedBox(width: 20),
 
                   Flexible(
                     flex: 5,
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 340),
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: const Color(0xD90B1220),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: const Color(0xFF334155),
-                          width: 1.3,
+                    child: GameEntrance(
+                      from: const Offset(24, 10),
+                      order: 1,
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 340),
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: const Color(0xD90B1220),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: const Color(0xFF334155),
+                            width: 1.3,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x66000000),
+                              blurRadius: 20,
+                              offset: Offset(0, 8),
+                            ),
+                          ],
                         ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x66000000),
-                            blurRadius: 20,
-                            offset: Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text(
-                                'SIGN UP | SIGN IN',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontFamily: 'Silkscreen',
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.8,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'SIGN UP | SIGN IN',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Silkscreen',
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  width: 64,
+                                  height: 3,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF38BDF8),
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+
+                            GameEntrance(
+                              from: const Offset(12, 0),
+                              order: 2,
+                              child: CyberButton(
+                                label: _activeProvider == 'google'
+                                    ? 'CONNECTING...'
+                                    : 'CONTINUE WITH GOOGLE',
+                                variant: PixelButtonVariant.primary,
+                                badgeText: 'G',
+                                width: double.infinity,
+                                onTap: () => _handleSocialSignIn(
+                                  'google',
+                                  AuthService.instance.signInWithGoogle,
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              Container(
-                                width: 64,
-                                height: 3,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF38BDF8),
-                                  borderRadius: BorderRadius.circular(2),
+                            ),
+                            const SizedBox(height: 12),
+
+                            GameEntrance(
+                              from: const Offset(12, 0),
+                              order: 3,
+                              child: CyberButton(
+                                label: _activeProvider == 'facebook'
+                                    ? 'CONNECTING...'
+                                    : 'CONTINUE WITH FACEBOOK',
+                                badgeText: 'F',
+                                width: double.infinity,
+                                onTap: () => _handleSocialSignIn(
+                                  'facebook',
+                                  AuthService.instance.signInWithFacebook,
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-
-                          CyberButton(
-                            label: _activeProvider == 'google'
-                                ? 'CONNECTING...'
-                                : 'CONTINUE WITH GOOGLE',
-                            variant: PixelButtonVariant.primary,
-                            badgeText: 'G',
-                            width: double.infinity,
-                            onTap: () => _handleSocialSignIn(
-                              'google',
-                              AuthService.instance.signInWithGoogle,
                             ),
-                          ),
-                          const SizedBox(height: 12),
+                            const SizedBox(height: 12),
 
-                          CyberButton(
-                            label: _activeProvider == 'facebook'
-                                ? 'CONNECTING...'
-                                : 'CONTINUE WITH FACEBOOK',
-                            badgeText: 'F',
-                            width: double.infinity,
-                            onTap: () => _handleSocialSignIn(
-                              'facebook',
-                              AuthService.instance.signInWithFacebook,
+                            GameEntrance(
+                              from: const Offset(12, 0),
+                              order: 4,
+                              child: CyberButton(
+                                label: 'PLAY OFFLINE',
+                                variant: PixelButtonVariant.secondary,
+                                width: double.infinity,
+                                onTap: () async {
+                                  NetTraceAppState.instance.signInAsGuest();
+                                  await PlayerDatabaseService.instance
+                                      .loadGuestState();
+                                  if (!context.mounted) return;
+                                  Navigator.of(context).pushNamedAndRemoveUntil(
+                                    '/main-menu',
+                                    (route) => false,
+                                  );
+                                },
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 12),
-
-                          CyberButton(
-                            label: 'PLAY OFFLINE',
-                            variant: PixelButtonVariant.secondary,
-                            width: double.infinity,
-                            onTap: () async {
-                              NetTraceAppState.instance.signInAsGuest();
-                              await PlayerDatabaseService.instance
-                                  .loadGuestState();
-                              if (!context.mounted) return;
-                              Navigator.of(context).pushNamedAndRemoveUntil(
-                                '/main-menu',
-                                (route) => false,
-                              );
-                            },
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

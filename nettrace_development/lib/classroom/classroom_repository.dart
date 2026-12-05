@@ -1,0 +1,268 @@
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:nettrace_development/state/app_state.dart';
+
+class Classroom {
+  const Classroom(this.code, this.name);
+
+  final String code;
+  final String name;
+}
+
+class TaskQuestion {
+  const TaskQuestion(this.prompt, this.options);
+
+  final String prompt;
+  final List<String> options;
+
+  Map<String, Object> toJson() => {'prompt': prompt, 'options': options};
+
+  factory TaskQuestion.fromJson(Map<String, dynamic> data) => TaskQuestion(
+    data['prompt'] as String,
+    List<String>.from(data['options'] as List),
+  );
+}
+
+class ClassroomTask {
+  const ClassroomTask(this.id, this.title, this.instructions, this.questions);
+
+  final String id;
+  final String title;
+  final String instructions;
+  final List<TaskQuestion> questions;
+
+  factory ClassroomTask.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data()!;
+    return ClassroomTask(
+      doc.id,
+      data['title'] as String,
+      data['instructions'] as String,
+      (data['questions'] as List)
+          .map(
+            (question) => TaskQuestion.fromJson(
+              Map<String, dynamic>.from(question as Map),
+            ),
+          )
+          .toList(growable: false),
+    );
+  }
+}
+
+class TaskAttempt {
+  const TaskAttempt(this.playerId, this.nickname, this.answers);
+
+  final String playerId;
+  final String nickname;
+  final List<int>? answers;
+
+  factory TaskAttempt.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data()!;
+    final answers = data['answers'] as List?;
+    return TaskAttempt(
+      doc.id,
+      data['nickname'] as String,
+      answers == null ? null : List<int>.from(answers),
+    );
+  }
+
+  int? scoreAgainst(List<int> answerKey) {
+    final submitted = answers;
+    if (submitted == null || submitted.length != answerKey.length) return null;
+    var correct = 0;
+    for (var i = 0; i < answerKey.length; i++) {
+      if (submitted[i] == answerKey[i]) correct++;
+    }
+    return correct;
+  }
+}
+
+class TaskResults {
+  const TaskResults(this.answerKey, this.attempts);
+
+  final List<int> answerKey;
+  final List<TaskAttempt> attempts;
+}
+
+abstract class ClassroomRepository {
+  bool get signedIn;
+  Future<Classroom?> activeClassroom({required bool instructor});
+  Future<Classroom> createClassroom(String name);
+  Future<Classroom> joinClassroom(String code);
+  Future<List<ClassroomTask>> tasks(String code);
+  Future<void> publishTask(
+    String code,
+    ClassroomTask task,
+    List<int> answerKey,
+  );
+  Future<TaskAttempt?> attempt(String code, String taskId);
+  Future<void> acceptTask(String code, String taskId);
+  Future<void> submitTask(String code, String taskId, List<int> answers);
+  Future<TaskResults> results(String code, String taskId);
+}
+
+class FirestoreClassroomRepository implements ClassroomRepository {
+  const FirestoreClassroomRepository();
+
+  User? get _user => Firebase.apps.isEmpty || NetTraceAppState.instance.isGuest
+      ? null
+      : FirebaseAuth.instance.currentUser;
+
+  @override
+  bool get signedIn => _user != null;
+
+  String get _uid =>
+      _user?.uid ?? (throw StateError('Sign in to use classrooms.'));
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  static const _server = GetOptions(source: Source.server);
+
+  DocumentReference<Map<String, dynamic>> _class(String code) =>
+      _db.collection('classrooms').doc(code);
+
+  DocumentReference<Map<String, dynamic>> _account(String uid, String type) =>
+      _db
+          .collection('classroomAccounts')
+          .doc(uid)
+          .collection('settings')
+          .doc(type);
+
+  DocumentReference<Map<String, dynamic>> _task(String code, String taskId) =>
+      _class(code).collection('tasks').doc(taskId);
+
+  @override
+  Future<Classroom?> activeClassroom({required bool instructor}) async {
+    final settings = await _account(
+      _uid,
+      instructor ? 'owned' : 'joined',
+    ).get(_server);
+    final code = settings.data()?['code'] as String?;
+    return code == null ? null : _readClassroom(code);
+  }
+
+  Future<Classroom> _readClassroom(String code) async {
+    final doc = await _class(code).get(_server);
+    return Classroom(code, doc.data()!['name'] as String);
+  }
+
+  @override
+  Future<Classroom> createClassroom(String name) async {
+    final uid = _uid;
+    final random = Random.secure();
+    final code = List.generate(
+      12,
+      (_) => random.nextInt(16).toRadixString(16),
+    ).join().toUpperCase();
+    final owned = _account(uid, 'owned');
+    final createdCode = await _db.runTransaction((transaction) async {
+      final existing = (await transaction.get(owned)).data();
+      if (existing != null) return existing['code'] as String;
+      transaction.set(_class(code), {'name': name, 'ownerId': uid});
+      transaction.set(owned, {'code': code});
+      return code;
+    });
+    return createdCode == code
+        ? Classroom(code, name)
+        : _readClassroom(createdCode);
+  }
+
+  @override
+  Future<Classroom> joinClassroom(String code) async {
+    final uid = _uid;
+    await _db.runTransaction((transaction) async {
+      transaction.set(_class(code).collection('members').doc(uid), {
+        'joined': true,
+      });
+      transaction.set(_account(uid, 'joined'), {'code': code});
+    });
+    return _readClassroom(code);
+  }
+
+  @override
+  Future<List<ClassroomTask>> tasks(String code) async {
+    final docs = await _class(code)
+        .collection('tasks')
+        .orderBy('publishedAt', descending: true)
+        .get(_server);
+    return docs.docs.map(ClassroomTask.fromDoc).toList(growable: false);
+  }
+
+  @override
+  Future<void> publishTask(
+    String code,
+    ClassroomTask task,
+    List<int> answerKey,
+  ) async {
+    final room = _class(code);
+    final ref = room.collection('tasks').doc();
+    await _db.runTransaction((transaction) async {
+      transaction.set(ref, {
+        'title': task.title,
+        'instructions': task.instructions,
+        'questions': task.questions
+            .map((question) => question.toJson())
+            .toList(),
+        'publishedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(room.collection('answerKeys').doc(ref.id), {
+        'answers': answerKey,
+      });
+    });
+  }
+
+  @override
+  Future<TaskAttempt?> attempt(String code, String taskId) async {
+    final doc = await _task(
+      code,
+      taskId,
+    ).collection('attempts').doc(_uid).get(_server);
+    return doc.exists ? TaskAttempt.fromDoc(doc) : null;
+  }
+
+  @override
+  Future<void> acceptTask(String code, String taskId) async {
+    final ref = _task(code, taskId).collection('attempts').doc(_uid);
+    final nickname = String.fromCharCodes(
+      NetTraceAppState.instance.nickname.trim().runes.take(48),
+    );
+    await _db.runTransaction((transaction) async {
+      if ((await transaction.get(ref)).exists) return;
+      transaction.set(ref, {
+        'nickname': nickname,
+        'acceptedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  @override
+  Future<void> submitTask(String code, String taskId, List<int> answers) async {
+    final ref = _task(code, taskId).collection('attempts').doc(_uid);
+    await _db.runTransaction((transaction) async {
+      final existing = (await transaction.get(ref)).data();
+      if (existing == null) {
+        throw StateError('Accept the task before submitting.');
+      }
+      if (existing.containsKey('submittedAt')) return;
+      transaction.update(ref, {
+        'answers': answers,
+        'submittedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  @override
+  Future<TaskResults> results(String code, String taskId) async {
+    final records = await (
+      _class(code).collection('answerKeys').doc(taskId).get(_server),
+      _task(
+        code,
+        taskId,
+      ).collection('attempts').orderBy('acceptedAt').get(_server),
+    ).wait;
+    return TaskResults(
+      List<int>.from(records.$1.data()!['answers'] as List),
+      records.$2.docs.map(TaskAttempt.fromDoc).toList(growable: false),
+    );
+  }
+}

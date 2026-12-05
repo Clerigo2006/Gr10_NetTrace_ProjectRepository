@@ -23,17 +23,6 @@ class _InMemoryCloudUserStore implements CloudUserStore {
     final existing = docs[uid] ?? <String, dynamic>{};
     docs[uid] = {...existing, ...data};
   }
-
-  @override
-  Future<void> deleteSaveSlotField(String uid, int slotId) async {
-    if (simulateOffline) throw Exception('Network offline');
-    final doc = docs[uid];
-    if (doc == null) return;
-    final slots = doc['saveSlots'];
-    if (slots is Map) {
-      slots.remove(slotId.toString());
-    }
-  }
 }
 
 void main() {
@@ -180,4 +169,51 @@ void main() {
     expect(NetTraceAppState.instance.nickname, 'ALICE');
     expect(NetTraceAppState.instance.scratchpadText, 'Alice secret note');
   });
+
+  test(
+    'An offline deletion survives sync and the slot can be reused',
+    () async {
+      final cloud = _InMemoryCloudUserStore();
+      final database = PlayerDatabaseService.instance;
+      final app = NetTraceAppState.instance;
+      final campaign = OroquietaCampaignController();
+      addTearDown(campaign.dispose);
+      database.configureForTesting(cloudStore: cloud);
+
+      await database.loadForSignedInUser(uid: 'player', displayName: 'Student');
+      campaign.saveProgress(2);
+      await database.syncCurrentState();
+      final oldSave = app.saveSlots[2]!;
+
+      cloud.simulateOffline = true;
+    app.saveScratchpad('Check the switch port.');
+      app.deleteSaveSlot(2);
+      await database.syncCurrentState();
+      expect(
+        (cloud.docs['player']!['saveSlots'] as Map)['2']['deleted'],
+        isNull,
+      );
+
+      database.clearActiveSession();
+      app.signOut();
+      cloud.simulateOffline = false;
+      await database.loadForSignedInUser(uid: 'player');
+      expect(app.saveSlots, isEmpty);
+    expect(app.scratchpadText, 'Check the switch port.');
+      expect(
+        (cloud.docs['player']!['saveSlots'] as Map)['2']['deleted'],
+        isTrue,
+      );
+
+      app.writeSaveSlot(oldSave);
+      await database.syncCurrentState();
+      expect(app.saveSlots[2]!.updatedAtMs, greaterThan(oldSave.updatedAtMs));
+
+      database.clearActiveSession();
+      app.signOut();
+      SharedPreferences.setMockInitialValues({});
+      await database.loadForSignedInUser(uid: 'player');
+      expect(app.saveSlots[2], isNotNull);
+    },
+  );
 }

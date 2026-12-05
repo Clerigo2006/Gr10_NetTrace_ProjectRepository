@@ -1,8 +1,10 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nettrace_development/account_setup.dart';
 import 'package:nettrace_development/campaign/isometric_campus_screen.dart';
+import 'package:nettrace_development/classroom/classroom_screen.dart';
 import 'package:nettrace_development/firebase_options.dart';
 import 'package:nettrace_development/load_assets_screen.dart';
 import 'package:nettrace_development/login_page.dart';
@@ -10,6 +12,7 @@ import 'package:nettrace_development/main_menu.dart';
 import 'package:nettrace_development/sandbox/sandbox_screen.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,12 +49,30 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'NetTrace',
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: Colors.black,
+        pageTransitionsTheme: PageTransitionsTheme(
+          builders: {
+            for (final platform in TargetPlatform.values)
+              platform: reduceMotion
+                  ? const GamePageTransitions(reduceMotion: true)
+                  : switch (platform) {
+                      TargetPlatform.android =>
+                        const PredictiveBackPageTransitionsBuilder(
+                          fallbackColor: Color(0xFF070D18),
+                        ),
+                      TargetPlatform.iOS || TargetPlatform.macOS =>
+                        const CupertinoPageTransitionsBuilder(),
+                      _ => const GamePageTransitions(),
+                    },
+          },
+        ),
         colorScheme: const ColorScheme.dark(
           primary: Color(0xFFF3A833),
           secondary: Color(0xFF5C6BC0),
@@ -77,6 +98,7 @@ class MyApp extends StatelessWidget {
         '/account-setup': (context) => const AccountSetup(),
         '/main-menu': (context) => const MainMenu(),
         '/sandbox': (context) => const SandboxScreen(),
+        '/instructor': (context) => const InstructorScreen(),
       },
       onGenerateRoute: (settings) {
         if (settings.name == '/campaign') {

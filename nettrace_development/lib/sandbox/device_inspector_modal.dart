@@ -4,13 +4,15 @@ import 'package:nettrace_development/sandbox/ios_cli_engine.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/input_field.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 Future<void> showDeviceInspectorModal({
   required BuildContext context,
   required SandboxTopology topology,
   required NetworkDevice device,
 }) {
-  return showDialog<void>(
+  return showGameDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.78),
     builder: (_) => _DeviceInspectorDialog(
@@ -115,8 +117,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                           ),
                         ),
                         // Power Indicator Pill
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        GamePressable(
                           onTap: () {
                             dev.poweredOn = !dev.poweredOn;
                             widget.topology.notifyConfigChanged();
@@ -149,8 +150,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        GamePressable(
                           onTap: () => Navigator.of(context).pop(),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -187,8 +187,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                           final active = _tabIndex == i;
                           return Padding(
                             padding: const EdgeInsets.only(right: 6),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
+                            child: GamePressable(
                               onTap: () => setState(() {
                                 _tabIndex = i;
                                 widget.device.lastInspectorTab = i;
@@ -229,7 +228,12 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                     SizedBox(height: compactKeyboard ? 5 : 10),
 
                     // Active Tab Body
-                    Expanded(child: _buildActiveTab()),
+                    Expanded(
+                      child: GameContentTransition(
+                        selection: _tabIndex,
+                        child: _buildActiveTab(),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -468,8 +472,7 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
                   ),
                   if (!port.isConsole) ...[
                     const SizedBox(width: 10),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    GamePressable(
                       onTap: () {
                         port.adminUp = !port.adminUp;
                         widget.topology.notifyConfigChanged();
@@ -751,8 +754,7 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
                       ),
                     ),
                   ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  GamePressable(
                     onTap: _submitCommand,
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -1186,8 +1188,7 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
                       ),
                     ),
                   ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  GamePressable(
                     onTap: _run,
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -1594,8 +1595,7 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
                     ),
                   ),
                 ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                GamePressable(
                   onTap: () {
                     srv.dnsRecords.remove(rec);
                     widget.topology.notifyConfigChanged();
@@ -1668,8 +1668,7 @@ class _QuickChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(right: 6),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: GamePressable(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

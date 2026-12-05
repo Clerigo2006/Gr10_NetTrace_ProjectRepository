@@ -5,6 +5,8 @@ import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/sandbox/cisco_canvas_painter.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 enum _WorkbenchMode {
   select,
@@ -343,7 +345,7 @@ class _CampaignRackWorkbenchScreenState
       return null;
     }
 
-    return showDialog<String>(
+    return showGameDialog<String>(
       context: context,
       barrierColor: Colors.black54,
       builder: (ctx) {
@@ -375,8 +377,7 @@ class _CampaignRackWorkbenchScreenState
                           ),
                         ),
                       ),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      GamePressable(
                         onTap: () => Navigator.of(ctx).pop(),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -422,8 +423,7 @@ class _CampaignRackWorkbenchScreenState
                         }
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 5),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
+                          child: GamePressable(
                             onTap: () => Navigator.of(ctx).pop(p.name),
                             child: PixelHudPanel(
                               fillColor: HudPalette.bgSlot,
@@ -508,8 +508,8 @@ class _CampaignRackWorkbenchScreenState
             return;
           }
           final summary = topo.sendSimplePdu(srcId, device.id);
-          if (_isTutorial && summary.contains('SUCCESSFUL')) {
-            c.markPracticePduSent();
+          if (_isTutorial) {
+            c.recordPracticePdu(srcId, device.id, summary);
           }
           setState(() => _statusBanner = summary);
         }
@@ -590,59 +590,62 @@ class _CampaignRackWorkbenchScreenState
   }
 
   List<ChapterStepCheck> _tutorialSteps(OroquietaCampaignController c) {
-    final pc = _activeTopology.getDevice(c.practicePcId);
-    final linkId = pc?.primaryNic?.connectedLinkId;
-    final link = linkId != null
-        ? _activeTopology.links.cast<NetworkLink?>().firstWhere(
-              (l) => l != null && l.id == linkId,
-              orElse: () => null,
-            )
-        : null;
-    final cabled = link != null;
-    final linkGreen = cabled && _activeTopology.isDataLinkOperational(link);
-    final ipOk = pc?.primaryNic?.ipAddress == '192.168.1.10' &&
-        pc?.primaryNic?.subnetMask == '255.255.255.0';
-
+    final step = c.tutorialStep;
+    final buildingLink = step == WhiteRoomStep.link;
+    final testing = step == WhiteRoomStep.test;
     return [
-      ChapterStepCheck(
-        description:
-            'Pick Straight-Through below and wire Practice-PC(Fa0) to Practice-SW1(Fa0/1).',
-        completed: cabled,
-        conceptHint:
-            'A PC and Switch connect with a Copper Straight-Through cable.',
-        targetHint: 'Tap Straight-Through -> Practice-PC -> Practice-SW1.',
-      ),
-      ChapterStepCheck(
-        description: 'Confirm green link indicator (or tap +30S STP).',
-        completed: linkGreen,
-        conceptHint: 'Switches pause before forwarding frames on new links.',
-        targetHint: 'Tap +30S STP in the top bar for instant green LEDs.',
-      ),
-      ChapterStepCheck(
-        description: 'Open Practice-PC IP Config and set 192.168.1.10 / 255.255.255.0.',
-        completed: ipOk,
-        conceptHint:
-            '192.168.1.10 identifies Practice-PC on network 192.168.1.0.',
-        targetHint: 'Switch to SELECT mode, tap Practice-PC -> IP CONFIG -> SAVE STATIC IP.',
-      ),
-      ChapterStepCheck(
-        description: 'Tap PDU PING and send a packet from Practice-PC to Practice-Server.',
-        completed: c.practicePduSent,
-        conceptHint: 'Ping confirms both wires and IP room numbers match.',
-        targetHint: 'Tap PDU PING -> Practice-PC -> Practice-Server.',
-      ),
+      if (buildingLink || !c.practiceServerOn)
+        ChapterStepCheck(
+          description: 'Tap SELECT, then Server. Tap PWR: OFF to turn it on.',
+          completed: c.practiceServerOn,
+          conceptHint: 'A device needs power to send or receive traffic.',
+        ),
+      if (buildingLink || !c.practicePcWired)
+        ChapterStepCheck(
+          description: 'Pick Straight-Through. Connect Computer (FastEthernet0) to Switch (FastEthernet0/1).',
+          completed: c.practicePcWired,
+          conceptHint: 'Use a straight-through cable to connect a computer to a switch.',
+        ),
+      if (buildingLink || !c.practiceLinkUp)
+        ChapterStepCheck(
+          description: 'Wait for the Computer link to turn green. Use +30S STP to skip the switch wait.',
+          completed: c.practiceLinkUp,
+          conceptHint: 'A switch waits before forwarding traffic on a new link. Tap a fault badge for help with a red link.',
+        ),
+      if (c.practiceServerOn && !c.practiceServerLinkUp)
+        const ChapterStepCheck(
+          description: 'Connect Server (FastEthernet0) to a free port on Switch with Straight-Through. Wait for a green link.',
+          completed: false,
+        ),
+      if (!buildingLink && (!testing || !c.practicePcAddressSet))
+        ChapterStepCheck(
+          description: 'Tap SELECT, then Computer. In IP CONFIG, save ${OroquietaCampaignController.practicePcIp} with mask ${OroquietaCampaignController.practiceSubnetMask}.',
+          completed: c.practicePcAddressSet,
+          conceptHint: 'The address identifies the computer. The mask tells it which addresses share its local network.',
+        ),
+      if (!buildingLink && !c.practiceServerAddressSet)
+        const ChapterStepCheck(
+          description: 'Set the Server IP to ${OroquietaCampaignController.practiceServerIp} with mask ${OroquietaCampaignController.practiceSubnetMask}.',
+          completed: false,
+        ),
+      if (testing)
+        ChapterStepCheck(
+          description: 'Tap PDU PING, then Computer, then Server. Look for SUCCESSFUL.',
+          completed: c.practicePduSent,
+          conceptHint: 'A ping checks if the server can receive a packet and send a reply.',
+          cliHint: 'Tap SELECT, then Computer. Run ipconfig or ping ${OroquietaCampaignController.practiceServerIp} in COMMAND PROMPT.',
+        ),
     ];
   }
 
   void _verifyTask() {
     if (_isTutorial) {
-      if (widget.controller.isPracticeWorkbenchComplete) {
-        widget.controller.markPracticePduSent();
+      if (widget.controller.finishPracticeTask()) {
         Navigator.of(context).pop();
       } else {
         setState(() {
           _showTasks = true;
-          _statusBanner = 'Finish all 4 White Room practice steps first.';
+          _statusBanner = 'Finish the checklist. Check both links if the ping fails.';
         });
       }
       return;
@@ -699,6 +702,7 @@ class _CampaignRackWorkbenchScreenState
     final zones = _visibleZones(visibleIds);
     final steps = _isTutorial ? _tutorialSteps(c) : c.currentChapterSteps();
     final doneCount = steps.where((s) => s.completed).length;
+    final pendingTasks = steps.where((step) => !step.completed).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFF090E1A),
@@ -712,9 +716,12 @@ class _CampaignRackWorkbenchScreenState
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildToolbar(
-                  doneCount: doneCount,
-                  totalCount: steps.length,
+                GameEntrance(
+                  from: const Offset(0, -16),
+                  child: _buildToolbar(
+                    doneCount: doneCount,
+                    totalCount: steps.length,
+                  ),
                 ),
                 Expanded(
                   child: Stack(
@@ -750,7 +757,13 @@ class _CampaignRackWorkbenchScreenState
                                         (_scopeCampus ||
                                             widget.rackId == 'rack_btled'))
                                       _buildEmptyRouterSlot(),
-                                    ...visibleDevices.map(_buildDeviceNode),
+                                    ...visibleDevices.map((device) {
+                                      final name = device.hostname.toLowerCase();
+                                      final isTaskDevice = pendingTasks.any(
+                                        (step) => step.description.toLowerCase().contains(name),
+                                      );
+                                      return _buildDeviceNode(device, isTaskDevice: isTaskDevice);
+                                    }),
                                     if (_mode == _WorkbenchMode.select)
                                       ...visibleLinks
                                           .map(_buildLinkFaultTapTarget),
@@ -863,7 +876,10 @@ class _CampaignRackWorkbenchScreenState
                           ),
                         ),
                       AnimatedPositioned(
-                        duration: const Duration(milliseconds: 220),
+                        duration: gameMotionDuration(
+                          context,
+                          const Duration(milliseconds: 220),
+                        ),
                         curve: Curves.easeOutCubic,
                         right: _showTasks ? 0 : -drawerWidth - 6,
                         top: 0,
@@ -884,7 +900,10 @@ class _CampaignRackWorkbenchScreenState
                     ],
                   ),
                 ),
-                if (_showTray) _buildBottomTray(),
+                GameDrawer(
+                  open: _showTray,
+                  child: GameEntrance(order: 2, child: _buildBottomTray()),
+                ),
               ],
             );
           },
@@ -1030,11 +1049,10 @@ class _CampaignRackWorkbenchScreenState
           if (!c.isCampaignCompleted) ...[
             const SizedBox(width: 4),
             Tooltip(
-              message: 'VERIFY TASK',
+              message: _isTutorial ? 'VERIFY PRACTICE' : 'VERIFY TASK',
               waitDuration: const Duration(milliseconds: 220),
-              child: GestureDetector(
+              child: GamePressable(
                 key: const Key('workbench_verify_btn'),
-                behavior: HitTestBehavior.opaque,
                 onTap: _verifyTask,
                 child: Container(
                   height: 28,
@@ -1123,7 +1141,7 @@ class _CampaignRackWorkbenchScreenState
     );
   }
 
-  Widget _buildDeviceNode(NetworkDevice dev) {
+  Widget _buildDeviceNode(NetworkDevice dev, {required bool isTaskDevice}) {
     final bool isSelectedSource = _pendingSourceDeviceId == dev.id;
     final topo = _activeTopology;
 
@@ -1175,9 +1193,9 @@ class _CampaignRackWorkbenchScreenState
                 dev.hostname,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Silkscreen',
-                  color: Colors.white,
+                  color: isTaskDevice ? HudPalette.blue : Colors.white,
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1323,6 +1341,7 @@ class _CampaignRackWorkbenchScreenState
     required List<ChapterStepCheck> steps,
   }) {
     final c = widget.controller;
+    final targets = c.instructionTargets;
     final String hintTag = switch (_hintTier) {
       1 => 'T1:CONCEPT',
       2 => 'T2:TARGET',
@@ -1347,7 +1366,7 @@ class _CampaignRackWorkbenchScreenState
                 Expanded(
                   child: Text(
                     _isTutorial
-                        ? 'WHITE ROOM LAB'
+                        ? c.tutorialStep.title
                         : (c.isCampaignCompleted
                             ? 'CAMPUS ONLINE'
                             : 'CH.${c.currentChapter.number} ${c.currentBossLabel}'),
@@ -1360,8 +1379,7 @@ class _CampaignRackWorkbenchScreenState
                     ),
                   ),
                 ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                GamePressable(
                   onTap: () => setState(() => _hintTier = (_hintTier + 1) % 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1388,9 +1406,8 @@ class _CampaignRackWorkbenchScreenState
                 const SizedBox(width: 6),
                 Tooltip(
                   message: 'Hide Checklist',
-                  child: GestureDetector(
+                  child: GamePressable(
                     key: const Key('workbench_tasks_close_handle'),
-                    behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => _showTasks = false),
                     child: const Icon(
                       Icons.chevron_right,
@@ -1435,7 +1452,7 @@ class _CampaignRackWorkbenchScreenState
                           border: Border.all(
                             color: s.completed
                                 ? const Color(0xFF22C55E)
-                                : const Color(0xFF2B3550),
+                                : HudPalette.blue,
                             width: 1.2,
                           ),
                         ),
@@ -1458,8 +1475,9 @@ class _CampaignRackWorkbenchScreenState
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
-                                  child: Text(
+                                  child: CampaignInstructionText(
                                     s.description,
+                                    targets: targets,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 10.5,
@@ -1471,8 +1489,9 @@ class _CampaignRackWorkbenchScreenState
                             ),
                             if (shownHint != null) ...[
                               const SizedBox(height: 4),
-                              Text(
+                              CampaignInstructionText(
                                 'Hint: $shownHint',
+                                targets: targets,
                                 style: TextStyle(
                                   fontFamily:
                                       _hintTier == 3 ? 'monospace' : null,
@@ -1490,8 +1509,7 @@ class _CampaignRackWorkbenchScreenState
           if (_isTutorial || !c.isCampaignCompleted)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              child: GamePressable(
                 onTap: _verifyTask,
                 child: PixelHudPanel(
                   fillColor: const Color(0xF017253D),
@@ -1501,7 +1519,7 @@ class _CampaignRackWorkbenchScreenState
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Center(
                     child: Text(
-                      _isTutorial ? 'FINISH PRACTICE' : 'VERIFY TASK',
+                      _isTutorial ? 'VERIFY PRACTICE' : 'VERIFY TASK',
                       style: const TextStyle(
                         fontFamily: 'Silkscreen',
                         color: HudPalette.amber,
@@ -1546,7 +1564,7 @@ class _CampaignRackWorkbenchScreenState
             ),
             const Expanded(
               child: Text(
-                'WHITE ROOM PRACTICE: 1. Wire Practice-PC to Practice-SW1  2. Set IP 192.168.1.10 / 255.255.255.0  3. Send PDU PING to Practice-Server',
+                'Use the task checklist, then select VERIFY PRACTICE.',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1762,8 +1780,7 @@ class _ToolbarIconButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       waitDuration: const Duration(milliseconds: 220),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: GamePressable(
         onTap: onTap,
         child: Container(
           height: 28,
@@ -1820,8 +1837,7 @@ class _TrayCategoryTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GamePressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -1868,8 +1884,7 @@ class _TrayKitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: GamePressable(
         onTap: onTap,
         child: Container(
           width: 112,

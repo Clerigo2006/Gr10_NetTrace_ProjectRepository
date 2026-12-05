@@ -1,3 +1,5 @@
+import 'package:nettrace_development/campaign/white_room_tutorial.dart';
+
 /// Branching dialogue choice shown in Wuthering Waves style next to a bubble.
 class DialogueChoice {
   const DialogueChoice({
@@ -184,7 +186,6 @@ class SideQuestSpec {
     required this.question,
     required this.options,
     required this.correctIndex,
-    required this.wrongHint,
     required this.successPages,
     required this.rewardLabel,
     this.rewardStraight = 0,
@@ -199,7 +200,6 @@ class SideQuestSpec {
   final String question;
   final List<String> options;
   final int correctIndex;
-  final String wrongHint;
   final List<DialoguePage> successPages;
   final String rewardLabel;
   final int rewardStraight;
@@ -332,8 +332,6 @@ class CampaignStoryData {
         'Rollover Console Cable (RS232 CLI)',
       ],
       correctIndex: 0,
-      wrongHint:
-          'Unlike devices (PC to Switch) wire pins 1-2 straight across. Pick Straight-Through.',
       successPages: [
         DialoguePage(
           speakerName: 'ATE BEA',
@@ -367,8 +365,6 @@ class CampaignStoryData {
         'PAT (Port Address Translation)',
       ],
       correctIndex: 1,
-      wrongHint:
-          'Think of a campus phonebook matching friendly domain names to numeric IPv4 addresses.',
       successPages: [
         DialoguePage(
           speakerName: 'LITO',
@@ -403,8 +399,6 @@ class CampaignStoryData {
         '254 usable hosts',
       ],
       correctIndex: 1,
-      wrongHint:
-          'A /26 leaves 6 host bits (2^6 = 64 total addresses, minus 1 network ID and 1 broadcast).',
       successPages: [
         DialoguePage(
           speakerName: 'JAY',
@@ -439,8 +433,6 @@ class CampaignStoryData {
         'CDP',
       ],
       correctIndex: 0,
-      wrongHint:
-          'Remember D-O-R-A: the Dynamic Host Configuration Protocol handles automatic IP leases.',
       successPages: [
         DialoguePage(
           speakerName: 'JESSA',
@@ -456,6 +448,8 @@ class CampaignStoryData {
       ghostClueId: 'clue_3',
     ),
   ];
+
+  static const whiteRoomScene = 'white_room_boot';
 
   static const CutsceneSpec cutsceneOpening = CutsceneSpec(
     id: 'opening',
@@ -486,15 +480,30 @@ class CampaignStoryData {
             'Two hours left before Enrollment Week! You are our newest IT Intern. Earn all six department wing badges, track that phantom signal, and bring the campus back online.',
       ),
       CutsceneFrame(
-        title: 'CHOOSE YOUR FIELD KIT',
-        sceneKey: 'white_room_boot',
+        title: 'WHITE ROOM PRACTICE',
+        sceneKey: whiteRoomScene,
         speakerName: 'PING (CAMPUS CAT)',
         portraitAsset: 'assets/images/portraits/ping.png',
         caption:
-            'Meow! Every champion starts from zero. Step into the White Room with me, grab your starter cables, and prove your first link before facing the Main Gate!',
+            'You can practice movement and set up a network with me in the White Room.',
       ),
     ],
   );
+
+  static const skipWhiteRoomChoice = 'Skip Tutorial';
+
+  static const whiteRoomOffer = [
+    DialoguePage(
+      speakerName: 'PING (CAMPUS CAT)',
+      speakerRole: 'WHITE ROOM TUTORIAL',
+      portraitAsset: 'assets/images/portraits/ping.png',
+      text: 'Practice with me in the White Room or head to the Main Gate to meet Kuya Gil.',
+      choices: [
+        DialogueChoice(label: 'Enter Tutorial'),
+        DialogueChoice(label: skipWhiteRoomChoice),
+      ],
+    ),
+  ];
 
   static const CutsceneSpec cutsceneAct1Clear = CutsceneSpec(
     id: 'act1_clear',
@@ -596,29 +605,29 @@ class CampaignStoryData {
     ],
   );
 
-  static const List<DialoguePage> whiteRoomPingDialogue = [
-    DialoguePage(
-      speakerName: 'PING (CAMPUS CAT)',
-      speakerRole: 'YOUR PARTNER GUIDE',
-      portraitAsset: 'assets/images/portraits/ping.png',
-      text:
-          'Meow! Welcome, Partner! Zero networking background? Even better, every pro starts with one cable and one clear goal.',
-    ),
-    DialoguePage(
-      speakerName: 'PING (CAMPUS CAT)',
-      speakerRole: 'PLAIN-ENGLISH PRIMER',
-      portraitAsset: 'assets/images/portraits/ping.png',
-      text:
-          'Picture a Cable as a hallway, a Switch as a power strip, an IPv4 address as a room number, and Ping as knocking to see if someone answers.',
-    ),
-    DialoguePage(
-      speakerName: 'PING (CAMPUS CAT)',
-      speakerRole: 'FIRST TRIAL: PRACTICE RACK',
-      portraitAsset: 'assets/images/portraits/ping.png',
-      text:
-          'Grab a Straight-Through cord from the left Supply Crate, open the Practice Rack on the right, wire Practice-PC to Practice-SW1, and fire your first PDU PING!',
-    ),
-  ];
+  static List<DialoguePage> whiteRoomPingDialogue(WhiteRoomStep step) {
+    final text = switch (step) {
+      WhiteRoomStep.move || WhiteRoomStep.meet => step.prompt,
+      WhiteRoomStep.supplies =>
+        'I’ll come with you. Follow the marker to the Supply Cabinet and `pick up two straight-through cables`. You can check your stock in the Field Kit.',
+      WhiteRoomStep.link =>
+        '`Turn on the server` at the Practice Rack. `Connect Computer to Switch`, then use the checklist to verify.',
+      WhiteRoomStep.address =>
+        'The computer link is up. `Set its IPv4 address and subnet mask` from the checklist so it can reach the server.',
+      WhiteRoomStep.test =>
+        '`Send a PDU ping` from Computer to Server. If it fails, check power, link lights, and IP settings.',
+      WhiteRoomStep.exit =>
+        'The server replied. Head to the Main Gate and meet Kuya Gil. On campus, check the Field Guide, verify repairs at the rack, and report back to your mentor.',
+    };
+    return [
+      DialoguePage(
+        speakerName: 'PING (CAMPUS CAT)',
+        speakerRole: step.title,
+        portraitAsset: 'assets/images/portraits/ping.png',
+        text: text,
+      ),
+    ];
+  }
 
   static List<DialoguePage> buildMainGateGilDialogue(String playerName) {
     final cleanName =
@@ -680,7 +689,7 @@ class CampaignStoryData {
         speakerRole: 'CAMPUS WAYFINDING',
         portraitAsset: 'assets/images/portraits/gil.png',
         text:
-            'Spot Ping the orange campus cat on the main walkway outside if you ever want directions or a plain hint. Ready to head north?',
+            'Ping will guide you to Engr. Marco. Follow the blue arrows on the ground. You can turn off the campus tour in the pause menu.',
         choices: [
           DialogueChoice(
             label: 'Who is Ping?',

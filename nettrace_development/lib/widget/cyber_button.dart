@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
-enum PixelButtonVariant {
-  standard,
-  primary,
-  secondary,
-}
+enum PixelButtonVariant { standard, primary, secondary }
 
 /// Stepped pixel-corner button built to match NetTrace sprite buttons
 /// (`#141C2E` navy, `#546082` slate border, `#F3A833` gold active border).
-class CyberButton extends StatefulWidget {
+class CyberButton extends StatelessWidget {
   const CyberButton({
     super.key,
     required this.label,
@@ -28,14 +25,6 @@ class CyberButton extends StatefulWidget {
   final PixelButtonVariant variant;
   final bool showChevron;
 
-  @override
-  State<CyberButton> createState() => _CyberButtonState();
-}
-
-class _CyberButtonState extends State<CyberButton> {
-  bool _isHovered = false;
-  bool _isPressed = false;
-
   static const Color _navyFill = Color(0xFF121B2E);
   static const Color _slateBorder = Color(0xFF3E4E6E);
   static const Color _goldBorder = Color(0xFFF59E0B);
@@ -45,115 +34,91 @@ class _CyberButtonState extends State<CyberButton> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isEnabled = widget.onTap != null;
+    final bool isEnabled = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: isEnabled,
+      label: label,
+      child: GamePressable.builder(
+        onTap: onTap,
+        builder: (hovered, pressed) => Opacity(
+          opacity: isEnabled ? 1 : 0.45,
+          child: _buildFace(hovered: hovered, pressed: pressed),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFace({required bool hovered, required bool pressed}) {
     final bool activeHighlight =
-        _isHovered || widget.variant == PixelButtonVariant.primary;
+        hovered || variant == PixelButtonVariant.primary;
 
     Color fillColor;
     Color borderColor;
     Color textColor;
 
-    if (_isPressed && isEnabled) {
+    if (pressed) {
       fillColor = _goldPressedFill;
       borderColor = _goldPressedBorder;
       textColor = _navyFill;
-    } else if (widget.variant == PixelButtonVariant.secondary) {
-      fillColor = _isHovered ? _navyFill : const Color(0xFF0E1422);
-      borderColor = _isHovered ? _goldBorder : _slateBorder;
-      textColor = _isHovered ? Colors.white : const Color(0xFFCBD5E1);
+    } else if (variant == PixelButtonVariant.secondary) {
+      fillColor = hovered ? _navyFill : const Color(0xFF0E1422);
+      borderColor = hovered ? _goldBorder : _slateBorder;
+      textColor = hovered ? Colors.white : const Color(0xFFCBD5E1);
     } else {
       fillColor = _navyFill;
       borderColor = activeHighlight ? _goldBorder : _slateBorder;
       textColor = Colors.white;
     }
 
-    final double targetScale = isEnabled
-        ? (_isPressed ? 0.97 : (_isHovered ? 1.02 : 1.0))
-        : 1.0;
-
-    return Semantics(
-      button: true,
-      enabled: isEnabled,
-      label: widget.label,
-      child: MouseRegion(
-        cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        onEnter: isEnabled ? (_) => setState(() => _isHovered = true) : null,
-        onExit: isEnabled
-            ? (_) => setState(() {
-                  _isHovered = false;
-                  _isPressed = false;
-                })
-            : null,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: isEnabled ? (_) => setState(() => _isPressed = true) : null,
-          onTapUp: isEnabled ? (_) => setState(() => _isPressed = false) : null,
-          onTapCancel:
-              isEnabled ? () => setState(() => _isPressed = false) : null,
-          onTap: widget.onTap,
-          child: Opacity(
-            opacity: isEnabled ? 1.0 : 0.45,
-            child: AnimatedScale(
-              scale: targetScale,
-              duration: const Duration(milliseconds: 90),
-              curve: Curves.easeOut,
-              child: CustomPaint(
-                painter: PixelChamferPainter(
-                  fillColor: fillColor,
-                  borderColor: borderColor,
-                  notchSize: 4,
-                  borderWidth: 2,
-                ),
-                child: SizedBox(
-                  width: widget.width,
-                  height: widget.height,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        if (widget.badgeText != null)
-                          _buildBadge(
-                            widget.badgeText!,
-                            active: activeHighlight,
-                            pressed: _isPressed,
-                          )
-                        else
-                          _buildPixelIndicator(
-                            active: activeHighlight,
-                            pressed: _isPressed,
-                          ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            widget.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Silkscreen',
-                              color: textColor,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                        ),
-                        if (widget.showChevron &&
-                            (activeHighlight || _isPressed))
-                          Text(
-                            '>',
-                            style: TextStyle(
-                              fontFamily: 'Silkscreen',
-                              color: textColor,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                      ],
-                    ),
+    return CustomPaint(
+      painter: PixelChamferPainter(
+        fillColor: fillColor,
+        borderColor: borderColor,
+        notchSize: 4,
+        borderWidth: 2,
+      ),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              if (badgeText != null)
+                _buildBadge(
+                  badgeText!,
+                  active: activeHighlight,
+                  pressed: pressed,
+                )
+              else
+                _buildPixelIndicator(active: activeHighlight, pressed: pressed),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Silkscreen',
+                    color: textColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
                   ),
                 ),
               ),
-            ),
+              if (showChevron && (activeHighlight || pressed))
+                Text(
+                  '>',
+                  style: TextStyle(
+                    fontFamily: 'Silkscreen',
+                    color: textColor,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
           ),
         ),
       ),

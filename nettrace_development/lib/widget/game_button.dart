@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:nettrace_development/widget/game_pressable.dart';
 
 /// Universal interactive button with hover and press micro-animations,
 /// crisp pixel-art rendering, and state-switching images.
-class GameButton extends StatefulWidget {
+class GameButton extends StatelessWidget {
   const GameButton({
     super.key,
     required this.defaultAsset,
@@ -59,14 +60,6 @@ class GameButton extends StatefulWidget {
   /// Optional error builder fallback for missing assets.
   final ImageErrorWidgetBuilder? errorBuilder;
 
-  @override
-  State<GameButton> createState() => _GameButtonState();
-}
-
-class _GameButtonState extends State<GameButton> {
-  bool _isHovered = false;
-  bool _isPressed = false;
-
   Widget _defaultErrorPlaceholder(String asset) {
     IconData fallbackIcon = Icons.smart_button;
     if (asset.contains('note')) {
@@ -78,21 +71,18 @@ class _GameButtonState extends State<GameButton> {
     }
 
     return Container(
-      width: widget.width,
-      height: widget.height ?? 38,
+      width: width,
+      height: height ?? 38,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: const Color(0xFF141C2E).withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(
-          color: const Color(0xFF546082),
-          width: 1.5,
-        ),
+        border: Border.all(color: const Color(0xFF546082), width: 1.5),
       ),
       child: Icon(
         fallbackIcon,
         color: Colors.white,
-        size: ((widget.height ?? 38) * 0.65).clamp(16, 28),
+        size: ((height ?? 38) * 0.65).clamp(16, 28),
       ),
     );
   }
@@ -100,14 +90,15 @@ class _GameButtonState extends State<GameButton> {
   Widget _buildImage(String asset) {
     return Image.asset(
       asset,
-      width: widget.width,
-      height: widget.height,
-      fit: widget.fit,
-      filterQuality: widget.filterQuality,
-      excludeFromSemantics: widget.semanticLabel != null,
+      width: width,
+      height: height,
+      fit: fit,
+      filterQuality: filterQuality,
+      gaplessPlayback: true,
+      excludeFromSemantics: semanticLabel != null,
       errorBuilder: (context, error, stackTrace) {
-        if (widget.errorBuilder != null) {
-          return widget.errorBuilder!(context, error, stackTrace);
+        if (errorBuilder != null) {
+          return errorBuilder!(context, error, stackTrace);
         }
         return _defaultErrorPlaceholder(asset);
       },
@@ -116,51 +107,26 @@ class _GameButtonState extends State<GameButton> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isEnabled = widget.onTap != null;
-
-    String currentAsset = widget.defaultAsset;
-    if (isEnabled && _isPressed && widget.pressedAsset != null) {
-      currentAsset = widget.pressedAsset!;
-    } else if (isEnabled && _isHovered && widget.hoveredAsset != null) {
-      currentAsset = widget.hoveredAsset!;
-    }
-
-    final double targetScale = isEnabled
-        ? (_isPressed
-            ? widget.scaleOnPress
-            : (_isHovered ? widget.scaleOnHover : 1.0))
-        : 1.0;
-
+    final enabled = onTap != null;
     return Semantics(
       button: true,
-      enabled: isEnabled,
-      label: widget.semanticLabel,
-      child: MouseRegion(
-        cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        onEnter: isEnabled ? (_) => setState(() => _isHovered = true) : null,
-        onExit: isEnabled
-            ? (_) => setState(() {
-                  _isHovered = false;
-                  _isPressed = false;
-                })
-            : null,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: isEnabled ? (_) => setState(() => _isPressed = true) : null,
-          onTapUp: isEnabled ? (_) => setState(() => _isPressed = false) : null,
-          onTapCancel:
-              isEnabled ? () => setState(() => _isPressed = false) : null,
-          onTap: widget.onTap,
-          child: Opacity(
-            opacity: isEnabled ? 1.0 : widget.disabledOpacity,
-            child: AnimatedScale(
-              scale: targetScale,
-              duration: const Duration(milliseconds: 100),
-              curve: Curves.easeOut,
-              child: _buildImage(currentAsset),
-            ),
-          ),
-        ),
+      enabled: enabled,
+      label: semanticLabel,
+      child: GamePressable.builder(
+        onTap: onTap,
+        hoverScale: scaleOnHover,
+        pressScale: scaleOnPress,
+        builder: (hovered, pressed) {
+          final asset = switch ((hovered, pressed)) {
+            (_, true) when pressedAsset != null => pressedAsset!,
+            (true, _) when hoveredAsset != null => hoveredAsset!,
+            _ => defaultAsset,
+          };
+          return Opacity(
+            opacity: enabled ? 1 : disabledOpacity,
+            child: _buildImage(asset),
+          );
+        },
       ),
     );
   }
