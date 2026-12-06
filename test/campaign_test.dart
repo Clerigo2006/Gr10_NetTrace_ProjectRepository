@@ -50,8 +50,9 @@ void main() {
 
     expect(campaign.tryCompleteCurrentChapter(), isNotNull);
 
-    expect(app.saveSlots[2]?.chapterIndex, 1);
-    expect(app.saveSlots[2]?.mapFolder, campaign.currentMapFolder);
+    expect(app.saveSlots[1]?.chapterIndex, 1);
+    expect(app.saveSlots[1]?.mapFolder, campaign.currentMapFolder);
+    expect(app.saveSlots[2], isNull);
   });
 
   testWidgets('NPC follow-up questions use interaction markers', (
@@ -3301,4 +3302,56 @@ void main() {
       expect(kenjiPages.first.portraitAsset, contains('kenji.png'));
     },
   );
+
+  testWidgets('Auto-save reserves Slot 1 and preserves manual slots with thumbnails', (
+    tester,
+  ) async {
+    final state = NetTraceAppState.instance;
+    final snapshot = state.toAccountSnapshotJson();
+    addTearDown(() => state.applyAccountSnapshotJson(snapshot));
+
+    final campaign = OroquietaCampaignController()..chapterIndex = 2;
+    addTearDown(campaign.dispose);
+
+    // 1x1 transparent PNG
+    const tinyPngBase64 =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+    campaign.saveProgress(2, tinyPngBase64);
+    expect(state.activeSaveSlot, 2);
+    expect(state.saveSlots[2]?.chapterIndex, 2);
+    expect(state.saveSlots[2]?.previewImageBase64, tinyPngBase64);
+
+    // Subsequent auto-save (no targetSlot) must write to Slot 1, never Slot 2.
+    campaign.chapterIndex = 4;
+    campaign.saveProgress();
+    expect(state.saveSlots[1]?.chapterIndex, 4);
+    expect(state.saveSlots[2]?.chapterIndex, 2);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showSaveSlotsModal(
+                context: context,
+                isSaveMode: true,
+                activeController: campaign,
+              ),
+              child: const Text('Open save slots'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open save slots'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('AUTO SAVE'), findsOneWidget);
+    expect(find.text('AUTO ONLY'), findsOneWidget);
+    // Only Slot 2 and Slot 3 expose manual SAVE buttons.
+    expect(find.text('SAVE'), findsNWidgets(2));
+    // Slot 2 renders its memory thumbnail.
+    expect(find.byType(Image), findsWidgets);
+  });
 }

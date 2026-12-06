@@ -33,13 +33,41 @@ class TaskQuestion {
   );
 }
 
+enum ClassroomTaskKind {
+  quiz,
+  npcMission,
+  ciscoLab;
+
+  String get label => switch (this) {
+    quiz => 'Multiple-choice quiz',
+    npcMission => 'Talk to an NPC',
+    ciscoLab => 'Cisco-style lab',
+  };
+
+  static ClassroomTaskKind fromValue(Object? value) => switch (value) {
+    null || 'quiz' => quiz,
+    'npcMission' => npcMission,
+    'ciscoLab' => ciscoLab,
+    _ => throw FormatException('Unknown classroom task kind: $value'),
+  };
+}
+
 class ClassroomTask {
-  const ClassroomTask(this.id, this.title, this.instructions, this.questions);
+  const ClassroomTask(
+    this.id,
+    this.title,
+    this.instructions,
+    this.questions, {
+    this.kind = ClassroomTaskKind.quiz,
+    this.targetNpcId,
+  });
 
   final String id;
   final String title;
   final String instructions;
   final List<TaskQuestion> questions;
+  final ClassroomTaskKind kind;
+  final String? targetNpcId;
 
   factory ClassroomTask.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data()!;
@@ -54,6 +82,8 @@ class ClassroomTask {
             ),
           )
           .toList(growable: false),
+      kind: ClassroomTaskKind.fromValue(data['kind']),
+      targetNpcId: data['targetNpcId'] as String?,
     );
   }
 }
@@ -107,6 +137,13 @@ abstract class ClassroomRepository {
     ClassroomTask task,
     List<int> answerKey,
   );
+  Future<List<int>> taskAnswerKey(String code, String taskId);
+  Future<void> updateTask(
+    String code,
+    ClassroomTask task,
+    List<int> answerKey,
+  );
+  Future<void> deleteTask(String code, String taskId);
   Future<TaskAttempt?> attempt(String code, String taskId);
   Future<void> acceptTask(String code, String taskId);
   Future<void> submitTask(String code, String taskId, List<int> answers);
@@ -254,6 +291,8 @@ class FirestoreClassroomRepository implements ClassroomRepository {
       transaction.set(ref, {
         'title': task.title,
         'instructions': task.instructions,
+        'kind': task.kind.name,
+        if (task.targetNpcId != null) 'targetNpcId': task.targetNpcId,
         'questions': task.questions
             .map((question) => question.toJson())
             .toList(),
@@ -263,6 +302,53 @@ class FirestoreClassroomRepository implements ClassroomRepository {
         'answers': answerKey,
       });
     });
+  }
+
+  @override
+  Future<List<int>> taskAnswerKey(String code, String taskId) async {
+    final doc = await _class(
+      code,
+    ).collection('answerKeys').doc(taskId).get(_server);
+    return List<int>.from(doc.data()?['answers'] as List? ?? const <int>[]);
+  }
+
+  @override
+  Future<void> updateTask(
+    String code,
+    ClassroomTask task,
+    List<int> answerKey,
+  ) async {
+    final room = _class(code);
+    final ref = _task(code, task.id);
+    await _db.runTransaction((transaction) async {
+      transaction.update(ref, {
+        'title': task.title,
+        'instructions': task.instructions,
+        'kind': task.kind.name,
+        'targetNpcId': task.targetNpcId ?? FieldValue.delete(),
+        'questions': task.questions
+            .map((question) => question.toJson())
+            .toList(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(room.collection('answerKeys').doc(task.id), {
+        'answers': answerKey,
+      });
+    });
+  }
+
+  @override
+  Future<void> deleteTask(String code, String taskId) async {
+    final room = _class(code);
+    final taskRef = _task(code, taskId);
+    final attempts = await taskRef.collection('attempts').get(_server);
+    final batch = _db.batch();
+    for (final attempt in attempts.docs) {
+      batch.delete(attempt.reference);
+    }
+    batch.delete(room.collection('answerKeys').doc(taskId));
+    batch.delete(taskRef);
+    await batch.commit();
   }
 
   @override

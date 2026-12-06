@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/classroom/classroom_repository.dart';
+import 'package:nettrace_development/flame/flame_sprite_registry.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 
@@ -43,6 +44,51 @@ Future<void> showCampusBulletin(
   ),
 );
 
+Future<void> showNpcTaskQuestions({
+  required BuildContext context,
+  required String npcId,
+  ClassroomRepository repository = const FirestoreClassroomRepository(),
+}) async {
+  if (!repository.signedIn) return;
+  try {
+    final room = await repository.activeClassroom(instructor: false);
+    if (room == null || !context.mounted) return;
+    final tasks = await repository.tasks(room.code);
+    for (final task in tasks.where(
+      (task) =>
+          task.kind == ClassroomTaskKind.npcMission &&
+          task.targetNpcId == npcId,
+    )) {
+      final attempt = await repository.attempt(room.code, task.id);
+      if (!context.mounted) return;
+      if (attempt == null || attempt.answers != null) continue;
+      await showGameDialog<void>(
+        context: context,
+        builder: (_) => _PlayerTaskDialog(
+          repository: repository,
+          room: room,
+          task: task,
+          npcEncounter: true,
+        ),
+      );
+      if (!context.mounted) return;
+    }
+  } catch (error, stackTrace) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _classroomActionError(
+            error,
+            stackTrace,
+            action: 'load tasks for this NPC',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class InstructorScreen extends StatelessWidget {
   const InstructorScreen({
     super.key,
@@ -58,38 +104,67 @@ class InstructorScreen extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Image.asset(_labArt, fit: BoxFit.cover, excludeFromSemantics: true),
-          const ColoredBox(color: Color(0xA3091421)),
+          const ColoredBox(color: Color(0xBD090E1A)),
           SafeArea(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 820),
+                constraints: const BoxConstraints(maxWidth: 860),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: 12,
                     vertical: 8,
                   ),
                   child: GameEntrance(
-                    child: Column(
-                      children: [
-                        _PanelHeading(
-                          title: 'Instructor Mode',
-                          icon: PixelIconKind.monitor,
-                          action: Navigator.canPop(context)
-                              ? const BackButton()
-                              : const SizedBox(height: 48),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: const Color(0xFF3B4D6B),
+                          width: 2,
                         ),
-                        const SizedBox(height: 6),
-                        Expanded(
-                          child: PixelHudPanel(
-                            fillColor: const Color(0xF0101B2A),
-                            padding: const EdgeInsets.all(10),
-                            child: _ClassroomBoard(
-                              repository: repository,
-                              instructor: true,
-                            ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Material(
+                          color: const Color(0xF50D1526),
+                          child: Column(
+                            children: [
+                              _PanelHeading(
+                                title: 'Instructor Mode',
+                                icon: PixelIconKind.monitor,
+                                action: Navigator.canPop(context)
+                                    ? GamePressable(
+                                        onTap: () =>
+                                            Navigator.of(context).maybePop(),
+                                        child: Container(
+                                          width: 32,
+                                          height: 30,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF0B1220),
+                                            border: Border.all(
+                                              color: const Color(0xFF3B4D6B),
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.chevron_left,
+                                            color: Colors.white,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      )
+                                    : const SizedBox(width: 32),
+                              ),
+                              Expanded(
+                                child: _ClassroomBoard(
+                                  repository: repository,
+                                  instructor: true,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -119,41 +194,38 @@ class _ClassroomDialog extends StatelessWidget {
   Widget build(BuildContext context) => _ClassroomTheme(
     child: Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680, maxHeight: 490),
-        child: PixelHudPanel(
-          fillColor: bulletin
-              ? const Color(0xFF503622)
-              : const Color(0xFF101A2C),
-          borderColor: bulletin
-              ? const Color(0xFFCA9960)
-              : HudPalette.borderSlate,
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            children: [
-              _PanelHeading(
-                title: title,
-                icon: icon,
-                action: _buttonFeedback(
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
+        constraints: const BoxConstraints(maxWidth: 740, maxHeight: 490),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFF3B4D6B), width: 2),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: Material(
+              color: const Color(0xFF0D1526),
+              child: Column(
+                children: [
+                  _PanelHeading(
+                    title: title,
+                    icon: icon,
+                    action: _buttonFeedback(
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(
+                          Icons.chevron_left,
+                          color: Colors.white,
+                        ),
+                      ),
+                      enabled: true,
+                    ),
                   ),
-                  enabled: true,
-                ),
+                  Expanded(child: child),
+                ],
               ),
-              Expanded(
-                child: CustomPaint(
-                  painter: bulletin ? const _CorkPainter() : null,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
-                    child: SizedBox.expand(child: child),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -171,9 +243,15 @@ class _ClassroomBoard extends StatefulWidget {
   State<_ClassroomBoard> createState() => _ClassroomBoardState();
 }
 
+enum _TaskFilter { all, quiz, npc, cisco }
+
 class _ClassroomBoardState extends State<_ClassroomBoard> {
   ClassroomRepository get _repository => widget.repository;
-  Future<({Classroom? room, List<ClassroomTask> tasks})>? _board;
+  Future<
+    ({Classroom? room, List<ClassroomTask> tasks, List<TaskAttempt?> attempts})
+  >?
+  _board;
+  _TaskFilter _filter = _TaskFilter.all;
 
   @override
   void initState() {
@@ -181,16 +259,23 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
     if (_repository.signedIn) _board = _load();
   }
 
-  Future<({Classroom? room, List<ClassroomTask> tasks})> _load() async {
+  Future<
+    ({Classroom? room, List<ClassroomTask> tasks, List<TaskAttempt?> attempts})
+  >
+  _load() async {
     final room = await _repository.activeClassroom(
       instructor: widget.instructor,
     );
-    return (
-      room: room,
-      tasks: room == null
-          ? <ClassroomTask>[]
-          : await _repository.tasks(room.code),
-    );
+    if (room == null) {
+      return (room: null, tasks: <ClassroomTask>[], attempts: <TaskAttempt?>[]);
+    }
+    final tasks = await _repository.tasks(room.code);
+    final attempts = widget.instructor
+        ? List<TaskAttempt?>.filled(tasks.length, null)
+        : await Future.wait(
+            tasks.map((task) => _repository.attempt(room.code, task.id)),
+          );
+    return (room: room, tasks: tasks, attempts: attempts);
   }
 
   void _refresh() => setState(() {
@@ -214,6 +299,76 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
       builder: (_) => _TaskEditor(repository: _repository, room: room),
     );
     if (published == true && mounted) _refresh();
+  }
+
+  Future<void> _editTask(Classroom room, ClassroomTask task) async {
+    try {
+      final answerKey = await _repository.taskAnswerKey(room.code, task.id);
+      if (!mounted) return;
+      final updated = await showGameDialog<bool>(
+        context: context,
+        builder: (_) => _TaskEditor(
+          repository: _repository,
+          room: room,
+          initialTask: task,
+          initialAnswerKey: answerKey,
+        ),
+      );
+      if (updated == true && mounted) _refresh();
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _classroomActionError(
+              error,
+              stackTrace,
+              action: 'load the task for editing',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteTask(Classroom room, ClassroomTask task) async {
+    final confirmed = await showGameDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete task?'),
+        content: Text(
+          'Delete ${task.title} and all student attempts for this task?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _repository.deleteTask(room.code, task.id);
+      if (mounted) _refresh();
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _classroomActionError(
+              error,
+              stackTrace,
+              action: 'delete the task',
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _manageMembers(Classroom room) => showGameDialog<void>(
@@ -300,130 +455,295 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
           );
         }
         final tasks = snapshot.data!.tasks;
-        return ListView(
-          children: [
-            _RoomBanner(
-              instructor: widget.instructor,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(room.name, style: _pixelTitle.copyWith(fontSize: 16)),
-                  if (widget.instructor) ...[
-                    const SizedBox(height: 4),
-                    SelectableText(
-                      'Class code  ${room.code}',
-                      style: const TextStyle(color: HudPalette.blue),
+        final attempts = snapshot.data!.attempts;
+        final activeTaskCount = attempts
+            .where((attempt) => attempt != null && attempt.answers == null)
+            .length;
+        final filteredIndices = <int>[
+          for (var i = 0; i < tasks.length; i++)
+            if (_filter == _TaskFilter.all ||
+                (_filter == _TaskFilter.quiz &&
+                    tasks[i].kind == ClassroomTaskKind.quiz) ||
+                (_filter == _TaskFilter.npc &&
+                    tasks[i].kind == ClassroomTaskKind.npcMission) ||
+                (_filter == _TaskFilter.cisco &&
+                    tasks[i].kind == ClassroomTaskKind.ciscoLab))
+              i,
+        ];
+        final accent = widget.instructor ? HudPalette.cyan : HudPalette.amber;
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final railWidth = constraints.maxWidth < 520 ? 148.0 : 184.0;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Left Minecraft-style sidebar rail
+                Container(
+                  width: railWidth,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF090E1A),
+                    border: Border(
+                      right: BorderSide(color: Color(0xFF2B3B56), width: 2),
                     ),
-                  ],
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      if (widget.instructor) ...[
-                        _buttonFeedback(
-                          FilledButton(
-                            onPressed: () => _publish(room),
-                            child: const Text('New task'),
-                          ),
-                          enabled: true,
-                        ),
-                        _buttonFeedback(
-                          OutlinedButton(
-                            onPressed: () => _manageMembers(room),
-                            child: const Text('Manage access'),
-                          ),
-                          enabled: true,
-                        ),
-                        _buttonFeedback(
-                          OutlinedButton(
-                            onPressed: () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: room.code),
-                              );
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Class code copied.'),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // World/Room preview card + primary CTA (CREATE NEW WORLD style)
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(
+                                height: 46,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Image.asset(
+                                    widget.instructor ? _labArt : _boardArt,
+                                    fit: BoxFit.cover,
+                                    filterQuality: FilterQuality.none,
+                                    excludeFromSemantics: true,
                                   ),
-                                );
-                              }
-                            },
-                            child: const Text('Copy code'),
-                          ),
-                          enabled: true,
-                        ),
-                      ] else
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            _buttonFeedback(
-                              OutlinedButton(
-                                onPressed: _chooseClassroom,
-                                child: const Text('Switch classroom'),
+                                  const DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Color(0x33090E1A),
+                                          Color(0xE6090E1A),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    left: 6,
+                                    right: 6,
+                                    bottom: 5,
+                                    child: Text(
+                                      room.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: _pixelTitle.copyWith(fontSize: 11),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              enabled: true,
                             ),
-                            _buttonFeedback(
-                              OutlinedButton(
-                                onPressed: () => _leaveClassroom(room),
-                                child: const Text('Leave classroom'),
+                            const SizedBox(height: 6),
+                            if (widget.instructor) ...[
+                              _buttonFeedback(
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton(
+                                    onPressed: () => _publish(room),
+                                    child: const Text('New task'),
+                                  ),
+                                ),
+                                enabled: true,
                               ),
-                              enabled: true,
-                            ),
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF101A2C),
+                                  border: Border.all(
+                                    color: const Color(0xFF2B3B56),
+                                  ),
+                                ),
+                                child: SelectableText(
+                                  'Class code  ${room.code}',
+                                  style: const TextStyle(
+                                    color: HudPalette.blue,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ] else
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF101A2C),
+                                  border: Border.all(
+                                    color: const Color(0xFF2B3B56),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Active tasks: $activeTaskCount / ${tasks.length}',
+                                  style: const TextStyle(
+                                    color: HudPalette.amber,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
-                      _buttonFeedback(
-                        TextButton(
-                          onPressed: _refresh,
-                          child: const Text('Refresh'),
+                      ),
+                      const _BoardRailHeader(label: 'Tasks'),
+                      _BoardRailTab(
+                        icon: Icons.list_alt,
+                        label: 'All (${tasks.length})',
+                        selected: _filter == _TaskFilter.all,
+                        accent: accent,
+                        onTap: () => setState(() => _filter = _TaskFilter.all),
+                      ),
+                      _BoardRailTab(
+                        icon: Icons.quiz_outlined,
+                        label: 'Quizzes',
+                        selected: _filter == _TaskFilter.quiz,
+                        accent: accent,
+                        onTap: () => setState(() => _filter = _TaskFilter.quiz),
+                      ),
+                      _BoardRailTab(
+                        icon: Icons.person_pin_circle_outlined,
+                        label: 'NPC Tasks',
+                        selected: _filter == _TaskFilter.npc,
+                        accent: accent,
+                        onTap: () => setState(() => _filter = _TaskFilter.npc),
+                      ),
+                      _BoardRailTab(
+                        icon: Icons.router_outlined,
+                        label: 'Cisco Labs',
+                        selected: _filter == _TaskFilter.cisco,
+                        accent: accent,
+                        onTap: () =>
+                            setState(() => _filter = _TaskFilter.cisco),
+                      ),
+                      const _BoardRailHeader(label: 'Classroom'),
+                      if (widget.instructor) ...[
+                        _BoardRailAction(
+                          icon: Icons.group_outlined,
+                          label: 'Manage access',
+                          onTap: () => _manageMembers(room),
                         ),
-                        enabled: true,
+                        _BoardRailAction(
+                          icon: Icons.copy,
+                          label: 'Copy code',
+                          onTap: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: room.code),
+                            );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Class code copied.'),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ] else ...[
+                        _BoardRailAction(
+                          icon: Icons.swap_horiz,
+                          label: 'Switch classroom',
+                          onTap: _chooseClassroom,
+                        ),
+                        _BoardRailAction(
+                          icon: Icons.exit_to_app,
+                          label: 'Leave classroom',
+                          onTap: () => _leaveClassroom(room),
+                        ),
+                      ],
+                      _BoardRailAction(
+                        icon: Icons.refresh,
+                        label: 'Refresh',
+                        onTap: _refresh,
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            PixelHudPanel(
-              fillColor: const Color(0xFF162537),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              child: Text(
-                'Posted tasks · ${tasks.length}',
-                style: _pixelTitle.copyWith(fontSize: 12),
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (tasks.isEmpty)
-              const PixelHudPanel(
-                fillColor: HudPalette.bgSlotMuted,
-                padding: EdgeInsets.all(14),
-                child: Text('No tasks posted.'),
-              ),
-            for (final task in tasks)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _TaskNotice(
-                  task: task,
-                  instructor: widget.instructor,
-                  onOpen: () => showGameDialog<void>(
-                    context: context,
-                    builder: (_) => widget.instructor
-                        ? _ScoreDialog(
-                            repository: _repository,
-                            room: room,
-                            task: task,
-                          )
-                        : _PlayerTaskDialog(
-                            repository: _repository,
-                            room: room,
-                            task: task,
-                          ),
-                  ),
                 ),
               ),
-          ],
+                // Right task list pane
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: Color(0xFF2B3B56),
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          widget.instructor
+                              ? 'Posted tasks · ${tasks.length}'
+                              : 'Posted · ${tasks.length}    Active · $activeTaskCount',
+                          style: _pixelTitle.copyWith(
+                            fontSize: 12,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (filteredIndices.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF111C30),
+                            border: Border.all(
+                              color: const Color(0xFF2B3B56),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: const Text(
+                            'No tasks posted.',
+                            style: TextStyle(color: HudPalette.textMuted),
+                          ),
+                        ),
+                      for (final index in filteredIndices)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _TaskNotice(
+                            task: tasks[index],
+                            attempt: attempts[index],
+                            instructor: widget.instructor,
+                            onEdit: widget.instructor
+                                ? () => _editTask(room, tasks[index])
+                                : null,
+                            onDelete: widget.instructor
+                                ? () => _deleteTask(room, tasks[index])
+                                : null,
+                            onOpen: () async {
+                              await showGameDialog<void>(
+                                context: context,
+                                builder: (_) => widget.instructor
+                                    ? _ScoreDialog(
+                                        repository: _repository,
+                                        room: room,
+                                        task: tasks[index],
+                                      )
+                                    : _PlayerTaskDialog(
+                                        repository: _repository,
+                                        room: room,
+                                        task: tasks[index],
+                                      ),
+                              );
+                              if (mounted && !widget.instructor) _refresh();
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );
@@ -633,8 +953,16 @@ class _ClassroomEntryState extends State<_ClassroomEntry> {
 }
 
 class _QuestionDraft {
-  String prompt = '';
-  final options = List.filled(4, '');
+  _QuestionDraft({
+    this.prompt = '',
+    List<String>? options,
+    this.correct,
+  }) : options = options != null && options.length == 4
+            ? List<String>.from(options)
+            : List.filled(4, '');
+
+  String prompt;
+  final List<String> options;
   int? correct;
 
   bool get complete =>
@@ -646,28 +974,75 @@ class _QuestionDraft {
 }
 
 class _TaskEditor extends StatefulWidget {
-  const _TaskEditor({required this.repository, required this.room});
+  const _TaskEditor({
+    required this.repository,
+    required this.room,
+    this.initialTask,
+    this.initialAnswerKey,
+  });
 
   final ClassroomRepository repository;
   final Classroom room;
+  final ClassroomTask? initialTask;
+  final List<int>? initialAnswerKey;
 
   @override
   State<_TaskEditor> createState() => _TaskEditorState();
 }
 
 class _TaskEditorState extends State<_TaskEditor> {
-  String _title = '';
-  String _instructions = '';
-  final _questions = [_QuestionDraft()];
+  late String _title;
+  late String _instructions;
+  late ClassroomTaskKind _kind;
+  String? _targetNpcId;
+  late final List<_QuestionDraft> _questions;
   String? _error;
   bool _busy = false;
+
+  bool get _editing => widget.initialTask != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialTask;
+    final key = widget.initialAnswerKey ?? const <int>[];
+    if (initial == null) {
+      _title = '';
+      _instructions = '';
+      _kind = ClassroomTaskKind.quiz;
+      _targetNpcId = null;
+      _questions = [_QuestionDraft()];
+    } else {
+      _title = initial.title;
+      _instructions = initial.instructions;
+      _kind = initial.kind;
+      _targetNpcId = initial.targetNpcId;
+      _questions = [
+        for (var i = 0; i < initial.questions.length; i++)
+          _QuestionDraft(
+            prompt: initial.questions[i].prompt,
+            options: initial.questions[i].options,
+            correct: i < key.length ? key[i] : null,
+          ),
+      ];
+      if (_questions.isEmpty) _questions.add(_QuestionDraft());
+    }
+  }
 
   Future<void> _publish() async {
     if (_busy) return;
     if (_title.trim().isEmpty ||
-        !_questions.every((question) => question.complete)) {
+        !_questions.every((question) => question.complete) ||
+        (_kind == ClassroomTaskKind.npcMission && _targetNpcId == null) ||
+        (_kind == ClassroomTaskKind.ciscoLab && _instructions.trim().isEmpty)) {
       setState(
-        () => _error = 'Enter a title, four distinct options for each question, and an answer key.',
+        () => _error = switch (_kind) {
+          ClassroomTaskKind.npcMission when _targetNpcId == null =>
+            'Choose the NPC who will give this task.',
+          ClassroomTaskKind.ciscoLab when _instructions.trim().isEmpty =>
+            'Add lab instructions before publishing.',
+          _ => 'Enter a title, four distinct options for each question, and an answer key.',
+        },
       );
       return;
     }
@@ -676,17 +1051,26 @@ class _TaskEditorState extends State<_TaskEditor> {
       _error = null;
     });
     try {
-      await widget.repository.publishTask(
-        widget.room.code,
-        ClassroomTask('', _title.trim(), _instructions.trim(), [
+      final task = ClassroomTask(
+        widget.initialTask?.id ?? '',
+        _title.trim(),
+        _instructions.trim(),
+        [
           for (final question in _questions)
             TaskQuestion(
               question.prompt.trim(),
               question.options.map((option) => option.trim()).toList(),
             ),
-        ]),
-        _questions.map((question) => question.correct!).toList(),
+        ],
+        kind: _kind,
+        targetNpcId: _targetNpcId,
       );
+      final answerKey = _questions.map((question) => question.correct!).toList();
+      if (_editing) {
+        await widget.repository.updateTask(widget.room.code, task, answerKey);
+      } else {
+        await widget.repository.publishTask(widget.room.code, task, answerKey);
+      }
       if (mounted) Navigator.of(context).pop(true);
     } catch (error, stackTrace) {
       if (mounted) {
@@ -695,7 +1079,7 @@ class _TaskEditorState extends State<_TaskEditor> {
           _error = _classroomActionError(
             error,
             stackTrace,
-            action: 'publish the task',
+            action: _editing ? 'update the task' : 'publish the task',
           );
         });
       }
@@ -704,24 +1088,67 @@ class _TaskEditorState extends State<_TaskEditor> {
 
   @override
   Widget build(BuildContext context) => _ClassroomDialog(
-    title: 'New task',
+    title: _editing ? 'Edit task' : 'New task',
     icon: PixelIconKind.wrench,
     child: SingleChildScrollView(
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          DropdownButtonFormField<ClassroomTaskKind>(
+            initialValue: _kind,
+            decoration: const InputDecoration(labelText: 'Task format'),
+            items: [
+              for (final kind in ClassroomTaskKind.values)
+                DropdownMenuItem(value: kind, child: Text(kind.label)),
+            ],
+            onChanged: _busy
+                ? null
+                : (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _kind = value;
+                      if (value != ClassroomTaskKind.npcMission) {
+                        _targetNpcId = null;
+                      }
+                    });
+                  },
+          ),
+          if (_kind == ClassroomTaskKind.npcMission) ...[
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _targetNpcId,
+              decoration: const InputDecoration(labelText: 'NPC to visit'),
+              items: [
+                for (final npc in FlameSpriteRegistry.cast.values.where(
+                  (npc) => npc.id != 'player',
+                ))
+                  DropdownMenuItem(value: npc.id, child: Text(npc.displayName)),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _targetNpcId = value),
+            ),
+          ],
+          const SizedBox(height: 8),
+          TextFormField(
+            initialValue: _title,
             enabled: !_busy,
             maxLength: 80,
             decoration: const InputDecoration(labelText: 'Task title'),
             onChanged: (value) => _title = value,
           ),
-          TextField(
+          TextFormField(
+            initialValue: _instructions,
             enabled: !_busy,
             maxLength: 600,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Instructions (optional)',
+            maxLines: _kind == ClassroomTaskKind.ciscoLab ? 8 : 2,
+            decoration: InputDecoration(
+              labelText: switch (_kind) {
+                ClassroomTaskKind.quiz => 'Instructions (optional)',
+                ClassroomTaskKind.npcMission => 'Task directions',
+                ClassroomTaskKind.ciscoLab => 'Cisco lab instructions',
+              },
             ),
             onChanged: (value) => _instructions = value,
           ),
@@ -746,7 +1173,11 @@ class _TaskEditorState extends State<_TaskEditor> {
                 _buttonFeedback(
                   FilledButton(
                     onPressed: _busy ? null : _publish,
-                    child: Text(_busy ? 'Publishing…' : 'Publish task'),
+                    child: Text(
+                      _busy
+                          ? (_editing ? 'Saving…' : 'Publishing…')
+                          : (_editing ? 'Save changes' : 'Publish task'),
+                    ),
                   ),
                   enabled: !_busy,
                 ),
@@ -768,11 +1199,13 @@ class _TaskEditorState extends State<_TaskEditor> {
           Row(
             children: [
               Expanded(
-                child: TextField(
+                child: TextFormField(
+                  initialValue: question.prompt,
                   enabled: !_busy,
                   maxLength: 240,
                   decoration: InputDecoration(
-                    labelText: 'Question ${index + 1}',
+                    labelText:
+                        '${_kind == ClassroomTaskKind.ciscoLab ? 'Checkpoint' : 'Question'} ${index + 1}',
                   ),
                   onChanged: (value) => question.prompt = value,
                 ),
@@ -791,7 +1224,8 @@ class _TaskEditorState extends State<_TaskEditor> {
             ],
           ),
           for (var option = 0; option < 4; option++)
-            TextField(
+            TextFormField(
+              initialValue: question.options[option],
               enabled: !_busy,
               maxLength: 120,
               decoration: InputDecoration(labelText: 'Option ${option + 1}'),
@@ -822,11 +1256,13 @@ class _PlayerTaskDialog extends StatefulWidget {
     required this.repository,
     required this.room,
     required this.task,
+    this.npcEncounter = false,
   });
 
   final ClassroomRepository repository;
   final Classroom room;
   final ClassroomTask task;
+  final bool npcEncounter;
 
   @override
   State<_PlayerTaskDialog> createState() => _PlayerTaskDialogState();
@@ -891,6 +1327,11 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
         }
         final attempt = snapshot.data;
         final submitted = attempt?.answers != null;
+        final npcMission = widget.task.kind == ClassroomTaskKind.npcMission;
+        final npcName = npcMission
+            ? FlameSpriteRegistry.infoFor(widget.task.targetNpcId ?? 'unknown')
+                  .displayName
+            : null;
         final answered = _answers.whereType<int>().length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -918,6 +1359,8 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
                                 ? 'Task complete'
                                 : attempt == null
                                 ? '${_answers.length} ${_answers.length == 1 ? 'question' : 'questions'}'
+                                : npcMission && !widget.npcEncounter
+                                ? 'NPC visit required'
                                 : '$answered / ${_answers.length} answered',
                             style: _pixelTitle.copyWith(fontSize: 13),
                           ),
@@ -927,12 +1370,11 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
                   ),
                   const SizedBox(height: 10),
                   if (widget.task.instructions.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text(widget.task.instructions),
-                    ),
+                    _taskInstructions(widget.task),
                   if (attempt?.answers != null)
                     const Text('Submitted. Your instructor can see your score.')
+                  else if (npcMission && widget.npcEncounter && attempt == null)
+                    Text('Accept this task from the campus bulletin first.')
                   else if (attempt == null)
                     _buttonFeedback(
                       FilledButton(
@@ -940,6 +1382,12 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
                         child: Text(_busy ? 'Accepting…' : 'Accept task'),
                       ),
                       enabled: !_busy,
+                    )
+                  else if (npcMission && !widget.npcEncounter)
+                    PixelHudPanel(
+                      fillColor: HudPalette.bgSlot,
+                      padding: const EdgeInsets.all(10),
+                      child: Text('Go talk to $npcName to answer this task.'),
                     )
                   else ...[
                     const Text(
@@ -951,7 +1399,9 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
                 ],
               ),
             ),
-            if (attempt != null && !submitted)
+            if (attempt != null &&
+                !submitted &&
+                (!npcMission || widget.npcEncounter))
               _buttonFeedback(
                 FilledButton(
                   onPressed: _busy || _answers.contains(null)
@@ -967,18 +1417,56 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
     ),
   );
 
+  Widget _taskInstructions(ClassroomTask task) {
+    if (task.kind == ClassroomTaskKind.ciscoLab) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: PixelHudPanel(
+          fillColor: const Color(0xFF07111D),
+          padding: const EdgeInsets.all(10),
+          child: Text(
+            task.instructions,
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              color: Color(0xFF86EFAC),
+            ),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(task.instructions),
+    );
+  }
+
   Widget _question(int index) {
     final question = widget.task.questions[index];
+    final ciscoLab = widget.task.kind == ClassroomTaskKind.ciscoLab;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: PixelHudPanel(
+        fillColor: ciscoLab ? const Color(0xFF07111D) : HudPalette.bgDark,
         padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (ciscoLab)
+              Text(
+                'R1# CHECKPOINT ${index + 1}',
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  color: Color(0xFF86EFAC),
+                ),
+              ),
             Text(
-              '${index + 1}. ${question.prompt}',
-              style: Theme.of(context).textTheme.titleSmall,
+              ciscoLab ? question.prompt : '${index + 1}. ${question.prompt}',
+              style: ciscoLab
+                  ? Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontFamily: 'monospace',
+                      color: const Color(0xFF86EFAC),
+                    )
+                  : Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 6),
             RadioGroup<int>(

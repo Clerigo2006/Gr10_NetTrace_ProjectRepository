@@ -3529,8 +3529,11 @@ class OroquietaCampaignController extends ChangeNotifier {
     return finishedSpec.completionDialogue;
   }
 
-  void saveProgress([int? targetSlot]) {
-    final slot = targetSlot ?? NetTraceAppState.instance.activeSaveSlot;
+  String? latestPreviewBase64;
+
+  void saveProgress([int? targetSlot, String? previewImageBase64]) {
+    final slot = targetSlot ?? CampaignSaveSlot.autoSaveSlotId;
+    final preview = previewImageBase64 ?? latestPreviewBase64;
     final now = DateTime.now();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
@@ -3562,6 +3565,7 @@ class OroquietaCampaignController extends ChangeNotifier {
         campusTourEnabled: campusTourEnabled,
         campusTourPingMet: campusTourPingMet,
         updatedAtMs: now.millisecondsSinceEpoch,
+        previewImageBase64: preview,
         savedAtLabel:
             '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} $hh:$mm',
       ),

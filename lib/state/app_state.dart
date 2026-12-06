@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 class CampaignSaveSlot {
+  static const int autoSaveSlotId = 1;
+
   const CampaignSaveSlot({
     required this.slotId,
     required this.chapterIndex,
@@ -25,6 +27,7 @@ class CampaignSaveSlot {
     this.campusTourEnabled = false,
     this.campusTourPingMet = false,
     this.updatedAtMs = 0,
+    this.previewImageBase64,
   });
 
   final int slotId;
@@ -50,6 +53,7 @@ class CampaignSaveSlot {
   final bool campusTourEnabled;
   final bool campusTourPingMet;
   final int updatedAtMs;
+  final String? previewImageBase64;
 
   Map<String, dynamic> toJson() => {
     'slotId': slotId,
@@ -75,6 +79,7 @@ class CampaignSaveSlot {
     'campusTourEnabled': campusTourEnabled,
     'campusTourPingMet': campusTourPingMet,
     'updatedAtMs': updatedAtMs,
+    if (previewImageBase64 != null) 'previewImageBase64': previewImageBase64,
   };
 
   factory CampaignSaveSlot.fromJson(Map<String, dynamic> json) {
@@ -111,6 +116,7 @@ class CampaignSaveSlot {
       campusTourEnabled: json['campusTourEnabled'] as bool? ?? false,
       campusTourPingMet: json['campusTourPingMet'] as bool? ?? false,
       updatedAtMs: (json['updatedAtMs'] as num?)?.toInt() ?? 0,
+      previewImageBase64: json['previewImageBase64'] as String?,
     );
   }
 }

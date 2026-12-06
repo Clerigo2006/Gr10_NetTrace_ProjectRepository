@@ -1,5 +1,8 @@
-import 'package:nettrace_development/services/game_audio_service.dart';
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:nettrace_development/services/game_audio_service.dart';
 
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
@@ -2552,10 +2555,13 @@ class _SaveSlotsDialog extends StatelessWidget {
 
   Future<bool> _confirmSlotChange(BuildContext context, int slotId) async {
     final action = isSaveMode ? 'Replace' : 'Delete';
+    final label = slotId == CampaignSaveSlot.autoSaveSlotId
+        ? 'Auto Save (Slot 1)'
+        : 'Slot $slotId';
     return await showGameDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: Text('$action save in Slot $slotId?'),
+            title: Text('$action save in $label?'),
             actions: [
               GamePressFeedback(
                 child: TextButton(
@@ -2578,80 +2584,144 @@ class _SaveSlotsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appState = NetTraceAppState.instance;
+    final screen = MediaQuery.of(context).size;
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
+        constraints: BoxConstraints(
+          maxWidth: 660,
+          maxHeight: (screen.height - 28).clamp(260.0, 460.0),
+        ),
         child: ListenableBuilder(
           listenable: appState,
           builder: (context, _) {
-            return CustomPaint(
-              painter: const PixelChamferPainter(
-                fillColor: HudPalette.bgDark,
-                borderColor: HudPalette.borderSlate,
-                notchSize: 5,
-                borderWidth: 1.5,
+            return Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF0D1526),
+                border: Border.all(color: const Color(0xFF3B4D6B), width: 2),
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF13203A),
+                      border: Border(
+                        bottom: BorderSide(color: Color(0xFF2B3B56), width: 2),
+                      ),
+                    ),
+                    child: Row(
                       children: [
-                        Text(
-                          isSaveMode ? 'SAVE CAMPAIGN' : 'LOAD CAMPAIGN',
-                          style: const TextStyle(
-                            fontFamily: 'Silkscreen',
-                            color: Color(0xFFF3A833),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
                         GamePressable(
                           onTap: () => Navigator.of(context).pop(),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
+                            width: 32,
+                            height: 30,
+                            alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: HudPalette.bgSlot,
-                              borderRadius: BorderRadius.circular(8),
+                              color: const Color(0xFF0B1220),
                               border: Border.all(
-                                color: HudPalette.borderSlate,
-                                width: 1.3,
+                                color: const Color(0xFF3B4D6B),
+                                width: 1.5,
                               ),
                             ),
-                            child: const Text(
-                              'X',
-                              style: TextStyle(
+                            child: const Icon(
+                              Icons.chevron_left,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              isSaveMode ? 'SAVE CAMPAIGN' : 'LOAD CAMPAIGN',
+                              style: const TextStyle(
                                 fontFamily: 'Silkscreen',
                                 color: Colors.white,
-                                fontSize: 11,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
+                                letterSpacing: 0.9,
                               ),
                             ),
                           ),
                         ),
+                        const SizedBox(width: 32),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    for (int slotId = 1; slotId <= 3; slotId++) ...[
-                      _buildSlotCard(context, appState, slotId),
-                      if (slotId < 3) const SizedBox(height: 8),
-                    ],
-                  ],
-                ),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (int slotId = 1; slotId <= 3; slotId++) ...[
+                            _buildSlotCard(context, appState, slotId),
+                            if (slotId < 3) const SizedBox(height: 8),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             );
           },
         ),
       ),
+    );
+  }
+
+  Widget _buildSlotThumbnail(CampaignSaveSlot? slot) {
+    Uint8List? bytes;
+    final encoded = slot?.previewImageBase64;
+    if (encoded != null && encoded.isNotEmpty) {
+      try {
+        bytes = base64Decode(encoded);
+      } catch (_) {
+        bytes = null;
+      }
+    }
+    final fallbackAsset = slot == null
+        ? null
+        : slot.mapFolder == 'campus'
+        ? 'assets/images/cutscenes/campus_online.png'
+        : 'assets/background_assets/NetTrace_lab_still.png';
+
+    return Container(
+      width: 112,
+      height: 64,
+      decoration: BoxDecoration(
+        color: const Color(0xFF090E1A),
+        border: Border.all(color: const Color(0xFF3B4D6B), width: 1.5),
+      ),
+      child: bytes != null
+          ? Image.memory(
+              bytes,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.none,
+              gaplessPlayback: true,
+            )
+          : fallbackAsset != null
+          ? Image.asset(
+              fallbackAsset,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.none,
+              excludeFromSemantics: true,
+            )
+          : const Center(
+              child: Icon(
+                Icons.landscape_outlined,
+                color: Color(0xFF475569),
+                size: 24,
+              ),
+            ),
     );
   }
 
@@ -2661,95 +2731,222 @@ class _SaveSlotsDialog extends StatelessWidget {
     int slotId,
   ) {
     final slot = appState.saveSlots[slotId];
+    final isAutoSlot = slotId == CampaignSaveSlot.autoSaveSlotId;
+    final slotLabel = isAutoSlot ? 'AUTO SAVE' : 'SLOT $slotId';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: HudPalette.bgSlot,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: HudPalette.borderDim, width: 1.3),
+        color: const Color(0xFF111C30),
+        border: Border.all(
+          color: isAutoSlot && slot != null
+              ? const Color(0xFF22C55E)
+              : const Color(0xFF2B3B56),
+          width: 1.5,
+        ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'SLOT $slotId · ${slot != null ? slot.chapterTitle : 'EMPTY'}',
-                  style: TextStyle(
-                    fontFamily: 'Silkscreen',
-                    color: slot != null
-                        ? Colors.white
-                        : const Color(0xFF64748B),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (slot != null) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    '${slot.buildingName} · ${slot.savedAtLabel}',
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      color: Color(0xFF94A3B8),
-                      fontSize: 10.5,
-                    ),
-                  ),
-                ],
-              ],
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: _buildSlotThumbnail(slot),
             ),
-          ),
-          if (slot != null && !isSaveMode) ...[
-            GamePressable(
-              onTap: () async {
-                if (await _confirmSlotChange(context, slotId) &&
-                    context.mounted &&
-                    identical(appState.saveSlots[slotId], slot)) {
-                  appState.deleteSaveSlot(slotId);
-                }
-              },
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Text(
-                  'DEL',
-                  style: TextStyle(
-                    fontFamily: 'Silkscreen',
-                    color: Color(0xFFF87171),
-                    fontSize: 9,
-                  ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isAutoSlot
+                                ? const Color(0xFF1A4D2E)
+                                : const Color(0xFF16283A),
+                            border: Border.all(
+                              color: isAutoSlot
+                                  ? const Color(0xFF22C55E)
+                                  : const Color(0xFF38BDF8),
+                            ),
+                          ),
+                          child: Text(
+                            slotLabel,
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: isAutoSlot
+                                  ? const Color(0xFF4ADE80)
+                                  : const Color(0xFF38BDF8),
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            slot != null ? slot.chapterTitle : 'Empty slot',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: slot != null
+                                  ? Colors.white
+                                  : const Color(0xFF64748B),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    if (slot != null)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            color: const Color(0xFF0B1220),
+                            child: Text(
+                              slot.buildingName,
+                              style: const TextStyle(
+                                color: Color(0xFFCBD5E1),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            slot.savedAtLabel,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              color: Color(0xFF94A3B8),
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Text(
+                        isAutoSlot
+                            ? 'Reserved for auto-save'
+                            : 'Select SAVE to store manual progress',
+                        style: const TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 11,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            Container(
+              width: 112,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              decoration: const BoxDecoration(
+                color: Color(0xFF0E1729),
+                border: Border(
+                  left: BorderSide(color: Color(0xFF2B3B56), width: 1.5),
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (isSaveMode && isAutoSlot)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF13203A),
+                        border: Border.all(
+                          color: const Color(0xFF3B4D6B),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: const Text(
+                        'AUTO ONLY',
+                        style: TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: Color(0xFF94A3B8),
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    )
+                  else ...[
+                    CyberButton(
+                      label: isSaveMode ? 'SAVE' : 'LOAD',
+                      width: 96,
+                      height: 30,
+                      variant: PixelButtonVariant.primary,
+                      showChevron: false,
+                      onTap: isSaveMode
+                          ? () async {
+                              if (slot != null &&
+                                  !await _confirmSlotChange(context, slotId)) {
+                                return;
+                              }
+                              if (!context.mounted ||
+                                  !identical(appState.saveSlots[slotId], slot)) {
+                                return;
+                              }
+                              activeController?.saveProgress(slotId);
+                              Navigator.of(context).pop(
+                                appState.saveSlots[slotId],
+                              );
+                            }
+                          : (slot != null
+                                ? () {
+                                    appState.setActiveSlot(slotId);
+                                    Navigator.of(context).pop(slot);
+                                  }
+                                : null),
+                    ),
+                    if (slot != null && !isSaveMode) ...[
+                      const SizedBox(height: 4),
+                      GamePressable(
+                        onTap: () async {
+                          if (await _confirmSlotChange(context, slotId) &&
+                              context.mounted &&
+                              identical(appState.saveSlots[slotId], slot)) {
+                            appState.deleteSaveSlot(slotId);
+                          }
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            'DEL',
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: Color(0xFFF87171),
+                              fontSize: 9,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+            ),
           ],
-          CyberButton(
-            label: isSaveMode ? 'SAVE' : 'LOAD',
-            width: 96,
-            height: 32,
-            variant: PixelButtonVariant.primary,
-            showChevron: false,
-            onTap: isSaveMode
-                ? () async {
-                    if (slot != null &&
-                        !await _confirmSlotChange(context, slotId)) {
-                      return;
-                    }
-                    if (!context.mounted ||
-                        !identical(appState.saveSlots[slotId], slot)) {
-                      return;
-                    }
-                    activeController?.saveProgress(slotId);
-                    Navigator.of(context).pop(appState.saveSlots[slotId]);
-                  }
-                : (slot != null
-                      ? () {
-                          appState.setActiveSlot(slotId);
-                          Navigator.of(context).pop(slot);
-                        }
-                      : null),
-          ),
-        ],
+        ),
       ),
     );
   }

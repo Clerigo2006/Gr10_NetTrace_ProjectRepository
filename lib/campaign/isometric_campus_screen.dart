@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' show sqrt;
+import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
 import 'package:nettrace_development/campaign/campaign_cutscene_modal.dart';
@@ -56,6 +59,31 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
   int? _tourStepIndex;
   int? _pendingUnlockShowcaseChapter;
   final Set<int> _shownEvidenceWallChapters = <int>{};
+  final GlobalKey _worldCanvasKey = GlobalKey();
+
+  Future<String?> _captureWorldThumbnail() async {
+    try {
+      final renderObject = _worldCanvasKey.currentContext?.findRenderObject();
+      if (renderObject is! RenderRepaintBoundary ||
+          !renderObject.hasSize ||
+          renderObject.debugNeedsPaint) {
+        return _controller.latestPreviewBase64;
+      }
+      final ratio = (160.0 / renderObject.size.width).clamp(0.12, 0.35);
+      final image = await renderObject.toImage(pixelRatio: ratio);
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (data == null) return _controller.latestPreviewBase64;
+        final encoded = base64Encode(data.buffer.asUint8List());
+        _controller.latestPreviewBase64 = encoded;
+        return encoded;
+      } finally {
+        image.dispose();
+      }
+    } catch (_) {
+      return _controller.latestPreviewBase64;
+    }
+  }
 
   @override
   void initState() {
@@ -478,6 +506,9 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           approachFirst: false,
           isTurnIn: false,
         );
+        if (mounted) {
+          await showNpcTaskQuestions(context: context, npcId: npcId);
+        }
         break;
 
       case ContextActionKind.inspectRack:
@@ -1387,6 +1418,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       _kitOpen = false;
     });
     _clearMovementInputs();
+    unawaited(_captureWorldThumbnail());
     _flameGame.paused = true;
 
     _PauseChoice? choice;
@@ -1492,6 +1524,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
             // Full-screen Flame open-world campus and 48 rooms (edge-to-edge)
             Positioned.fill(
               child: RepaintBoundary(
+                key: _worldCanvasKey,
                 child: GameWidget<OroquietaFlameGame>(
                   game: _flameGame,
                   loadingBuilder: (_) =>

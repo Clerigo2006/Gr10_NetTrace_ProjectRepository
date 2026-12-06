@@ -17,8 +17,11 @@ class _ClassroomStore implements ClassroomRepository {
   Classroom? room;
   bool joined = false;
   ClassroomTask? publication;
+  final List<ClassroomTask> postedTasks = [];
   List<int> answerKey = [];
   TaskAttempt? playerAttempt;
+  final Map<String, TaskAttempt> attempts = {};
+  final Map<String, List<int>> answerKeys = {};
   final List<ClassroomMember> studentMembers = [];
   Object? failure;
 
@@ -59,7 +62,8 @@ class _ClassroomStore implements ClassroomRepository {
   }
 
   @override
-  Future<List<ClassroomTask>> tasks(String code) async => [?publication];
+  Future<List<ClassroomTask>> tasks(String code) async =>
+      postedTasks.isNotEmpty ? List.of(postedTasks) : [?publication];
 
   @override
   Future<void> publishTask(
@@ -72,32 +76,82 @@ class _ClassroomStore implements ClassroomRepository {
       task.title,
       task.instructions,
       task.questions,
+      kind: task.kind,
+      targetNpcId: task.targetNpcId,
     );
+    postedTasks.add(publication!);
     answerKey = List.of(answers);
+    answerKeys[taskId] = List.of(answers);
+  }
+
+  @override
+  Future<List<int>> taskAnswerKey(String code, String taskId) async =>
+      List.of(answerKeys[taskId] ?? answerKey);
+
+  @override
+  Future<void> updateTask(
+    String code,
+    ClassroomTask task,
+    List<int> answers,
+  ) async {
+    final index = postedTasks.indexWhere((item) => item.id == task.id);
+    if (index != -1) {
+      postedTasks[index] = task;
+    }
+    if (publication?.id == task.id) {
+      publication = task;
+    }
+    answerKeys[task.id] = List.of(answers);
+    if (task.id == taskId) {
+      answerKey = List.of(answers);
+    }
+  }
+
+  @override
+  Future<void> deleteTask(String code, String taskId) async {
+    postedTasks.removeWhere((item) => item.id == taskId);
+    if (publication?.id == taskId) {
+      publication = null;
+    }
+    attempts.remove(taskId);
+    answerKeys.remove(taskId);
+    if (taskId == _ClassroomStore.taskId) {
+      playerAttempt = null;
+      answerKey = const [];
+    }
   }
 
   @override
   Future<TaskAttempt?> attempt(String code, String taskId) async =>
-      playerAttempt;
+      attempts[taskId] ??
+      (taskId == _ClassroomStore.taskId ? playerAttempt : null);
 
   @override
   Future<void> acceptTask(String code, String taskId) async {
-    playerAttempt ??= const TaskAttempt('student123', 'Student', null);
+    final attempt = attempts.putIfAbsent(
+      taskId,
+      () => const TaskAttempt('student123', 'Student', null),
+    );
+    if (taskId == _ClassroomStore.taskId) playerAttempt ??= attempt;
   }
 
   @override
   Future<void> submitTask(String code, String taskId, List<int> answers) async {
-    final existing = playerAttempt!;
-    playerAttempt = TaskAttempt(
+    final existing = attempts[taskId] ?? playerAttempt!;
+    final submitted = TaskAttempt(
       existing.playerId,
       existing.nickname,
       List.of(answers),
     );
+    attempts[taskId] = submitted;
+    if (taskId == _ClassroomStore.taskId) playerAttempt = submitted;
   }
 
   @override
-  Future<TaskResults> results(String code, String taskId) async =>
-      TaskResults(answerKey, [?playerAttempt]);
+  Future<TaskResults> results(String code, String taskId) async => TaskResults(
+    answerKeys[taskId] ?? answerKey,
+    [?attempts[taskId] ?? playerAttempt],
+  );
 }
 
 void main() {
@@ -300,6 +354,262 @@ void main() {
     expect(find.text('1 / 1'), findsOneWidget);
   });
 
+  testWidgets('Player can accept multiple tasks from the bulletin', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = _ClassroomStore()
+      ..room = const Classroom(_ClassroomStore.code, 'Networking 1')
+      ..joined = true
+      ..postedTasks.addAll([
+        const ClassroomTask('task-a', 'Addressing review', '', [
+          TaskQuestion('Which device routes traffic?', [
+            'Switch',
+            'Router',
+            'Printer',
+            'Hub',
+          ]),
+        ]),
+        const ClassroomTask('task-b', 'Cable review', '', [
+          TaskQuestion('Which cable connects unlike devices?', [
+            'Straight-through',
+            'Crossover',
+            'Console',
+            'Fiber patch',
+          ]),
+        ]),
+      ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showCampusBulletin(context, repository: store),
+              child: const Text('Open bulletin'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open bulletin'));
+    await tester.pumpAndSettle();
+
+    for (final title in ['Addressing review', 'Cable review']) {
+      await tester.ensureVisible(find.text(title));
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept task'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Close').last);
+      await tester.pumpAndSettle();
+    }
+
+    expect(store.attempts.keys, containsAll(['task-a', 'task-b']));
+    expect(find.text('Posted · 2    Active · 2'), findsOneWidget);
+    expect(find.text('Accepted'), findsNWidgets(2));
+  });
+
+  testWidgets('Instructor can publish an NPC assignment', (tester) async {
+    tester.view.physicalSize = const Size(900, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = _ClassroomStore();
+
+    Future<void> tap(String label) async {
+      await tester.ensureVisible(find.text(label).last);
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> enter(String label, String value) async {
+      final field = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == label,
+      );
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(home: InstructorScreen(repository: store)),
+    );
+    await tester.pumpAndSettle();
+    await tap('Create classroom');
+    await enter('Classroom name', 'Networking 1');
+    await tap('Create');
+    await tap('New task');
+
+    await tester.tap(find.byType(DropdownButtonFormField<ClassroomTaskKind>));
+    await tester.pumpAndSettle();
+    await tap('Talk to an NPC');
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tap('Engr. Marco Dela Cruz');
+    await enter('Task title', 'Router check');
+    await enter('Task directions', 'Ask Marco about router commands.');
+    await enter('Question 1', 'Which command shows routes?');
+    await enter('Option 1', 'show ip route');
+    await enter('Option 2', 'show vlan');
+    await enter('Option 3', 'show version');
+    await enter('Option 4', 'show interfaces');
+    await tester.tap(find.byType(DropdownButton<int>));
+    await tester.pumpAndSettle();
+    await tap('Option 1');
+    await tap('Publish task');
+
+    expect(store.publication?.kind, ClassroomTaskKind.npcMission);
+    expect(store.publication?.targetNpcId, 'marco');
+    expect(store.publication?.instructions, 'Ask Marco about router commands.');
+  });
+
+  testWidgets('Instructor can publish a Cisco-style lab', (tester) async {
+    tester.view.physicalSize = const Size(900, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = _ClassroomStore();
+
+    Future<void> tap(String label) async {
+      await tester.ensureVisible(find.text(label).last);
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> enter(String label, String value) async {
+      final field = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == label,
+      );
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(home: InstructorScreen(repository: store)),
+    );
+    await tester.pumpAndSettle();
+    await tap('Create classroom');
+    await enter('Classroom name', 'Networking 1');
+    await tap('Create');
+    await tap('New task');
+
+    await tester.tap(find.byType(DropdownButtonFormField<ClassroomTaskKind>));
+    await tester.pumpAndSettle();
+    await tap('Cisco-style lab');
+    await enter('Task title', 'Configure router access');
+    await enter(
+      'Cisco lab instructions',
+      'Set the hostname and secure console access.',
+    );
+    await enter('Checkpoint 1', 'Which command sets the hostname?');
+    await enter('Option 1', 'hostname R1');
+    await enter('Option 2', 'enable secret');
+    await enter('Option 3', 'service password-encryption');
+    await enter('Option 4', 'banner motd');
+    await tester.tap(find.byType(DropdownButton<int>));
+    await tester.pumpAndSettle();
+    await tap('Option 1');
+    await tap('Publish task');
+
+    expect(store.publication?.kind, ClassroomTaskKind.ciscoLab);
+    expect(
+      store.publication?.instructions,
+      'Set the hostname and secure console access.',
+    );
+  });
+
+  testWidgets('Talking to an assigned NPC opens its accepted task', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = _ClassroomStore()
+      ..room = const Classroom(_ClassroomStore.code, 'Networking 1')
+      ..joined = true
+      ..postedTasks.addAll([
+        const ClassroomTask(
+          'marco-task',
+          'Router check',
+          'Ask Marco about the router.',
+          [
+            TaskQuestion('Which command shows the routing table?', [
+              'show ip route',
+              'show vlan',
+              'show interfaces',
+              'show version',
+            ]),
+          ],
+          kind: ClassroomTaskKind.npcMission,
+          targetNpcId: 'marco',
+        ),
+        const ClassroomTask(
+          'bea-task',
+          'Help-desk check',
+          '',
+          [
+            TaskQuestion('Question', ['A', 'B', 'C', 'D']),
+          ],
+          kind: ClassroomTaskKind.npcMission,
+          targetNpcId: 'bea',
+        ),
+      ])
+      ..attempts['marco-task'] = const TaskAttempt(
+        'student123',
+        'Student',
+        null,
+      );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showNpcTaskQuestions(
+                context: context,
+                npcId: 'marco',
+                repository: store,
+              ),
+              child: const Text('Talk to Marco'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Talk to Marco'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Router check'), findsOneWidget);
+    final question = find.text('1. Which command shows the routing table?');
+    final dialogScroll = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(question, 200, scrollable: dialogScroll);
+    expect(question, findsOneWidget);
+    expect(find.text('Help-desk check'), findsNothing);
+    final answer = find.widgetWithText(RadioListTile<int>, 'show ip route');
+    await tester.scrollUntilVisible(answer, 200, scrollable: dialogScroll);
+    await tester.tap(answer);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Submit answers'),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Submit answers'));
+    await tester.pumpAndSettle();
+    expect(store.attempts['marco-task']?.answers, [0]);
+  });
+
+  test('Tasks without a format retain the legacy quiz behavior', () {
+    expect(ClassroomTaskKind.fromValue(null), ClassroomTaskKind.quiz);
+  });
+
   testWidgets('Campus bulletin stands on grass and opens from the sidewalk', (
     tester,
   ) async {
@@ -389,5 +699,59 @@ void main() {
     await switchMap('rooms/it_hall_1f', 13, 9.6);
     await switchMap('campus', 59.5, 70);
     expect(find.text('OPEN CAMPUS BULLETIN'), findsNothing);
+  });
+
+  testWidgets('Instructor can edit and delete an existing task', (
+    tester,
+  ) async {
+    final store = _ClassroomStore()
+      ..room = const Classroom(_ClassroomStore.code, 'BSIT 1A')
+      ..postedTasks.add(
+        const ClassroomTask(
+          'task-edit-1',
+          'Subnetting Drill',
+          'Answer before Friday.',
+          [
+            TaskQuestion('What is /24?', [
+              '255.255.255.0',
+              '255.255.0.0',
+              '255.0.0.0',
+              '255.255.255.128',
+            ]),
+          ],
+        ),
+      )
+      ..answerKeys['task-edit-1'] = [0];
+
+    await tester.pumpWidget(MaterialApp(home: InstructorScreen(repository: store)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Subnetting Drill'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Edit task'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit task'), findsOneWidget);
+    final titleField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextFormField && widget.initialValue == 'Subnetting Drill',
+    );
+    await tester.enterText(titleField, 'Subnetting Drill v2');
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Subnetting Drill v2'), findsOneWidget);
+    expect(store.postedTasks.single.title, 'Subnetting Drill v2');
+
+    await tester.tap(find.byTooltip('Delete task'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete task?'), findsOneWidget);
+
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+
+    expect(store.postedTasks, isEmpty);
+    expect(find.text('No tasks posted.'), findsOneWidget);
   });
 }
