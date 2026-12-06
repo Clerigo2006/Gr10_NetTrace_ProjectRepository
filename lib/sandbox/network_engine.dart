@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 
 enum DeviceType {
   router2911,
+  router1941,
+  hub,
+  repeater,
+  printer,
   switch2960,
   pc,
   laptop,
@@ -14,6 +18,14 @@ extension DeviceTypeInfo on DeviceType {
     switch (this) {
       case DeviceType.router2911:
         return '2911';
+      case DeviceType.router1941:
+        return '1941';
+      case DeviceType.hub:
+        return 'Ethernet hub';
+      case DeviceType.repeater:
+        return 'Ethernet repeater';
+      case DeviceType.printer:
+        return 'Network printer';
       case DeviceType.switch2960:
         return '2960-24TT';
       case DeviceType.pc:
@@ -29,6 +41,14 @@ extension DeviceTypeInfo on DeviceType {
     switch (this) {
       case DeviceType.router2911:
         return 'Router';
+      case DeviceType.router1941:
+        return 'BranchRouter';
+      case DeviceType.hub:
+        return 'Hub';
+      case DeviceType.repeater:
+        return 'Repeater';
+      case DeviceType.printer:
+        return 'Printer';
       case DeviceType.switch2960:
         return 'Switch';
       case DeviceType.pc:
@@ -44,6 +64,14 @@ extension DeviceTypeInfo on DeviceType {
     switch (this) {
       case DeviceType.router2911:
         return 'assets/sandbox/router_2911.png';
+      case DeviceType.router1941:
+        return 'assets/sandbox/router_2911.png';
+      case DeviceType.hub:
+        return 'assets/sandbox/hub.png';
+      case DeviceType.repeater:
+        return 'assets/sandbox/repeater.png';
+      case DeviceType.printer:
+        return 'assets/sandbox/printer.png';
       case DeviceType.switch2960:
         return 'assets/sandbox/switch_2960.png';
       case DeviceType.pc:
@@ -57,15 +85,19 @@ extension DeviceTypeInfo on DeviceType {
 
   /// MDI devices transmit on pins 1,2 (Router, PC, Laptop, Server).
   /// Switches are MDI-X (transmit on 3,6).
-  bool get isMdi => this != DeviceType.switch2960;
+  bool get isRepeatingDevice => this == DeviceType.hub || this == DeviceType.repeater;
+
+  bool get isRouter => this == DeviceType.router2911 || this == DeviceType.router1941;
+
+  bool get isMdi => this != DeviceType.switch2960 && !isRepeatingDevice;
 
   bool get isEndDevice =>
       this == DeviceType.pc ||
       this == DeviceType.laptop ||
-      this == DeviceType.server;
+      this == DeviceType.server || this == DeviceType.printer;
 
   bool get hasIosCli =>
-      this == DeviceType.router2911 || this == DeviceType.switch2960;
+      isRouter || this == DeviceType.switch2960;
 }
 
 enum CableType {
@@ -418,7 +450,10 @@ class NetworkDevice {
 
   NetworkPort? get primaryNic => getPort('FastEthernet0');
 
+  int pagesPrinted = 0;
+
   String get primaryIpSummary {
+    if (type.isRepeatingDevice) return '${ports.length} Ethernet ports';
     if (type.isEndDevice) {
       final nic = primaryNic;
       if (nic != null && nic.hasIp) {
@@ -426,7 +461,7 @@ class NetworkDevice {
       }
       return useDhcp ? 'DHCP' : 'Unassigned';
     }
-    if (type == DeviceType.router2911) {
+    if (type.isRouter) {
       for (final p in ports) {
         if (p.adminUp && p.hasIp) {
           return '${p.shortName}: ${p.ipAddress}';
@@ -567,36 +602,25 @@ class SandboxTopology extends ChangeNotifier {
 
     final List<NetworkPort> ports = [];
     switch (type) {
+      case DeviceType.hub:
+      case DeviceType.repeater:
+        final count = type == DeviceType.hub ? 8 : 2;
+        for (int i = 1; i <= count; i++) {
+          ports.add(NetworkPort(name: 'Ethernet$i', shortName: 'Eth$i',
+              macAddress: '', mode: PortMode.access));
+        }
+        break;
+      case DeviceType.router1941:
       case DeviceType.router2911:
         ports.addAll([
-          NetworkPort(
-            name: 'GigabitEthernet0/0',
-            shortName: 'Gi0/0',
-            macAddress: _nextMac(),
-            mode: PortMode.routed,
-            adminUp: false,
-          ),
-          NetworkPort(
-            name: 'GigabitEthernet0/1',
-            shortName: 'Gi0/1',
-            macAddress: _nextMac(),
-            mode: PortMode.routed,
-            adminUp: false,
-          ),
-          NetworkPort(
-            name: 'GigabitEthernet0/2',
-            shortName: 'Gi0/2',
-            macAddress: _nextMac(),
-            mode: PortMode.routed,
-            adminUp: false,
-          ),
-          NetworkPort(
-            name: 'GigabitEthernet0/3',
-            shortName: 'Gi0/3',
-            macAddress: _nextMac(),
-            mode: PortMode.routed,
-            adminUp: false,
-          ),
+          for (int i = 0; i < (type == DeviceType.router1941 ? 2 : 4); i++)
+            NetworkPort(
+              name: 'GigabitEthernet0/$i',
+              shortName: 'Gi0/$i',
+              macAddress: _nextMac(),
+              mode: PortMode.routed,
+              adminUp: false,
+            ),
           NetworkPort(
             name: 'Console0',
             shortName: 'Con0',
@@ -607,7 +631,7 @@ class SandboxTopology extends ChangeNotifier {
         ]);
         break;
       case DeviceType.switch2960:
-        for (int i = 1; i <= 8; i++) {
+        for (int i = 1; i <= 24; i++) {
           ports.add(
             NetworkPort(
               name: 'FastEthernet0/$i',
@@ -658,6 +682,7 @@ class SandboxTopology extends ChangeNotifier {
           ),
         ]);
         break;
+      case DeviceType.printer:
       case DeviceType.server:
         ports.add(
           NetworkPort(
@@ -991,6 +1016,18 @@ class SandboxTopology extends ChangeNotifier {
 
       final updatedPath = [...pathSoFar, nextDev.id];
 
+      if (nextDev.type.isRepeatingDevice) {
+        if (!visitedSwitchPorts.add('${nextDev.id}:${nextPort.name}:$tagVlan')) return;
+        for (final port in nextDev.ports) {
+          final outgoing = _links[port.connectedLinkId];
+          if (outgoing != null && outgoing.id != link.id) {
+            traverse(link: outgoing, fromDeviceId: nextDev.id, tagVlan: tagVlan,
+                pathSoFar: updatedPath, sourceMac: sourceMac);
+          }
+        }
+        return;
+      }
+
       if (nextDev.type != DeviceType.switch2960) {
         // Reached an L3 endpoint (Router, PC, Laptop, Server)
         // Untagged links carry traffic only if tagVlan is null (direct cable) or matches access VLAN
@@ -1117,7 +1154,7 @@ class SandboxTopology extends ChangeNotifier {
     // 2. Check reachable Cisco Router with a matching `ip dhcp pool`
     for (final endpoint in peers) {
       final rtr = endpoint.device;
-      if (rtr.type == DeviceType.router2911 && endpoint.port.hasIp) {
+      if (rtr.type.isRouter && endpoint.port.hasIp) {
         for (final pool in rtr.dhcpPools.values) {
           if (Ipv4Utils.inSameSubnet(
             endpoint.port.ipAddress,
@@ -1319,7 +1356,7 @@ class SandboxTopology extends ChangeNotifier {
     NetworkPort? srcPort;
     if (source.type.isEndDevice) {
       srcPort = source.primaryNic;
-    } else if (source.type == DeviceType.router2911) {
+    } else if (source.type.isRouter) {
       srcPort = _selectRouterEgressPort(source, targetIp)?.$1 ??
           source.ports.cast<NetworkPort?>().firstWhere(
                 (p) => p != null && p.adminUp && p.hasIp,
@@ -1398,7 +1435,7 @@ class SandboxTopology extends ChangeNotifier {
           }
           nextHopIp = currentDevice.defaultGateway;
         }
-      } else if (currentDevice.type == DeviceType.router2911) {
+      } else if (currentDevice.type.isRouter) {
         // Did packet arrive at one of this router's own active interfaces?
         if (currentDevice.ports.any((p) => p.adminUp && p.ipAddress == targetIp)) {
           return _finishTrace(
@@ -1469,7 +1506,7 @@ class SandboxTopology extends ChangeNotifier {
         );
       }
 
-      if (matchedEndpoint.device.type == DeviceType.router2911 &&
+      if (matchedEndpoint.device.type.isRouter &&
           matchedEndpoint.port.inboundAcl != null &&
           !_aclPermits(
             matchedEndpoint.device,
@@ -1678,7 +1715,7 @@ class SandboxTopology extends ChangeNotifier {
       final peers = _discoverL2Segment(sourceDevice: router, egressPort: port);
       for (final ep in peers) {
         if (ep.device.id == router.id ||
-            ep.device.type != DeviceType.router2911 ||
+            !ep.device.type.isRouter ||
             ep.device.ospfProcessId == null ||
             ep.device.ospfPassiveInterfaces.contains(ep.port.name) ||
             !_isPortInOspf(ep.device, ep.port)) {
@@ -1721,8 +1758,29 @@ class SandboxTopology extends ChangeNotifier {
     return null;
   }
 
+  String printTestPage(String sourceId, String address) {
+    final lookup = resolveDomain(sourceId, address);
+    final ip = lookup.resolvedIp;
+    if (!lookup.success || ip == null) return lookup.message;
+    final route = tracePacket(sourceDeviceId: sourceId, targetIp: ip,
+        animate: false, protocol: 'Print');
+    if (!route.success) return route.message;
+    final target = getDevice(route.hops.last.deviceId);
+    if (target == null || target.type != DeviceType.printer) {
+      return 'No printer at $ip.';
+    }
+    target.pagesPrinted++;
+    _logEvent('${_devices[sourceId]!.hostname} printed a test page on ${target.hostname}.');
+    notifyListeners();
+    return 'Test page printed on ${target.hostname}.';
+  }
+
   /// Sends a Simple PDU envelope between two devices on the canvas.
-  String sendSimplePdu(String sourceId, String destId) {
+  String sendSimplePdu(
+    String sourceId,
+    String destId, {
+    void Function(String targetIp)? onSuccessfulPing,
+  }) {
     final src = _devices[sourceId];
     final dst = _devices[destId];
     if (src == null || dst == null) return 'Invalid PDU endpoints.';
@@ -1730,7 +1788,7 @@ class SandboxTopology extends ChangeNotifier {
     String? dstIp;
     if (dst.type.isEndDevice) {
       dstIp = dst.primaryNic?.ipAddress;
-    } else if (dst.type == DeviceType.router2911) {
+    } else if (dst.type.isRouter) {
       dstIp = dst.ports
           .cast<NetworkPort?>()
           .firstWhere(
@@ -1752,6 +1810,7 @@ class SandboxTopology extends ChangeNotifier {
       animate: true,
       protocol: 'ICMP',
     );
+    if (result.success) onSuccessfulPing?.call(dstIp);
     final status = result.success ? 'SUCCESSFUL (${result.rttMs}ms)' : 'FAILED';
     final summary = 'PDU ${src.hostname} -> ${dst.hostname} ($dstIp): $status';
     _logEvent(summary);
@@ -1795,6 +1854,21 @@ class SandboxTopology extends ChangeNotifier {
     final pc0 = addDevice(DeviceType.pc, const Offset(105, 315));
     final laptop0 = addDevice(DeviceType.laptop, const Offset(345, 320));
     final branchPc = addDevice(DeviceType.pc, const Offset(565, 235));
+
+    final printer = addDevice(DeviceType.printer, const Offset(550, 86));
+    printer.primaryNic!
+      ..ipAddress = '192.168.10.30'
+      ..subnetMask = '255.255.255.0';
+    printer.defaultGateway = '192.168.10.1';
+    server.dnsRecords.add(DnsRecord(domain: 'printer.lab', ipAddress: '192.168.10.30'));
+    connectDevices(
+      deviceAId: printer.id,
+      deviceBId: sw.id,
+      requestedCable: CableType.straightThrough,
+      portAName: 'FastEthernet0',
+      portBName: 'FastEthernet0/4',
+      instantConverge: true,
+    );
 
     // Configure Router0: LAN A (192.168.10.1/24) and LAN B (192.168.20.1/24)
     final gi0 = router.getPort('GigabitEthernet0/0')!;

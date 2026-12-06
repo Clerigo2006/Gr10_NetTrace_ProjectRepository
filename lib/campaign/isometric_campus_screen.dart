@@ -30,7 +30,7 @@ class IsometricCampusScreen extends StatefulWidget {
   State<IsometricCampusScreen> createState() => _IsometricCampusScreenState();
 }
 
-enum _PauseChoice { resume, campusTour, tutorial, brief, save, mainMenu }
+enum _PauseChoice { resume, brief, save, mainMenu }
 
 class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     with WidgetsBindingObserver, TickerProviderStateMixin {
@@ -469,6 +469,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
               context: context,
               topology: _controller.topology,
               device: dev,
+              onSuccessfulPing: _controller.recordSuccessfulPing,
             );
             if (!mounted) return;
             if (_controller.enforceNpcQuestLoop) {
@@ -714,6 +715,13 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
   Future<void> _showGateWelcomeIfNeeded() async {
     if (_controller.gateWelcomeShown || _encounterRunning || !mounted) return;
     _encounterRunning = true;
+    if (_controller.chapterIndex == 0 &&
+        _controller.questPhase == ChapterQuestPhase.awaitingAccept &&
+        _controller.completedRoomLessons.isEmpty) {
+      _controller
+        ..campusTourEnabled = true
+        ..campusTourPingMet = false;
+    }
     _controller.gateWelcomeShown = true;
     _clearMovementInputs();
     try {
@@ -928,9 +936,19 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           completed: _controller.isCampaignCompleted,
           locationLabel: _controller.readableLocationLabel,
           earnedBadges: _controller.earnedBadges,
-          tourEnabled: _controller.campusTourAvailable
-              ? _controller.campusTourEnabled
-              : null,
+          onOpenSettings: () => unawaited(
+            showSettingsModal(
+              context,
+              guidedRouteEnabled: _controller.guidedNavigationAvailable
+                  ? _controller.campusTourEnabled
+                  : null,
+              onGuidedRouteChanged: (enabled) {
+                if (_controller.campusTourEnabled != enabled) {
+                  _controller.toggleCampusTour();
+                }
+              },
+            ),
+          ),
         ),
       );
     } finally {
@@ -943,14 +961,6 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     if (!mounted || choice == null || choice == _PauseChoice.resume) return;
     switch (choice) {
       case _PauseChoice.resume:
-        break;
-      case _PauseChoice.campusTour:
-        _controller.toggleCampusTour();
-        _keyboardFocus.requestFocus();
-        break;
-      case _PauseChoice.tutorial:
-        _clearNotificationImmediate();
-        await _transitionMap(_controller.enterWhiteRoomTutorial);
         break;
       case _PauseChoice.brief:
         await _showDialogue(_controller.currentChapter.introDialogue);
@@ -1327,6 +1337,8 @@ class _CampaignObjectivePill extends StatelessWidget {
         : '';
     const accent = HudPalette.blue;
     final tour = controller.campusTourStop;
+    final guidedRoute =
+        controller.guidedNavigationAvailable && controller.campusTourEnabled;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
@@ -1348,7 +1360,7 @@ class _CampaignObjectivePill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (tour != null) ...[
+            if (guidedRoute) ...[
               Image.asset(
                 'assets/images/portraits/ping.png',
                 width: 30,
@@ -1381,6 +1393,53 @@ class _CampaignObjectivePill extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                      ],
+                    )
+                  : guidedRoute
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'CH ${controller.currentChapter.number}/12 · ${controller.currentChapter.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: HudPalette.amber,
+                            fontSize: 7,
+                          ),
+                        ),
+                        Text(
+                          '$destination${controller.currentObjectiveBannerLabel()}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: accent,
+                            fontSize: 7.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          controller.guidedNavigationPrompt,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: HudPalette.textMuted,
+                            fontSize: 10,
+                            height: 1.15,
+                          ),
+                        ),
+                        if (controller.currentMapFolder == 'campus')
+                          Text(
+                            'WINGS ONLINE ${controller.repairedBuildingCount}/6',
+                            style: const TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: HudPalette.green,
+                              fontSize: 6.5,
+                            ),
+                          ),
                       ],
                     )
                   : Text(
@@ -1788,14 +1847,14 @@ class _CampaignPauseDialog extends StatelessWidget {
     required this.completed,
     required this.locationLabel,
     required this.earnedBadges,
-    required this.tourEnabled,
+    required this.onOpenSettings,
   });
 
   final int chapterNumber;
   final bool completed;
   final String locationLabel;
   final Set<String> earnedBadges;
-  final bool? tourEnabled;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -1901,20 +1960,10 @@ class _CampaignPauseDialog extends StatelessWidget {
                   highlight: true,
                   onTap: () => Navigator.of(context).pop(_PauseChoice.resume),
                 ),
-                if (tourEnabled != null) ...[
-                  const SizedBox(height: 8),
-                  _PauseMenuOption(
-                    label: tourEnabled!
-                        ? 'HIDE CAMPUS TOUR'
-                        : 'SHOW CAMPUS TOUR',
-                    onTap: () =>
-                        Navigator.of(context).pop(_PauseChoice.campusTour),
-                  ),
-                ],
                 const SizedBox(height: 8),
                 _PauseMenuOption(
-                  label: 'WHITE ROOM TUTORIAL',
-                  onTap: () => Navigator.of(context).pop(_PauseChoice.tutorial),
+                  label: 'SETTINGS',
+                  onTap: onOpenSettings,
                 ),
                 const SizedBox(height: 8),
                 _PauseMenuOption(

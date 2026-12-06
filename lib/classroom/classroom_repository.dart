@@ -12,6 +12,13 @@ class Classroom {
   final String name;
 }
 
+class ClassroomMember {
+  const ClassroomMember({required this.uid, required this.nickname});
+
+  final String uid;
+  final String nickname;
+}
+
 class TaskQuestion {
   const TaskQuestion(this.prompt, this.options);
 
@@ -91,6 +98,9 @@ abstract class ClassroomRepository {
   Future<Classroom?> activeClassroom({required bool instructor});
   Future<Classroom> createClassroom(String name);
   Future<Classroom> joinClassroom(String code);
+  Future<List<ClassroomMember>> members(String code);
+  Future<void> removeMember(String code, String uid);
+  Future<void> leaveClassroom(String code);
   Future<List<ClassroomTask>> tasks(String code);
   Future<void> publishTask(
     String code,
@@ -133,12 +143,21 @@ class FirestoreClassroomRepository implements ClassroomRepository {
 
   @override
   Future<Classroom?> activeClassroom({required bool instructor}) async {
-    final settings = await _account(
-      _uid,
-      instructor ? 'owned' : 'joined',
-    ).get(_server);
+    final uid = _uid;
+    final setting = _account(uid, instructor ? 'owned' : 'joined');
+    final settings = await setting.get(_server);
     final code = settings.data()?['code'] as String?;
-    return code == null ? null : _readClassroom(code);
+    if (code == null) return null;
+    if (!instructor) {
+      final membership = await _class(code).collection('members').doc(uid).get(
+        _server,
+      );
+      if (!membership.exists) {
+        await setting.delete();
+        return null;
+      }
+    }
+    return _readClassroom(code);
   }
 
   Future<Classroom> _readClassroom(String code) async {
@@ -170,13 +189,48 @@ class FirestoreClassroomRepository implements ClassroomRepository {
   @override
   Future<Classroom> joinClassroom(String code) async {
     final uid = _uid;
+    final nickname = String.fromCharCodes(
+      NetTraceAppState.instance.nickname.trim().runes.take(48),
+    );
     await _db.runTransaction((transaction) async {
       transaction.set(_class(code).collection('members').doc(uid), {
         'joined': true,
+        'nickname': nickname.isEmpty ? 'Student' : nickname,
       });
       transaction.set(_account(uid, 'joined'), {'code': code});
     });
     return _readClassroom(code);
+  }
+
+  @override
+  Future<List<ClassroomMember>> members(String code) async {
+    final snapshot = await _class(code).collection('members').get(_server);
+    return snapshot.docs
+        .map(
+          (doc) => ClassroomMember(
+            uid: doc.id,
+            nickname: doc.data()['nickname'] as String? ??
+                'Student ${doc.id.substring(0, min(6, doc.id.length))}',
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> removeMember(String code, String uid) async {
+    if (uid == _uid) {
+      throw StateError('Use Leave classroom to remove your own access.');
+    }
+    await _class(code).collection('members').doc(uid).delete();
+  }
+
+  @override
+  Future<void> leaveClassroom(String code) async {
+    final uid = _uid;
+    await _db.runTransaction((transaction) async {
+      transaction.delete(_class(code).collection('members').doc(uid));
+      transaction.delete(_account(uid, 'joined'));
+    });
   }
 
   @override

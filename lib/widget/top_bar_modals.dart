@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
+import 'package:nettrace_development/services/security_report_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/input_field.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 import 'package:nettrace_development/widget/virtual_thumbstick.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 Future<void> showNoteModal(BuildContext context) {
   return showGameDialog<void>(
@@ -24,11 +26,18 @@ Future<void> showProfileModal(BuildContext context) {
   );
 }
 
-Future<void> showSettingsModal(BuildContext context) {
+Future<void> showSettingsModal(
+  BuildContext context, {
+  bool? guidedRouteEnabled,
+  ValueChanged<bool>? onGuidedRouteChanged,
+}) {
   return showGameDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.72),
-    builder: (_) => const _SettingsDialog(),
+    builder: (_) => _SettingsDialog(
+      guidedRouteEnabled: guidedRouteEnabled,
+      onGuidedRouteChanged: onGuidedRouteChanged,
+    ),
   );
 }
 
@@ -541,6 +550,46 @@ class _ProfileDialog extends StatefulWidget {
 }
 
 class _ProfileDialogState extends State<_ProfileDialog> {
+  bool _linkingGitHub = false;
+  bool _signingOut = false;
+  String? _gitHubStatus;
+  String? _signOutError;
+
+  Future<void> _linkGitHub() async {
+    setState(() => _linkingGitHub = true);
+    final message = await AuthService.instance.linkGitHub();
+    if (!mounted) return;
+    setState(() {
+      _linkingGitHub = false;
+      _gitHubStatus = message;
+    });
+  }
+
+  Future<void> _signOut() async {
+    setState(() {
+      _signingOut = true;
+      _signOutError = null;
+    });
+    try {
+      await AuthService.instance.signOut();
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+    } catch (error, stackTrace) {
+      debugPrint('Could not sign out: $error\n$stackTrace');
+      if (!mounted) return;
+      setState(() {
+        _signingOut = false;
+        _signOutError = 'Could not sign out. Check your connection and retry.';
+      });
+    }
+  }
+
+  Future<void> _openSecurityPrivacy() => showGameDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.72),
+    builder: (_) => const _SecurityPrivacyDialog(),
+  );
+
   late final TextEditingController _fullNameController;
   late final TextEditingController _nicknameController;
   String? _fullNameError;
@@ -676,6 +725,28 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               },
             ),
             const SizedBox(height: 16),
+            if (AuthService.instance.canLinkGitHub) ...[
+              if (!AuthService.instance.hasLinkedGitHub)
+                CyberButton(
+                  label: _linkingGitHub ? 'CONNECTING...' : 'LINK GITHUB',
+                  onTap: _linkingGitHub ? null : _linkGitHub,
+                ),
+              if (_gitHubStatus != null || AuthService.instance.hasLinkedGitHub)
+                Text(_gitHubStatus ?? 'GitHub is linked to your NetTrace account.'),
+              const SizedBox(height: 12),
+            ],
+            CyberButton(
+              label: 'SECURITY & PRIVACY',
+              onTap: _signingOut ? null : _openSecurityPrivacy,
+            ),
+            if (_signOutError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _signOutError!,
+                style: const TextStyle(color: Color(0xFFFCA5A5)),
+              ),
+            ],
+            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -685,12 +756,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                   height: 38,
                   variant: PixelButtonVariant.secondary,
                   showChevron: false,
-                  onTap: () async {
-                    await AuthService.instance.signOut();
-                    if (!context.mounted) return;
-                    Navigator.of(context)
-                        .pushNamedAndRemoveUntil('/login', (route) => false);
-                  },
+                  onTap: _linkingGitHub || _signingOut ? null : _signOut,
                 ),
                 CyberButton(
                   label: 'SAVE PROFILE',
@@ -704,6 +770,197 @@ class _ProfileDialogState extends State<_ProfileDialog> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SecurityPrivacyDialog extends StatefulWidget {
+  const _SecurityPrivacyDialog();
+
+  @override
+  State<_SecurityPrivacyDialog> createState() => _SecurityPrivacyDialogState();
+}
+
+class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
+  final TextEditingController _detailsController = TextEditingController();
+  String _category = SecurityReportService.categories.keys.first;
+  bool _submitting = false;
+  bool _submitted = false;
+  String? _error;
+
+  Future<void> _openCredentialSettings(Uri uri) async {
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw StateError('No browser opened the provider settings.');
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Could not open provider security settings: $error\n$stackTrace');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Open your provider account security settings in a browser.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _detailsController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitReport() async {
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await SecurityReportService.instance.submit(
+        category: _category,
+        details: _detailsController.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _submitted = true;
+        _detailsController.clear();
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Security report submission failed: $error\n$stackTrace');
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _error = error is ArgumentError
+            ? 'Enter 20 to 2,000 characters with details about the issue.'
+            : error is StateError
+            ? 'Sign in to send a security report.'
+            : 'Could not send the report. Check your connection and retry.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final signedIn = !NetTraceAppState.instance.isGuest;
+    return _PixelModalShell(
+      title: 'SECURITY & PRIVACY',
+      maxWidth: 520,
+      child: ListView(
+        children: [
+          const Text(
+            'ACCOUNT AND GAME DATA',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: Color(0xFFF3A833),
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 5),
+          const Text(
+            'Guest progress stays on this device. Signed-in progress syncs to your NetTrace account. NetTrace does not store your Google or GitHub password. Reset provider credentials with Google or GitHub.',
+            style: TextStyle(color: Color(0xFFCBD5E1), height: 1.35),
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => _openCredentialSettings(
+                  Uri.parse('https://myaccount.google.com/security'),
+                ),
+                child: const Text('Google account security'),
+              ),
+              TextButton(
+                onPressed: () => _openCredentialSettings(
+                  Uri.parse('https://github.com/settings/security'),
+                ),
+                child: const Text('GitHub account security'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'CLASSROOM SAFETY',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: Color(0xFFF3A833),
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 5),
+          const Text(
+            'Class owners can manage classroom access and review submissions. Do not enter real network passwords, private keys, or personal account credentials in classroom answers or the study scratchpad.',
+            style: TextStyle(color: Color(0xFFCBD5E1), height: 1.35),
+          ),
+          const SizedBox(height: 14),
+          const Divider(color: Color(0xFF2B3550)),
+          const SizedBox(height: 8),
+          const Text(
+            'REPORT A SECURITY ISSUE',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: Color(0xFFF3A833),
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: _category,
+            decoration: const InputDecoration(labelText: 'Issue type'),
+            items: SecurityReportService.categories.entries
+                .map(
+                  (entry) => DropdownMenuItem(
+                    value: entry.key,
+                    child: Text(entry.value),
+                  ),
+                )
+                .toList(growable: false),
+            onChanged: _submitting || _submitted
+                ? null
+                : (value) {
+                    if (value != null) setState(() => _category = value);
+                  },
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _detailsController,
+            enabled: signedIn && !_submitting && !_submitted,
+            minLines: 3,
+            maxLines: 5,
+            maxLength: 2000,
+            decoration: const InputDecoration(
+              labelText: 'Describe the issue',
+              hintText: 'Include steps to reproduce. Do not include passwords.',
+              alignLabelWithHint: true,
+            ),
+          ),
+          if (!signedIn)
+            const Text(
+              'Sign in to submit a report.',
+              style: TextStyle(color: Color(0xFFCBD5E1)),
+            ),
+          if (_error != null)
+            Text(_error!, style: const TextStyle(color: Color(0xFFFCA5A5))),
+          if (_submitted)
+            const Text(
+              'Report sent. Thank you for helping protect NetTrace.',
+              style: TextStyle(color: Color(0xFF86EFAC)),
+            ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: !signedIn || _submitting || _submitted
+                ? null
+                : _submitReport,
+            child: Text(
+              _submitting
+                  ? 'Sending…'
+                  : _submitted
+                  ? 'Report sent'
+                  : 'Send report',
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -753,7 +1010,13 @@ class _StatBox extends StatelessWidget {
 // 3. SETTINGS MODAL (Master Volume, SFX Volume, Motion Toggle, Log Out)
 // ---------------------------------------------------------------------------
 class _SettingsDialog extends StatelessWidget {
-  const _SettingsDialog();
+  const _SettingsDialog({
+    this.guidedRouteEnabled,
+    this.onGuidedRouteChanged,
+  });
+
+  final bool? guidedRouteEnabled;
+  final ValueChanged<bool>? onGuidedRouteChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -930,6 +1193,14 @@ class _SettingsDialog extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (guidedRouteEnabled != null &&
+                    onGuidedRouteChanged != null) ...[
+                  const SizedBox(height: 12),
+                  _GuidedRouteSetting(
+                    enabled: guidedRouteEnabled!,
+                    onChanged: onGuidedRouteChanged!,
+                  ),
+                ],
                 const SizedBox(height: 20),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -963,6 +1234,71 @@ class _SettingsDialog extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _GuidedRouteSetting extends StatefulWidget {
+  const _GuidedRouteSetting({
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  State<_GuidedRouteSetting> createState() => _GuidedRouteSettingState();
+}
+
+class _GuidedRouteSettingState extends State<_GuidedRouteSetting> {
+  late bool _enabled;
+
+  @override
+  void initState() {
+    super.initState();
+    _enabled = widget.enabled;
+  }
+
+  @override
+  void didUpdateWidget(covariant _GuidedRouteSetting oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.enabled != oldWidget.enabled) {
+      _enabled = widget.enabled;
+    }
+  }
+
+  void _toggle() {
+    final nextValue = !_enabled;
+    setState(() => _enabled = nextValue);
+    widget.onChanged(nextValue);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        const Text(
+          'SHOW GUIDED ROUTE',
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        CyberButton(
+          label: _enabled ? 'ON' : 'OFF',
+          width: 100,
+          height: 34,
+          variant: _enabled
+              ? PixelButtonVariant.primary
+              : PixelButtonVariant.secondary,
+          showChevron: false,
+          onTap: _toggle,
+        ),
+      ],
     );
   }
 }

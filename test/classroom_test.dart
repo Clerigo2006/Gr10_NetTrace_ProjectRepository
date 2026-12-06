@@ -19,6 +19,7 @@ class _ClassroomStore implements ClassroomRepository {
   ClassroomTask? publication;
   List<int> answerKey = [];
   TaskAttempt? playerAttempt;
+  final List<ClassroomMember> studentMembers = [];
   Object? failure;
 
   @override
@@ -41,6 +42,20 @@ class _ClassroomStore implements ClassroomRepository {
     }
     joined = true;
     return room!;
+  }
+
+  @override
+  Future<List<ClassroomMember>> members(String code) async =>
+      List.of(studentMembers);
+
+  @override
+  Future<void> removeMember(String code, String uid) async {
+    studentMembers.removeWhere((member) => member.uid == uid);
+  }
+
+  @override
+  Future<void> leaveClassroom(String code) async {
+    joined = false;
   }
 
   @override
@@ -123,6 +138,69 @@ void main() {
       expect(find.textContaining(_ClassroomStore.code), findsOneWidget);
     },
   );
+
+  testWidgets('Instructor can revoke a student membership', (tester) async {
+    tester.view.physicalSize = const Size(900, 450);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = _ClassroomStore()
+      ..room = const Classroom(_ClassroomStore.code, 'Networking 1')
+      ..studentMembers.add(
+        const ClassroomMember(uid: 'student-123456', nickname: 'Net Student'),
+      );
+
+    await tester.pumpWidget(
+      MaterialApp(home: InstructorScreen(repository: store)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage access'));
+    await tester.pumpAndSettle();
+    expect(find.text('Net Student'), findsOneWidget);
+
+    await tester.tap(find.text('Remove').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove').last);
+    await tester.pumpAndSettle();
+
+    expect(store.studentMembers, isEmpty);
+    expect(find.text('No students have joined yet.'), findsOneWidget);
+  });
+
+  testWidgets('Student can leave a classroom from the campus bulletin', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = _ClassroomStore()
+      ..room = const Classroom(_ClassroomStore.code, 'Networking 1')
+      ..joined = true;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showCampusBulletin(context, repository: store),
+              child: const Text('Open bulletin'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open bulletin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave classroom'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave').last);
+    await tester.pumpAndSettle();
+
+    expect(store.joined, isFalse);
+    expect(
+      find.text('Enter the code from your instructor to see your tasks.'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('Instructor publishes a task that a player accepts and submits', (
     tester,

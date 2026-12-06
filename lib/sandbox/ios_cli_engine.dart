@@ -223,7 +223,7 @@ class IosCliEngine {
         'Commands:',
         if (privileged) '  configure terminal       Enter configuration mode',
         '  show ip interface brief  Summary of IP port status',
-        if (device.type == DeviceType.router2911) ...[
+        if (device.type.isRouter) ...[
           '  show ip route            IPv4 routing table',
           '  show ip ospf neighbor    OSPF neighbor adjacencies',
           '  show ip dhcp binding     Active DHCP leases',
@@ -384,7 +384,7 @@ class IosCliEngine {
       return;
     }
 
-    if (joined.startsWith('ip route') && device.type == DeviceType.router2911) {
+    if (joined.startsWith('ip route') && device.type.isRouter) {
       device.iosLog.add('Codes: C - connected, L - local, S - static, * - candidate default');
       device.iosLog.add('');
       for (final p in device.ports) {
@@ -450,7 +450,7 @@ class IosCliEngine {
       return;
     }
 
-    if (joined.startsWith('ip ospf') && device.type == DeviceType.router2911) {
+    if (joined.startsWith('ip ospf') && device.type.isRouter) {
       if (joined.contains('int')) {
         for (final p in device.ports) {
           if (p.isConsole || !p.hasIp) continue;
@@ -471,7 +471,7 @@ class IosCliEngine {
       return;
     }
 
-    if (joined.startsWith('access') && device.type == DeviceType.router2911) {
+    if (joined.startsWith('access') && device.type.isRouter) {
       for (final r in device.aclRules) {
         final action = r.permit ? 'permit' : 'deny';
         device.iosLog.add(
@@ -481,7 +481,7 @@ class IosCliEngine {
       return;
     }
 
-    if (joined.contains('nat') && device.type == DeviceType.router2911) {
+    if (joined.contains('nat') && device.type.isRouter) {
       device.iosLog.add('Pro Inside global      Inside local       Outside local      Outside global');
       if (device.natOverloadEnabled) {
         final outIp = device.getPort(device.natOutsideInterface)?.ipAddress ?? 'WAN';
@@ -593,7 +593,7 @@ class IosCliEngine {
         '  hostname <name>                    Set system network name',
         '  enable secret <pw>                 Encrypt privileged EXEC password',
         '  interface <port>                   Select an interface (e.g. int g0/0)',
-        if (device.type == DeviceType.router2911) ...[
+        if (device.type.isRouter) ...[
           '  ip route <net> <mask> <nexthop>    Add static IPv4 route',
           '  router ospf <id>                   Enable Single-Area OSPFv2',
           '  access-list <id> permit|deny ...   Add IPv4 access rule',
@@ -669,7 +669,7 @@ class IosCliEngine {
       return;
     }
 
-    if (device.type == DeviceType.router2911 &&
+    if (device.type.isRouter &&
         cmd == 'router' &&
         tokens.length >= 3 &&
         tokens[1].toLowerCase() == 'ospf') {
@@ -684,7 +684,7 @@ class IosCliEngine {
       return;
     }
 
-    if (device.type == DeviceType.router2911 &&
+    if (device.type.isRouter &&
         cmd == 'access-list' &&
         tokens.length >= 4) {
       final listId = tokens[1];
@@ -736,7 +736,7 @@ class IosCliEngine {
       return;
     }
 
-    if (device.type == DeviceType.router2911 &&
+    if (device.type.isRouter &&
         cmd == 'ip' &&
         tokens.length >= 8 &&
         tokens[1].toLowerCase() == 'nat' &&
@@ -780,7 +780,7 @@ class IosCliEngine {
       return;
     }
 
-    if (device.type == DeviceType.router2911 && cmd == 'ip' && tokens.length >= 2) {
+    if (device.type.isRouter && cmd == 'ip' && tokens.length >= 2) {
       final sub = tokens[1].toLowerCase();
       if (sub == 'route' && tokens.length >= 5) {
         final net = tokens[2];
@@ -869,7 +869,7 @@ class IosCliEngine {
     if (cmd == '?' || cmd == 'help') {
       device.iosLog.addAll([
         'Interface commands (${port.name}):',
-        if (device.type == DeviceType.router2911) ...[
+        if (device.type.isRouter) ...[
           '  ip address <ip> <mask>          Assign IPv4 address and mask',
           '  ip helper-address <ip>          Relay DHCP broadcasts to server',
           '  ip access-group <id> in|out     Apply ACL filter on interface',
@@ -1230,7 +1230,9 @@ class IosCliEngine {
   static void executeHostPrompt(
     SandboxTopology topology,
     NetworkDevice host,
-    String rawLine,
+    String rawLine, {
+    void Function(String targetIp)? onSuccessfulPing,
+  }
   ) {
     final line = rawLine.trim();
     host.consoleOutput.add('C:\\> $line');
@@ -1262,9 +1264,18 @@ class IosCliEngine {
         '  ping <ip_or_domain>',
         '  tracert <ip_or_domain>',
         '  nslookup <domain>',
+        '  print <printer_ip_or_name>',
         '  arp -a | arp -d',
         '  cls',
       ]);
+      topology.notifyConfigChanged();
+      return;
+    }
+
+    if (cmd == 'print') {
+      host.consoleOutput.add(tokens.length == 2
+          ? topology.printTestPage(host.id, tokens[1])
+          : 'Usage: print <printer_ip_or_name>');
       topology.notifyConfigChanged();
       return;
     }
@@ -1362,6 +1373,7 @@ class IosCliEngine {
         animate: true,
         protocol: 'ICMP',
       );
+      if (trace.success) onSuccessfulPing?.call(resolvedIp);
       for (int i = 0; i < 4; i++) {
         host.consoleOutput.add('  ${trace.message}');
       }

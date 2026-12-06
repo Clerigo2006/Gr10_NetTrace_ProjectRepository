@@ -22,7 +22,8 @@ class CampaignSaveSlot {
     this.visitedLessonRooms = const <String>{},
     this.completedRoomLessons = const <String>{},
     this.whiteRoomStep,
-    this.campusTourEnabled = true,
+    this.campusTourEnabled = false,
+    this.campusTourPingMet = false,
     this.updatedAtMs = 0,
   });
 
@@ -47,6 +48,7 @@ class CampaignSaveSlot {
   final Set<String> completedRoomLessons;
   final String? whiteRoomStep;
   final bool campusTourEnabled;
+  final bool campusTourPingMet;
   final int updatedAtMs;
 
   Map<String, dynamic> toJson() => {
@@ -71,6 +73,7 @@ class CampaignSaveSlot {
     'completedRoomLessons': completedRoomLessons.toList(),
     if (whiteRoomStep != null) 'whiteRoomStep': whiteRoomStep,
     'campusTourEnabled': campusTourEnabled,
+    'campusTourPingMet': campusTourPingMet,
     'updatedAtMs': updatedAtMs,
   };
 
@@ -105,7 +108,8 @@ class CampaignSaveSlot {
       visitedLessonRooms: readSet('visitedLessonRooms'),
       completedRoomLessons: readSet('completedRoomLessons'),
       whiteRoomStep: json['whiteRoomStep'] as String?,
-      campusTourEnabled: json['campusTourEnabled'] as bool? ?? true,
+      campusTourEnabled: json['campusTourEnabled'] as bool? ?? false,
+      campusTourPingMet: json['campusTourPingMet'] as bool? ?? false,
       updatedAtMs: (json['updatedAtMs'] as num?)?.toInt() ?? 0,
     );
   }

@@ -689,7 +689,7 @@ class CampaignStoryData {
         speakerRole: 'CAMPUS WAYFINDING',
         portraitAsset: 'assets/images/portraits/gil.png',
         text:
-            'Ping will guide you to Engr. Marco. Follow the blue arrows on the ground. You can turn off the campus tour in the pause menu.',
+            'Ping will show you the campus and guide you to Engr. Marco. Follow the blue arrows along the main walkway. You can hide the guided route in Settings.',
         choices: [
           DialogueChoice(
             label: 'Who is Ping?',

@@ -13,10 +13,35 @@ import 'package:nettrace_development/flame/iso_map_component.dart';
 import 'package:nettrace_development/flame/oroquieta_flame_game.dart';
 import 'package:nettrace_development/state/app_state.dart';
 
+Future<IsoMapComponent> _loadMap(String folder) async {
+  final data = jsonDecode(
+    await rootBundle.loadString('assets/images/$folder/map.json'),
+  ) as Map<String, dynamic>;
+  List<double> coordinates(List raw) =>
+      raw.cast<num>().map((n) => n.toDouble()).toList();
+  final map = IsoMapComponent(folder)
+    ..bounds = coordinates(data['bounds'] as List);
+  for (final raw in data['collision'] as List) {
+    map.solids.add(coordinates(raw as List));
+  }
+  for (final raw in data['doors'] as List) {
+    final door = raw as Map<String, dynamic>;
+    map.doors.add(
+      IsoMapDoor(
+        rect: coordinates(door['rect'] as List),
+        toFolder: door['to'] as String?,
+        label: door['label'] as String? ?? 'ENTER',
+        spawnThere: coordinates(door['spawn_there'] as List? ?? const []),
+      ),
+    );
+  }
+  return map;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('A player can hide and restore Ping from the pause menu', (
+  testWidgets('A player can hide and restore the guided route from Settings', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(806, 360);
@@ -24,12 +49,14 @@ void main() {
     addTearDown(tester.view.reset);
     final save = CampaignSaveSlot.fromJson({
       'questPhaseName': 'awaitingAccept',
+      'campusTourEnabled': true,
     });
+    late OroquietaFlameGame game;
     await tester.runAsync(() async {
       await tester.pumpWidget(
         MaterialApp(home: IsometricCampusScreen(initialSave: save)),
       );
-      final game = tester
+      game = tester
           .widget<GameWidget<OroquietaFlameGame>>(
             find.byType(GameWidget<OroquietaFlameGame>),
           )
@@ -53,64 +80,199 @@ void main() {
       );
     });
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text(CampusTourStop.marco.prompt), findsOneWidget);
-    for (final label in ['HIDE CAMPUS TOUR', 'SHOW CAMPUS TOUR']) {
-      await tester.tap(find.byKey(const Key('hud_menu_btn')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.ensureVisible(find.text(label));
-      await tester.tap(find.text(label));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.pump();
-      expect(
-        find.text(CampusTourStop.marco.prompt),
-        label.startsWith('HIDE') ? findsNothing : findsOneWidget,
-      );
-    }
+    expect(find.text(CampusTourStop.ping.prompt), findsOneWidget);
+    final map = game.world.children.whereType<IsoMapComponent>().single;
+    final ping = map.npcSpawns.singleWhere((npc) => npc.spriteId == 'ping');
+    final trail = map.children.whereType<CampusTourTrail>().single;
+    expect(trail.navigationGoal, (ping.gx, ping.gy));
+
+    await tester.tap(find.byKey(const Key('hud_menu_btn')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('SETTINGS'), findsOneWidget);
+    expect(find.text('HIDE GUIDED ROUTE'), findsNothing);
+    expect(game.paused, isTrue);
+
+    await tester.tap(find.text('SETTINGS'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('SHOW GUIDED ROUTE'), findsOneWidget);
+    expect(game.paused, isTrue);
+    var routeRow = find.ancestor(
+      of: find.text('SHOW GUIDED ROUTE'),
+      matching: find.byType(Row),
+    );
+    await tester.ensureVisible(routeRow);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.descendant(of: routeRow, matching: find.text('ON')));
+    await tester.pump();
+    expect(game.controller.campusTourEnabled, isFalse);
+    await tester.ensureVisible(find.text('DONE'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('DONE'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('PAUSED'), findsOneWidget);
+
+    await tester.tap(find.text('RESUME'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(game.paused, isFalse);
+    expect(find.text(CampusTourStop.ping.prompt), findsNothing);
+
+    await tester.tap(find.byKey(const Key('hud_menu_btn')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('SETTINGS'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    routeRow = find.ancestor(
+      of: find.text('SHOW GUIDED ROUTE'),
+      matching: find.byType(Row),
+    );
+    await tester.ensureVisible(routeRow);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.descendant(of: routeRow, matching: find.text('OFF')));
+    await tester.pump();
+    expect(game.controller.campusTourEnabled, isTrue);
+    await tester.ensureVisible(find.text('DONE'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('DONE'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('RESUME'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text(CampusTourStop.ping.prompt), findsOneWidget);
+  });
+
+  test('guided navigation follows missions, honors saves, and reaches later chapters', () {
+    final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+    addTearDown(c.dispose);
+    expect(c.campusTourEnabled, isFalse);
+    expect(c.campusTourStop, isNull);
+    c.campusTourEnabled = true;
+    c.gateWelcomeShown = true;
+    expect(c.campusTourStop, CampusTourStop.ping);
+    c.toggleCampusTour();
+    c.saveProgress(1);
+    final saved = NetTraceAppState.instance.saveSlots[1]!.toJson();
+    expect(CampaignSaveSlot.fromJson(saved).campusTourEnabled, isFalse);
+    final resumed = OroquietaCampaignController(
+      enforceNpcQuestLoop: true,
+      initialSave: CampaignSaveSlot.fromJson(saved),
+    );
+    addTearDown(resumed.dispose);
+    expect(resumed.campusTourStop, isNull);
+    expect(
+      CampaignSaveSlot.fromJson(Map.of(saved)..remove('campusTourEnabled'))
+          .campusTourEnabled,
+      isFalse,
+    );
+    resumed.toggleCampusTour();
+    expect(resumed.campusTourStop, CampusTourStop.ping);
+    final pingTour = resumed.interactWithNpc('ping');
+    expect(pingTour.dialoguePages.single.text, contains('BFPT'));
+    expect(resumed.campusTourPingMet, isTrue);
+    expect(resumed.campusTourStop, CampusTourStop.marco);
+    resumed.saveProgress(1);
+    final afterPing = OroquietaCampaignController(
+      enforceNpcQuestLoop: true,
+      initialSave: NetTraceAppState.instance.saveSlots[1],
+    );
+    addTearDown(afterPing.dispose);
+    expect(afterPing.campusTourPingMet, isTrue);
+    expect(afterPing.campusTourStop, CampusTourStop.marco);
+    afterPing.interactWithNpc('marco');
+    expect(afterPing.campusTourStop, CampusTourStop.entrance);
+    afterPing.transitionToMap(
+      targetFolder: 'rooms/it_hall_1f',
+      spawnGx: 13,
+      spawnGy: 9.6,
+    );
+    expect(afterPing.campusTourStop, CampusTourStop.helpDesk);
+    afterPing.transitionToMap(
+      targetFolder: 'rooms/it_help_desk',
+      spawnGx: 1.6,
+      spawnGy: 1.6,
+    );
+    expect(afterPing.campusTourStop, CampusTourStop.firstLesson);
+    afterPing.completedRoomLessons.add('it_help_desk');
+    expect(afterPing.campusTourStop, isNull);
+    expect(afterPing.guidedNavigationAvailable, isTrue);
+    expect(afterPing.guidedNavigationPrompt, contains('blue route'));
+
+    afterPing
+      ..chapterIndex = 4
+      ..currentMapFolder = 'campus';
+    expect(afterPing.guidedNavigationPrompt, contains('BTLED BUILDING'));
+  });
+
+  test('the route takes chapter two players through the elevator to the second floor', () async {
+    final controller = OroquietaCampaignController(enforceNpcQuestLoop: true)
+      ..chapterIndex = 1
+      ..gateWelcomeShown = true
+      ..currentMapFolder = 'rooms/it_hall_1f';
+    addTearDown(controller.dispose);
+    controller.completedRoomLessons.addAll(
+      OroquietaCampaignController.lessonRoomSlugsForChapter(1),
+    );
+    expect(controller.nextLessonRoomSlug, 'it_model_room');
+
+    final firstFloor = await _loadMap('rooms/it_hall_1f');
+    final elevator = firstFloor.doors.singleWhere(
+      (door) => door.label == 'ELEVATOR 2F',
+    );
+    expect(
+      CampusTourTrail(firstFloor, controller, () => false).navigationGoal,
+      (elevator.centerX, elevator.centerY),
+    );
+
+    controller.currentMapFolder = 'rooms/it_hall_2f';
+    final secondFloor = await _loadMap('rooms/it_hall_2f');
+    final modelRoom = secondFloor.doors.singleWhere(
+      (door) => door.toFolder == 'rooms/it_model_room',
+    );
+    expect(
+      CampusTourTrail(secondFloor, controller, () => false).navigationGoal,
+      (modelRoom.centerX, modelRoom.centerY),
+    );
   });
 
   test(
-    'Ping follows the first mission, honors saves and retires after the lesson',
-    () {
-      final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
-      addTearDown(c.dispose);
-      expect(c.campusTourStop, isNull);
-      c.gateWelcomeShown = true;
-      expect(c.campusTourStop, CampusTourStop.marco);
-      c.toggleCampusTour();
-      c.saveProgress(1);
-      final saved = NetTraceAppState.instance.saveSlots[1]!.toJson();
-      expect(CampaignSaveSlot.fromJson(saved).campusTourEnabled, isFalse);
-      final resumed = OroquietaCampaignController(
-        enforceNpcQuestLoop: true,
-        initialSave: CampaignSaveSlot.fromJson(saved),
+    'story waypoints remain reachable across all six campus buildings',
+    () async {
+      final data = jsonDecode(
+        await rootBundle.loadString('assets/images/campus/map.json'),
       );
-      addTearDown(resumed.dispose);
-      expect(resumed.campusTourStop, isNull);
-      expect(
-        CampaignSaveSlot.fromJson(Map.of(saved)..remove('campusTourEnabled'))
-            .campusTourEnabled,
-        isTrue,
-      );
-      resumed.toggleCampusTour();
-      expect(resumed.campusTourStop, CampusTourStop.marco);
-      resumed.interactWithNpc('marco');
-      expect(resumed.campusTourStop, CampusTourStop.entrance);
-      resumed.transitionToMap(
-        targetFolder: 'rooms/it_hall_1f',
-        spawnGx: 13,
-        spawnGy: 9.6,
-      );
-      expect(resumed.campusTourStop, CampusTourStop.helpDesk);
-      resumed.transitionToMap(
-        targetFolder: 'rooms/it_help_desk',
-        spawnGx: 1.6,
-        spawnGy: 1.6,
-      );
-      expect(resumed.campusTourStop, CampusTourStop.firstLesson);
-      resumed.completedRoomLessons.add('it_help_desk');
-      expect(resumed.campusTourStop, isNull);
+      List<double> coordinates(List raw) =>
+          raw.cast<num>().map((n) => n.toDouble()).toList();
+      final map = IsoMapComponent('campus')
+        ..bounds = coordinates(data['bounds']);
+      for (final rect in data['collision']) {
+        map.solids.add(coordinates(rect));
+      }
+
+      final controller = OroquietaCampaignController()
+        ..gateWelcomeShown = true
+        ..currentMapFolder = 'campus';
+      addTearDown(controller.dispose);
+      for (var chapter = 0; chapter < 12; chapter++) {
+        controller.chapterIndex = chapter;
+        final goal = controller.targetBuildingCampusCoord!;
+        final path = CampusTourRoute(
+          map,
+          goal.$1,
+          goal.$2,
+        ).steps(controller.playerCol, controller.playerRow, limit: 256);
+        expect(path, isNotEmpty, reason: 'Chapter ${chapter + 1} has no route');
+        final last = path.last;
+        expect(
+          math.pow(last.$1 - goal.$1, 2) + math.pow(last.$2 - goal.$2, 2),
+          lessThan(1.95 * 1.95),
+          reason: 'Chapter ${chapter + 1} route misses its building',
+        );
+      }
     },
   );
 

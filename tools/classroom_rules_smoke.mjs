@@ -10,6 +10,7 @@ const code = randomBytes(6).toString('hex').toUpperCase();
 const room = 'classrooms/' + code;
 const task = room + '/tasks/test';
 const key = room + '/answerKeys/test';
+const report = 'securityReports/' + randomUUID();
 const checked = [];
 
 function emulatorHost(value, fallback) {
@@ -62,6 +63,7 @@ const [owner, student, other] = await Promise.all([account(), account(), account
 const questions = [{prompt: 'Which device connects networks?', options: ['Printer', 'Router', 'Monitor', 'Keyboard']}];
 const details = {title: 'Port check', instructions: 'Use the diagram.', questions};
 await check('anonymous access rejected', 403, get(null, room));
+await check('anonymous cannot submit a security report', 403, commit(null, update(report, {reporterUid:'anonymous',category:'account_access',details:'I saw a sign-in I did not start.'}, ['createdAt'])));
 await check('instructor can create class', 200, commit(owner, update(room, {name: 'Networking 1', ownerId: owner.uid}), update(settings(owner, 'owned'), {code})));
 await check('instructor can publish with private key', 200, commit(owner, update(task, details, ['publishedAt']), update(key, {answers: [1]})));
 await check('outsider cannot read the task', 403, get(other, task));
@@ -82,5 +84,15 @@ await check('class owner can list submissions', 200, get(owner, task + '/attempt
 const submission = await check('owner reads submitted answer', 200, get(owner, attempt(student)));
 const answer = await check('owner reads answer key', 200, get(owner, key));
 assert.equal(submission.fields.answers.arrayValue.values[0].integerValue, answer.fields.answers.arrayValue.values[0].integerValue);
+await check('authenticated player can submit a security report', 200, commit(student, update(report, {reporterUid:student.uid,category:'account_access',details:'I saw a sign-in I did not start.'}, ['createdAt'])));
+await check('reporter cannot read security report', 403, get(student, report));
+await check('other account cannot read security report', 403, get(other, report));
+await check('report cannot claim another reporter', 403, commit(student, update('securityReports/' + randomUUID(), {reporterUid:other.uid,category:'account_access',details:'I saw a sign-in I did not start.'}, ['createdAt'])));
+await check('invalid security report category is rejected', 403, commit(student, update('securityReports/' + randomUUID(), {reporterUid:student.uid,category:'credentials',details:'I saw a sign-in I did not start.'}, ['createdAt'])));
+await check('class owner can list members', 200, get(owner, room + '/members'));
+await check('class owner can revoke student membership', 200, commit(owner, {delete: root + '/' + room + '/members/' + other.uid}));
+await check('revoked student loses task access', 403, get(other, task));
+await check('student can leave and remove their membership setting', 200, commit(student, {delete:root + '/' + room + '/members/' + student.uid}, {delete:root + '/' + settings(student, 'joined')}));
+await check('student loses task access after leaving', 403, get(student, task));
 console.log(checked.length + ' checks passed.');
 checked.forEach(label => console.log('PASS ' + label));

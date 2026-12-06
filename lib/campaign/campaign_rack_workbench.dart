@@ -482,6 +482,7 @@ class _CampaignRackWorkbenchScreenState
           context: context,
           topology: topo,
           device: device,
+          onSuccessfulPing: c.recordSuccessfulPing,
         );
         if (!mounted) return;
         setState(() {});
@@ -507,7 +508,12 @@ class _CampaignRackWorkbenchScreenState
             setState(() => _statusBanner = 'PDU cancelled.');
             return;
           }
-          final summary = topo.sendSimplePdu(srcId, device.id);
+          final summary = topo.sendSimplePdu(
+            srcId,
+            device.id,
+            onSuccessfulPing: (targetIp) =>
+                c.recordSuccessfulPing(srcId, targetIp),
+          );
           if (_isTutorial) {
             c.recordPracticePdu(srcId, device.id, summary);
           }

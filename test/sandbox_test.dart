@@ -107,6 +107,51 @@ void main() {
     expect(isolatedPing.success, isFalse);
   });
 
+  test('Hosts reach a printer through a hub and repeater', () {
+    final topo = SandboxTopology();
+    addTearDown(topo.dispose);
+    topo.clearCanvas();
+    final pc = topo.addDevice(DeviceType.pc, Offset.zero);
+    final hub = topo.addDevice(DeviceType.hub, Offset.zero);
+    final repeater = topo.addDevice(DeviceType.repeater, Offset.zero);
+    final printer = topo.addDevice(DeviceType.printer, Offset.zero);
+    final chain = [pc, hub, repeater, printer];
+    for (var i = 1; i < chain.length; i++) {
+      expect(topo.connectDevices(deviceAId: chain[i - 1].id,
+          deviceBId: chain[i].id, requestedCable: CableType.auto), isNull);
+    }
+    pc.primaryNic!
+      ..ipAddress = '10.0.0.1'
+      ..subnetMask = '255.255.255.0';
+    printer.primaryNic!
+      ..ipAddress = '10.0.0.2'
+      ..subnetMask = '255.255.255.0';
+    IosCliEngine.executeHostPrompt(topo, pc, 'print 10.0.0.2');
+    expect(printer.pagesPrinted, 1);
+    expect(hub.macTable, isEmpty);
+    repeater.poweredOn = false;
+    IosCliEngine.executeHostPrompt(topo, pc, 'print 10.0.0.2');
+    expect(printer.pagesPrinted, 1);
+    expect(pc.consoleOutput.last, contains('timed out'));
+  });
+
+  test('Sample lab prints by name across the router and offers all switch ports', () {
+    final topo = SandboxTopology();
+    addTearDown(topo.dispose);
+    final pc = topo.devices.firstWhere((d) => d.hostname == 'PC1');
+    expect(topo.printTestPage(pc.id, 'printer.lab'), contains('Printer0'));
+    expect(topo.printTestPage(pc.id, 'gateway.lab'), contains('No printer'));
+    final sw = topo.devices.firstWhere((d) => d.type == DeviceType.switch2960);
+    expect(sw.getPort('Fa0/24'), isNotNull);
+    final branch = topo.addDevice(DeviceType.router1941, Offset.zero);
+    expect(branch.ports.where((p) => !p.isConsole), hasLength(2));
+    for (final command in ['en', 'conf t', 'int g0/1', 'ip address 10.1.0.1 255.255.255.0', 'no shut']) {
+      IosCliEngine.executeIos(topo, branch, command);
+    }
+    expect(branch.getPort('g0/1')!.hasIp, isTrue);
+    expect(branch.getPort('g0/1')!.adminUp, isTrue);
+  });
+
   testWidgets('SandboxScreen renders sample topology and opens Device Inspector on mobile',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 400);

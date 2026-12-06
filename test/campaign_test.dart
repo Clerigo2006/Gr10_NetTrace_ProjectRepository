@@ -139,6 +139,14 @@ void main() {
     ]) {
       IosCliEngine.executeIos(topo, coreR1, cmd);
     }
+    final bfptPc = topo.getDevice(campaign.bfptPcId)!;
+    IosCliEngine.executeHostPrompt(
+      topo,
+      bfptPc,
+      'ping 192.168.30.1',
+      onSuccessfulPing: (targetIp) =>
+          campaign.recordSuccessfulPing(bfptPc.id, targetIp),
+    );
     expect(campaign.tryCompleteCurrentChapter(), isNotNull);
     expect(campaign.chapterIndex, 3);
 
@@ -538,6 +546,54 @@ void main() {
     },
   );
 
+  test('Chapter 3 gateway checklist waits for a successful player ping', () {
+    final campaign = OroquietaCampaignController();
+    addTearDown(campaign.dispose);
+    campaign.chapterIndex = 2;
+    campaign.straightCables = 1;
+    campaign.replaceBfptSoakedUplink();
+
+    final gateway = campaign.topology
+        .getDevice(campaign.coreRouterId)!
+        .getPort('GigabitEthernet0/2')!;
+    gateway
+      ..ipAddress = '192.168.30.1'
+      ..subnetMask = '255.255.255.192'
+      ..adminUp = true;
+    campaign.topology.fastForwardTime();
+
+    final pc = campaign.topology.getDevice(campaign.bfptPcId)!;
+    expect(
+      campaign.topology
+          .tracePacket(
+            sourceDeviceId: campaign.bfptPcId,
+            targetIp: '192.168.30.1',
+          )
+          .success,
+      isTrue,
+    );
+    expect(campaign.currentChapterSteps().last.completed, isFalse);
+
+    IosCliEngine.executeHostPrompt(
+      campaign.topology,
+      pc,
+      'ping 192.168.30.254',
+      onSuccessfulPing: (targetIp) =>
+          campaign.recordSuccessfulPing(pc.id, targetIp),
+    );
+    expect(campaign.bfptGatewayPingVerified, isFalse);
+
+    IosCliEngine.executeHostPrompt(
+      campaign.topology,
+      pc,
+      'ping 192.168.30.1',
+      onSuccessfulPing: (targetIp) =>
+          campaign.recordSuccessfulPing(pc.id, targetIp),
+    );
+    expect(campaign.bfptGatewayPingVerified, isTrue);
+    expect(campaign.currentChapterSteps().last.completed, isTrue);
+  });
+
   testWidgets(
     'IsometricCampusScreen renders Oroquieta briefing and Field Guide on mobile',
     (WidgetTester tester) async {
@@ -563,6 +619,7 @@ void main() {
       expect(find.textContaining('DAWN AFTER THE SQUALL'), findsOneWidget);
       expect(find.text('SKIP'), findsNothing);
       await _finishOpeningCutscene(tester);
+      await tester.pumpAndSettle();
 
       final backdrop = find.byKey(const Key('dialogue_scene_backdrop'));
       expect(tester.getSize(backdrop), const Size(800, 400));
@@ -628,7 +685,7 @@ void main() {
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('WHITE ROOM TUTORIAL'), findsOneWidget);
+      expect(find.text('WHITE ROOM TUTORIAL'), findsNothing);
       expect(find.text('STORY BRIEF'), findsOneWidget);
       expect(find.text('SAVE GAME'), findsOneWidget);
       expect(find.text('MAIN MENU'), findsOneWidget);
@@ -659,6 +716,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await _finishOpeningCutscene(tester);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Skip Tutorial'));
     await tester.pump();
@@ -672,6 +730,8 @@ void main() {
 
     expect(game.controller.currentMapFolder, 'campus');
     expect(game.controller.gateWelcomeShown, isTrue);
+    expect(game.controller.campusTourEnabled, isTrue);
+    expect(game.controller.guidedNavigationPrompt, contains('Ping'));
     expect(game.controller.tutorialCompleted, isFalse);
     expect(find.text('KUYA GIL'), findsOneWidget);
     expect(find.text('STEP 1/7 · MOVE'), findsNothing);
@@ -888,7 +948,7 @@ void main() {
     expect(c.playerRow, 94.8);
   });
 
-  testWidgets('Replaying the tutorial loads the White Room under the fade', (
+  testWidgets('Pause menu hides the White Room tutorial option', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(800, 400);
@@ -926,33 +986,12 @@ void main() {
     await tester.tap(find.byKey(const Key('hud_menu_btn')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.tap(find.text('WHITE ROOM TUTORIAL'));
+    expect(find.text('WHITE ROOM TUTORIAL'), findsNothing);
+    await tester.tap(find.text('RESUME'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 75));
+    await tester.pump(const Duration(milliseconds: 250));
     expect(game.controller.currentMapFolder, save.mapFolder);
-    expect(game.inputLocked, isTrue);
-
-    await tester.runAsync(() async {
-      await tester.pump(const Duration(milliseconds: 75));
-      for (var frame = 0; frame < 100; frame++) {
-        if (game.screenHeadForNpc('ping') != null) break;
-        await Future<void>.delayed(const Duration(milliseconds: 15));
-        await tester.pump(const Duration(milliseconds: 1));
-      }
-    });
-    await tester.pump();
-    expect(game.controller.currentMapFolder, WhiteRoomStep.folder);
-    expect(game.screenHeadForNpc('ping'), isNotNull);
-    expect(
-      game.world.children.whereType<IsoMapComponent>().single.folder,
-      WhiteRoomStep.folder,
-    );
-    expect(game.inputLocked, isTrue);
-
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.pump();
-    expect(game.inputLocked, isFalse);
-    expect(find.text('STEP 1/7 · MOVE'), findsOneWidget);
+    expect(find.text('PAUSED'), findsNothing);
   });
 
   testWidgets('White Room Ping follows and briefs the next task', (
@@ -995,11 +1034,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('TALK TO PING'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.textContaining('I’ll come with you'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.byKey(const Key('dialogue_bubble_tap_area')), findsOneWidget);
+    final visibleDialogue = tester
+        .widgetList<CampaignInstructionText>(
+          find.byType(CampaignInstructionText),
+        )
+        .map((widget) => widget.text)
+        .toList();
+    expect(visibleDialogue, contains(contains('I’ll come with you')));
     await tester.tap(find.text('CONTINUE'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 250));
 
     c.movePlayerBy(0, -0.25);
     game.keyInput.setValues(-1, -1);
@@ -1011,7 +1056,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('COLLECT PRACTICE CABLES'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(seconds: 10));
     expect(find.textContaining('Turn on the server'), findsOneWidget);
     final briefing = tester.widget<Text>(
       find.textContaining('Turn on the server'),
@@ -1029,8 +1074,7 @@ void main() {
       ]),
     );
     await tester.tap(find.text('CONTINUE'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 250));
 
     final oldPingX = ping.gx;
     game.keyInput.setValues(1, 1);
@@ -1069,7 +1113,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('workbench_verify_btn')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump(const Duration(seconds: 10));
     expect(find.textContaining('The computer link is up'), findsOneWidget);
     expect(c.tutorialStep, WhiteRoomStep.address);
   });
@@ -1310,26 +1354,25 @@ void main() {
       );
 
       await tester.tap(find.text('TALK PING'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
 
       expect(find.byType(Dialog), findsNothing);
       expect(find.text('PING (CAMPUS CAT)'), findsOneWidget);
       expect(find.text('1/3'), findsOneWidget);
 
       await tester.tap(find.text('NEXT'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('2/3'), findsOneWidget);
       expect(find.text('? SWITCH'), findsOneWidget);
 
       await tester.ensureVisible(find.text('? SWITCH'));
       await tester.pump();
       await tester.tap(find.text('? SWITCH'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.textContaining('Campus picture:'), findsOneWidget);
 
       await tester.tap(find.text('NEXT'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('CONTINUE'), findsOneWidget);
 
       await tester.tap(find.text('CONTINUE'));
@@ -1365,6 +1408,8 @@ void main() {
       );
 
       await tester.tap(find.text('OPEN GIL'));
+      await tester.pump();
+      expect(find.byKey(const Key('dialogue_choice_0')), findsNothing);
       await tester.pumpAndSettle();
 
       expect(find.text('CHOOSE WHAT TO ASK'), findsOneWidget);
@@ -1373,34 +1418,34 @@ void main() {
 
       // Optional question plays answer then returns to the same choice hub
       await tester.tap(find.text('What happened to the campus?'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('MIKA'), findsOneWidget);
       await tester.tap(find.text('NEXT'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.textContaining('Iligan Bay'), findsOneWidget);
       expect(find.text('BACK TO CHOICES'), findsOneWidget);
 
       await tester.tap(find.text('BACK TO CHOICES'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('CHOOSE WHAT TO ASK'), findsOneWidget);
       expect(find.text('[OK]'), findsOneWidget);
 
       // Main proceed choice plays introduction and advances to Page 2 choices
       await tester.tap(find.text('I am Mika, the new BSIT Intern.'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('MIKA'), findsOneWidget);
       await tester.tap(find.text('NEXT'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.textContaining('gate log'), findsOneWidget);
       await tester.tap(find.text('NEXT'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(
         find.text('Got it! Heading to the BSIT Building now.'),
         findsOneWidget,
       );
       await tester.tap(find.text('Got it! Heading to the BSIT Building now.'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('CONTINUE'), findsOneWidget);
       await tester.tap(find.text('CONTINUE'));
       await tester.pumpAndSettle();
@@ -1821,6 +1866,7 @@ void main() {
 
       // 1. Offline initially for all 6 buildings; walkway always online
       expect(c.isZoneRepaired(CampusZoneId.walkway), isTrue);
+      expect(c.repairedBuildingCount, 0);
       expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isFalse);
       expect(c.isZoneRepaired(CampusZoneId.registrar), isFalse);
       expect(c.isZoneRepaired(CampusZoneId.bfptBuilding), isFalse);
@@ -1861,10 +1907,12 @@ void main() {
       expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isTrue);
       c.interactWithNpc('dodong');
       expect(c.isZoneRepaired(CampusZoneId.bsitBuilding), isTrue);
+      expect(c.repairedBuildingCount, 1);
       expect(c.isZoneRepaired(CampusZoneId.bfptBuilding), isFalse);
 
       // All zones report repaired upon completing Ch.12
       c.chapterIndex = 12;
+      expect(c.repairedBuildingCount, 6);
       for (final z in CampusZoneId.values) {
         expect(c.isZoneRepaired(z), isTrue);
       }
@@ -2719,6 +2767,70 @@ void main() {
     await tester.tap(find.text('Channel 11'));
     await tester.pumpAndSettle();
     expect(find.textContaining('PART 2/2'), findsOneWidget);
+  });
+
+  testWidgets('Dialogue typewriter reveals the full line before advancing', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 390);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    const firstLine = 'The router forwards packets to the next network.';
+    const pages = [
+      DialoguePage(
+        speakerName: 'KUYA MARCO',
+        speakerRole: 'IT LAB LEAD',
+        portraitAsset: 'assets/images/portraits/marco.png',
+        text: firstLine,
+      ),
+      DialoguePage(
+        speakerName: 'KUYA MARCO',
+        speakerRole: 'IT LAB LEAD',
+        portraitAsset: 'assets/images/portraits/marco.png',
+        text: 'The switch connects devices in one LAN.',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () =>
+                  showCampaignDialogueModal(context: context, pages: pages),
+              child: const Text('OPEN DIALOGUE'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('OPEN DIALOGUE'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+
+    expect(
+      tester
+          .widget<CampaignInstructionText>(find.byType(CampaignInstructionText))
+          .text,
+      isNot(firstLine),
+    );
+
+    expect(find.text('SHOW ALL'), findsOneWidget);
+    await tester.tap(find.text('SHOW ALL'));
+    await tester.pump();
+    expect(
+      tester
+          .widget<CampaignInstructionText>(find.byType(CampaignInstructionText))
+          .text,
+      firstLine,
+    );
+    expect(find.text('1/2'), findsOneWidget);
+
+    await tester.tap(find.text('NEXT'));
+    await tester.pump();
+    expect(find.text('2/2'), findsOneWidget);
   });
 
   testWidgets(

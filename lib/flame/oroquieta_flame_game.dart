@@ -268,7 +268,7 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
         }
       }
       controller.attachActiveMap(mapComp);
-      if (!endlessFloor && controller.chapterIndex == 0) {
+      if (!endlessFloor) {
         await mapComp.add(
           CampusTourTrail(
             mapComp,

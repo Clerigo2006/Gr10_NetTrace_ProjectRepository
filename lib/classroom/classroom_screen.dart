@@ -216,6 +216,54 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
     if (published == true && mounted) _refresh();
   }
 
+  Future<void> _manageMembers(Classroom room) => showGameDialog<void>(
+    context: context,
+    builder: (_) => _ClassroomDialog(
+      title: 'STUDENT ACCESS',
+      child: _MemberList(repository: _repository, room: room),
+    ),
+  );
+
+  Future<void> _leaveClassroom(Classroom room) async {
+    final confirmed = await showGameDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Leave classroom?'),
+        content: Text(
+          'You will lose access to ${room.name} tasks until you join again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _repository.leaveClassroom(room.code);
+      if (mounted) _refresh();
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _classroomActionError(
+              error,
+              stackTrace,
+              action: 'leave the classroom',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_repository.signedIn) {
@@ -281,6 +329,13 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                         ),
                         _buttonFeedback(
                           OutlinedButton(
+                            onPressed: () => _manageMembers(room),
+                            child: const Text('Manage access'),
+                          ),
+                          enabled: true,
+                        ),
+                        _buttonFeedback(
+                          OutlinedButton(
                             onPressed: () async {
                               await Clipboard.setData(
                                 ClipboardData(text: room.code),
@@ -298,12 +353,25 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                           enabled: true,
                         ),
                       ] else
-                        _buttonFeedback(
-                          OutlinedButton(
-                            onPressed: _chooseClassroom,
-                            child: const Text('Switch classroom'),
-                          ),
-                          enabled: true,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            _buttonFeedback(
+                              OutlinedButton(
+                                onPressed: _chooseClassroom,
+                                child: const Text('Switch classroom'),
+                              ),
+                              enabled: true,
+                            ),
+                            _buttonFeedback(
+                              OutlinedButton(
+                                onPressed: () => _leaveClassroom(room),
+                                child: const Text('Leave classroom'),
+                              ),
+                              enabled: true,
+                            ),
+                          ],
                         ),
                       _buttonFeedback(
                         TextButton(
@@ -360,6 +428,118 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
       },
     );
   }
+}
+
+class _MemberList extends StatefulWidget {
+  const _MemberList({required this.repository, required this.room});
+
+  final ClassroomRepository repository;
+  final Classroom room;
+
+  @override
+  State<_MemberList> createState() => _MemberListState();
+}
+
+class _MemberListState extends State<_MemberList> {
+  late Future<List<ClassroomMember>> _members;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _members = widget.repository.members(widget.room.code);
+  }
+
+  Future<void> _remove(ClassroomMember member) async {
+    final confirmed = await showGameDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove student access?'),
+        content: Text('${member.nickname} will lose access to this classroom.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.repository.removeMember(widget.room.code, member.uid);
+      if (!mounted) return;
+      setState(() {
+        _error = null;
+        _members = widget.repository.members(widget.room.code);
+      });
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      setState(() {
+        _error = _classroomActionError(
+          error,
+          stackTrace,
+          action: 'remove the student',
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<ClassroomMember>>(
+    future: _members,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const _Loading();
+      }
+      if (snapshot.hasError) {
+        return _LoadError(
+          onRetry: () {
+            setState(
+              () => _members = widget.repository.members(widget.room.code),
+            );
+          },
+        );
+      }
+      final members = snapshot.data ?? const <ClassroomMember>[];
+      if (members.isEmpty) return const Text('No students have joined yet.');
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: Color(0xFFFCA5A5)),
+              ),
+            ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: members.length,
+              itemBuilder: (context, index) {
+                final member = members[index];
+                final suffix = member.uid.length > 6
+                    ? member.uid.substring(member.uid.length - 6)
+                    : member.uid;
+                return ListTile(
+                  title: Text(member.nickname),
+                  subtitle: Text('Account …$suffix'),
+                  trailing: TextButton(
+                    onPressed: () => _remove(member),
+                    child: const Text('Remove'),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 class _ClassroomEntry extends StatefulWidget {

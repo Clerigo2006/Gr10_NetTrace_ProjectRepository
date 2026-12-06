@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NetTrace</string>
-    <string name="facebook_app_id">2723728818059826</string>
-    <string name="fb_login_protocol_scheme">fb2723728818059826</string>
 </resources>

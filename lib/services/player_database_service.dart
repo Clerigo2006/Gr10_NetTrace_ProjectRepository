@@ -9,6 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum PlayerSyncStatus { idle, syncing, cloudSynced, localOnly, error }
 
+class ProfileRestoreException implements Exception {
+  const ProfileRestoreException();
+}
+
 abstract class CloudUserStore {
   Future<Map<String, dynamic>?> readUserDoc(String uid);
   Future<void> writeUserDoc(String uid, Map<String, dynamic> data);
@@ -156,14 +160,20 @@ class PlayerDatabaseService {
     _activeProvider = provider;
 
     Map<String, dynamic>? cloudData;
+    Object? cloudReadFailure;
     try {
       cloudData = await _cloudStore.readUserDoc(uid);
     } catch (error, stackTrace) {
       debugPrint('Cloud profile read failed: $error\n$stackTrace');
-      cloudData = null;
+      cloudReadFailure = error;
     }
 
     final localData = await _readLocalCache(_userCacheKey(uid));
+    if (cloudReadFailure != null && localData == null) {
+      syncStatus.value = PlayerSyncStatus.error;
+      throw const ProfileRestoreException();
+    }
+
     final Map<String, dynamic> merged = _mergeSnapshots(
       cloudData: cloudData,
       localData: localData,

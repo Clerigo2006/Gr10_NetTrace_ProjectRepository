@@ -738,35 +738,15 @@ class _SandboxScreenState extends State<SandboxScreen>
   List<Widget> _buildTrayItems() {
     switch (_drawerCategory) {
       case DrawerCategory.network:
-        return [
-          _TraySpriteCard(
-            assetPath: DeviceType.router2911.assetPath,
-            label: '2911 Router',
-            onTap: () => _spawnDevice(DeviceType.router2911),
-          ),
-          _TraySpriteCard(
-            assetPath: DeviceType.switch2960.assetPath,
-            label: '2960 Switch',
-            onTap: () => _spawnDevice(DeviceType.switch2960),
-          ),
-        ];
       case DrawerCategory.endDevices:
+        final hosts = _drawerCategory == DrawerCategory.endDevices;
         return [
-          _TraySpriteCard(
-            assetPath: DeviceType.pc.assetPath,
-            label: 'PC-PT',
-            onTap: () => _spawnDevice(DeviceType.pc),
-          ),
-          _TraySpriteCard(
-            assetPath: DeviceType.laptop.assetPath,
-            label: 'Laptop-PT',
-            onTap: () => _spawnDevice(DeviceType.laptop),
-          ),
-          _TraySpriteCard(
-            assetPath: DeviceType.server.assetPath,
-            label: 'Server-PT',
-            onTap: () => _spawnDevice(DeviceType.server),
-          ),
+          for (final type in DeviceType.values.where((type) => type.isEndDevice == hosts))
+            _TraySpriteCard(
+              assetPath: type.assetPath,
+              label: type == DeviceType.router1941 ? 'Branch Router' : type.defaultPrefix,
+              onTap: () => _spawnDevice(type),
+            ),
         ];
       case DrawerCategory.cables:
         return CableType.values.map((cable) {

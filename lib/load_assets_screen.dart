@@ -203,10 +203,12 @@ class _LoadAssetsScreenState extends State<LoadAssetsScreen>
                         ),
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        'Check the app files, then try again.',
+                      Text(
+                        _loadingError is ProfileRestoreException
+                            ? 'Could not load your saved profile. Check your connection, then retry.'
+                            : 'Check the app files, then try again.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFFCBD5E1)),
+                        style: const TextStyle(color: Color(0xFFCBD5E1)),
                       ),
                       const SizedBox(height: 18),
                       TextButton(

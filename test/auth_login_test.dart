@@ -6,7 +6,7 @@ import 'package:nettrace_development/login_page.dart';
 import 'package:nettrace_development/services/auth_service.dart';
 
 void main() {
-  for (final provider in ['Google', 'Facebook']) {
+  for (final provider in ['Google', 'GitHub']) {
     testWidgets(
       '$provider sign-in supports retry, sign-up and returning players',
       (tester) async {
@@ -26,11 +26,11 @@ void main() {
         if (provider == 'Google') {
           service.debugGoogleSignInHandler = authenticate;
         } else {
-          service.debugFacebookSignInHandler = authenticate;
+          service.debugGitHubSignInHandler = authenticate;
         }
         addTearDown(() {
           service.debugGoogleSignInHandler = null;
-          service.debugFacebookSignInHandler = null;
+          service.debugGitHubSignInHandler = null;
         });
         Future<void> openLogin() => tester.pumpWidget(
           MaterialApp(

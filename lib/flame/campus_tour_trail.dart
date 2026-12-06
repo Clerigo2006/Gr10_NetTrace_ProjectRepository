@@ -123,10 +123,11 @@ class CampusTourTrail extends Component {
     ..strokeWidth = 3
     ..strokeCap = StrokeCap.round;
 
-  (double, double)? _goal(CampusTourStop? stop) {
-    if (stop == CampusTourStop.marco) {
+  (double, double)? _tourGoal(CampusTourStop stop) {
+    if (stop == CampusTourStop.ping || stop == CampusTourStop.marco) {
+      final spriteId = stop == CampusTourStop.ping ? 'ping' : 'marco';
       for (final npc in map.npcSpawns) {
-        if (npc.spriteId == 'marco') return (npc.gx, npc.gy);
+        if (npc.spriteId == spriteId) return (npc.gx, npc.gy);
       }
     }
     for (final door in map.doors) {
@@ -144,17 +145,71 @@ class CampusTourTrail extends Component {
     return null;
   }
 
+  (double, double)? _objectiveGoal() {
+    if (map.folder == 'campus') return controller.targetBuildingCampusCoord;
+
+    final nextLesson = controller.nextLessonRoomSlug;
+    if (nextLesson == map.folder.replaceFirst('rooms/', '')) return null;
+
+    for (final door in map.doors) {
+      if (controller.isObjectiveDoor(door)) {
+        return (door.centerX, door.centerY);
+      }
+    }
+
+    final needsRouteThroughHall =
+        nextLesson != null ||
+        (controller.enforceNpcQuestLoop &&
+            controller.questPhase == ChapterQuestPhase.readyToTurnIn);
+    if (needsRouteThroughHall) {
+      for (final door in map.doors) {
+        final destination = door.toFolder;
+        if (destination != null &&
+            (destination.split('/').last.contains('_hall_') ||
+                door.label.toUpperCase().contains('ELEVATOR') ||
+                door.label.toUpperCase().contains('STAIR'))) {
+          return (door.centerX, door.centerY);
+        }
+      }
+    }
+
+    if (nextLesson == null &&
+        !(controller.enforceNpcQuestLoop &&
+            controller.questPhase == ChapterQuestPhase.readyToTurnIn) &&
+        OroquietaCampaignController.targetRoomFoldersForChapter(
+          controller.currentChapter.number,
+        ).contains(map.folder)) {
+      return null;
+    }
+
+    for (final door in map.doors) {
+      if (door.toFolder == 'campus') return (door.centerX, door.centerY);
+    }
+    return null;
+  }
+
+  (double, double)? _goal() {
+    final tourStop = controller.campusTourStop;
+    if (tourStop != null) {
+      final tourGoal = _tourGoal(tourStop);
+      if (tourGoal != null) return tourGoal;
+    }
+    return _objectiveGoal();
+  }
+
+  (double, double)? get navigationGoal => _goal();
+
   @override
   void update(double dt) {
-    final stop = controller.campusTourStop;
-    if (stop == null ||
+    if (!controller.guidedNavigationAvailable ||
+        !controller.campusTourEnabled ||
         inputLocked() ||
         controller.currentMapFolder != map.folder) {
       _points = const [];
       _lastPlayerCell = null;
       return;
     }
-    final goal = _goal(stop);
+    final goal = navigationGoal;
     if (goal == null) {
       _points = const [];
       _lastPlayerCell = null;

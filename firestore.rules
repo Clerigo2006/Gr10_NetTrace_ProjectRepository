@@ -38,6 +38,7 @@ service cloud.firestore {
 
     match /classroomAccounts/{uid}/settings/{kind} {
       allow get: if ownAccount(uid);
+      allow delete: if ownAccount(uid) && kind == 'joined';
       allow create: if ownAccount(uid) && kind == 'owned' && validSetting() &&
         getAfter(room(request.resource.data.code)).data.ownerId == uid;
       allow create, update: if ownAccount(uid) && kind == 'joined' && validSetting() &&
@@ -45,6 +46,18 @@ service cloud.firestore {
       function validSetting() {
         return request.resource.data.keys().hasOnly(['code']) && validCode(request.resource.data.code);
       }
+    }
+
+    match /securityReports/{reportId} {
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly(['reporterUid', 'category', 'details', 'createdAt']) &&
+        request.resource.data.reporterUid == request.auth.uid &&
+        request.resource.data.category in ['account_access', 'privacy_data', 'classroom_access', 'other'] &&
+        request.resource.data.details is string &&
+        request.resource.data.details.size() >= 20 &&
+        request.resource.data.details.size() <= 2000 &&
+        request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
     }
 
     match /classrooms/{code} {
@@ -55,9 +68,14 @@ service cloud.firestore {
         getAfter(setting(request.auth.uid, 'owned')).data.code == code;
 
       match /members/{uid} {
+        allow get: if ownAccount(uid) || instructor(code);
+        allow list: if instructor(code);
         allow create, update: if ownAccount(uid) && exists(room(code)) &&
-          request.resource.data == {'joined': true} &&
+          request.resource.data.keys().hasOnly(['joined', 'nickname']) &&
+          request.resource.data.joined == true &&
+          (!('nickname' in request.resource.data) || text(request.resource.data.nickname, 48)) &&
           getAfter(setting(uid, 'joined')).data.code == code;
+        allow delete: if ownAccount(uid) || instructor(code);
       }
 
       match /answerKeys/{taskId} {

@@ -196,6 +196,21 @@ void main() {
     },
   );
 
+  test('Cloud restore failure without a local cache does not create a profile', () async {
+    final cloud = _InMemoryCloudUserStore()..simulateOffline = true;
+    final database = PlayerDatabaseService.instance
+      ..configureForTesting(cloudStore: cloud);
+
+    await expectLater(
+      database.loadForSignedInUser(uid: 'returning-player'),
+      throwsA(isA<ProfileRestoreException>()),
+    );
+
+    expect(NetTraceAppState.instance.nickname, 'GUEST');
+    expect(database.syncStatus.value, PlayerSyncStatus.error);
+    expect(cloud.docs, isEmpty);
+  });
+
   test(
     'An offline deletion survives sync and the slot can be reused',
     () async {

@@ -1,5 +1,6 @@
 enum CampusTourStop {
-  marco('Meet Engr. Marco outside the BSIT Building.'),
+  ping('Meet Ping by the main walkway for a campus tour.'),
+  marco('Follow Ping’s blue route to meet Engr. Marco at the BSIT Building.'),
   entrance('Enter the BSIT Building through the front door.'),
   helpDesk('Use the HELP door to reach the Help Desk.'),
   firstLesson('Tap Start Lesson to begin at the Help Desk.'),

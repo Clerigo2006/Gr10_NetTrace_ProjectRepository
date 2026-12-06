@@ -27,7 +27,10 @@ class _LoginPageState extends State<LoginPage> {
     try {
       result = await signInFn();
     } catch (_) {
-      result = const AuthResult(success: false, errorMessage: 'Could not finish signing in. Try again.');
+      result = const AuthResult(
+        success: false,
+        errorMessage: 'Could not finish signing in. Try again.',
+      );
     }
     if (!mounted) return;
     setState(() => _activeProvider = null);
@@ -136,29 +139,35 @@ class _LoginPageState extends State<LoginPage> {
                                 variant: PixelButtonVariant.primary,
                                 badgeText: 'G',
                                 width: double.infinity,
-                                onTap: _activeProvider != null ? null : () => _handleSocialSignIn(
-                                  'google',
-                                  AuthService.instance.signInWithGoogle,
-                                ),
+                                onTap: _activeProvider != null
+                                    ? null
+                                    : () => _handleSocialSignIn(
+                                        'google',
+                                        AuthService.instance.signInWithGoogle,
+                                      ),
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            if (AuthService.supportsGitHub) ...[
+                              const SizedBox(height: 12),
 
-                            GameEntrance(
-                              from: const Offset(12, 0),
-                              order: 3,
-                              child: CyberButton(
-                                label: _activeProvider == 'facebook'
-                                    ? 'CONNECTING...'
-                                    : 'CONTINUE WITH FACEBOOK',
-                                badgeText: 'F',
-                                width: double.infinity,
-                                onTap: _activeProvider != null ? null : () => _handleSocialSignIn(
-                                  'facebook',
-                                  AuthService.instance.signInWithFacebook,
+                              GameEntrance(
+                                from: const Offset(12, 0),
+                                order: 3,
+                                child: CyberButton(
+                                  label: _activeProvider == 'github'
+                                      ? 'CONNECTING...'
+                                      : 'CONTINUE WITH GITHUB',
+                                  badgeText: 'GH',
+                                  width: double.infinity,
+                                  onTap: _activeProvider != null
+                                      ? null
+                                      : () => _handleSocialSignIn(
+                                          'github',
+                                          AuthService.instance.signInWithGitHub,
+                                        ),
                                 ),
                               ),
-                            ),
+                            ],
                             const SizedBox(height: 12),
 
                             GameEntrance(
@@ -168,17 +177,23 @@ class _LoginPageState extends State<LoginPage> {
                                 label: 'PLAY OFFLINE',
                                 variant: PixelButtonVariant.secondary,
                                 width: double.infinity,
-                                onTap: _activeProvider != null ? null : () async {
-                                  setState(() => _activeProvider = 'offline');
-                                  NetTraceAppState.instance.signInAsGuest();
-                                  await PlayerDatabaseService.instance
-                                      .loadGuestState();
-                                  if (!context.mounted) return;
-                                  Navigator.of(context).pushNamedAndRemoveUntil(
-                                    '/main-menu',
-                                    (route) => false,
-                                  );
-                                },
+                                onTap: _activeProvider != null
+                                    ? null
+                                    : () async {
+                                        setState(
+                                          () => _activeProvider = 'offline',
+                                        );
+                                        NetTraceAppState.instance
+                                            .signInAsGuest();
+                                        await PlayerDatabaseService.instance
+                                            .loadGuestState();
+                                        if (!context.mounted) return;
+                                        Navigator.of(context)
+                                            .pushNamedAndRemoveUntil(
+                                              '/main-menu',
+                                              (route) => false,
+                                            );
+                                      },
                               ),
                             ),
                           ],

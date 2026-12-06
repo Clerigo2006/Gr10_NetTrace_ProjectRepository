@@ -292,6 +292,7 @@ class OroquietaCampaignController extends ChangeNotifier {
   int crossCables = 0;
   bool hasConsoleCable = false;
   bool bfptSoakedCableReplaced = false;
+  bool bfptGatewayPingVerified = false;
   bool btledBurntRouterUnbolted = false;
 
   bool tutorialCompleted = false;
@@ -301,21 +302,65 @@ class OroquietaCampaignController extends ChangeNotifier {
   bool _practicePduSent = false;
   bool get practicePduSent => _practicePduSent;
   bool gateWelcomeShown = false;
-  bool campusTourEnabled = true;
+  bool campusTourEnabled = false;
+  bool campusTourPingMet = false;
 
   bool get campusTourAvailable => gateWelcomeShown && !inWhiteRoom &&
       chapterIndex == 0 && !completedRoomLessons.contains('it_help_desk') &&
       questPhase != ChapterQuestPhase.readyToTurnIn;
+
+  bool get guidedNavigationAvailable =>
+      gateWelcomeShown && !inWhiteRoom && !isCampaignCompleted;
+
+  int get repairedBuildingCount => CampusZoneId.values
+      .where(
+        (zone) =>
+            zone != CampusZoneId.walkway &&
+            isZoneRepaired(zone),
+      )
+      .length;
+
+  String get guidedNavigationPrompt {
+    final tourStop = campusTourStop;
+    if (tourStop != null) return tourStop.prompt;
+    if (currentMapFolder == 'campus') {
+      final action = questPhase == ChapterQuestPhase.awaitingAccept
+          ? 'meet $currentChapterMentorName'
+          : 'continue your chapter task';
+      return 'Follow the blue route to ${currentChapter.targetZone.displayName} and $action.';
+    }
+    if (questPhase == ChapterQuestPhase.readyToTurnIn) {
+      return 'Follow the blue route to report to $currentChapterMentorName.';
+    }
+    final nextSlug = nextLessonRoomSlug;
+    if (nextSlug != null) {
+      final title = CampaignStoryData.roomStoryMap[nextSlug]?.title ?? nextSlug;
+      return 'Follow the blue route toward $title.';
+    }
+    return 'Open the Field Guide for your next network task.';
+  }
 
   void toggleCampusTour() {
     campusTourEnabled = !campusTourEnabled;
     notifyListeners();
   }
 
+  void recordSuccessfulPing(String sourceDeviceId, String targetIp) {
+    if (chapterIndex != 2 ||
+        sourceDeviceId != bfptPcId ||
+        targetIp != '192.168.30.1' ||
+        bfptGatewayPingVerified) {
+      return;
+    }
+    bfptGatewayPingVerified = true;
+    notifyListeners();
+  }
+
   CampusTourStop? get campusTourStop {
     if (!campusTourAvailable || !campusTourEnabled) return null;
     if (questPhase == ChapterQuestPhase.awaitingAccept) {
-      return currentMapFolder == 'campus' ? CampusTourStop.marco : CampusTourStop.campus;
+      if (currentMapFolder != 'campus') return CampusTourStop.campus;
+      return campusTourPingMet ? CampusTourStop.marco : CampusTourStop.ping;
     }
     return switch (currentMapFolder) {
       'campus' => CampusTourStop.entrance,
@@ -2716,7 +2761,8 @@ class OroquietaCampaignController extends ChangeNotifier {
     final linkUp = bfptSoakedCableReplaced &&
         uplinkLink != null &&
         topology.isDataLinkOperational(uplinkLink);
-    final reachGwOk = linkUp &&
+    final reachGwOk = bfptGatewayPingVerified &&
+        linkUp &&
         gi2Ok &&
         topology
             .tracePacket(sourceDeviceId: bfptPcId, targetIp: '192.168.30.1')
@@ -3449,6 +3495,7 @@ class OroquietaCampaignController extends ChangeNotifier {
         completedRoomLessons: Set<String>.from(completedRoomLessons),
         whiteRoomStep: inWhiteRoom ? tutorialStep.name : null,
         campusTourEnabled: campusTourEnabled,
+        campusTourPingMet: campusTourPingMet,
         updatedAtMs: now.millisecondsSinceEpoch,
         savedAtLabel:
             '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} $hh:$mm',
@@ -3722,6 +3769,7 @@ class OroquietaCampaignController extends ChangeNotifier {
 
     chapterIndex = save.chapterIndex;
     campusTourEnabled = save.campusTourEnabled;
+    campusTourPingMet = save.campusTourPingMet;
     currentMapFolder = save.mapFolder;
     playerCol = save.playerCol;
     playerRow = save.playerRow;
@@ -4031,8 +4079,29 @@ class OroquietaCampaignController extends ChangeNotifier {
       );
     }
 
+    final firstCampusTourVisit =
+        currentMapFolder == 'campus' &&
+        npcId == 'ping' &&
+        campusTourStop == CampusTourStop.ping;
     final beforeClues = discoveredGhostClues.length;
     final pages = dialogueForNpc(npcId);
+    if (firstCampusTourVisit) {
+      campusTourPingMet = true;
+      notifyListeners();
+      final page = pages.first;
+      return NpcInteractionOutcome(
+        dialoguePages: [
+          DialoguePage(
+            speakerName: page.speakerName,
+            speakerRole: 'CAMPUS TOUR · PING',
+            portraitAsset: page.portraitAsset,
+            text:
+                'Meow! I’m Ping, your campus guide. Oroquieta has the BSIT, BFPT, BTLED, Registrar, Admin, and Instructor buildings. Follow the blue arrows to meet Engr. Marco at BSIT. I’ll help you find your next stop.',
+            choices: page.choices,
+          ),
+        ],
+      );
+    }
     final afterClues = discoveredGhostClues.length;
     return NpcInteractionOutcome(
       dialoguePages: pages,

@@ -1,12 +1,7 @@
-import 'dart:convert';
-import 'dart:math';
-
-import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
@@ -38,28 +33,78 @@ class AuthService {
   Future<AuthResult> Function()? debugGoogleSignInHandler;
 
   @visibleForTesting
-  Future<AuthResult> Function()? debugFacebookSignInHandler;
+  Future<AuthResult> Function()? debugGitHubSignInHandler;
+
+  static bool get supportsGitHub =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
+  User? get _currentUser =>
+      Firebase.apps.isEmpty ? null : FirebaseAuth.instance.currentUser;
+
+  bool get canLinkGitHub => supportsGitHub && _currentUser != null;
+
+  bool get hasLinkedGitHub =>
+      _currentUser?.providerData.any((provider) => provider.providerId == 'github.com') ?? false;
+
+  Future<String> linkGitHub() async {
+    final user = _currentUser;
+    if (user == null || !supportsGitHub) return 'Sign in to NetTrace first.';
+    if (hasLinkedGitHub) return 'GitHub is linked to your NetTrace account.';
+    try {
+      final provider = GithubAuthProvider();
+      if (kIsWeb) {
+        await user.linkWithPopup(provider);
+      } else {
+        await user.linkWithProvider(provider);
+      }
+      return 'GitHub is linked to your NetTrace account.';
+    } on FirebaseAuthException catch (error) {
+      return switch (error.code) {
+        'credential-already-in-use' || 'email-already-in-use' =>
+          'This GitHub account belongs to another NetTrace account.',
+        'provider-already-linked' => 'GitHub is linked to your NetTrace account.',
+        'requires-recent-login' => 'Sign out, sign back in, and try linking GitHub again.',
+        'popup-blocked' => 'Allow pop-ups for NetTrace and try again.',
+        _ => 'Could not link GitHub. Try again.',
+      };
+    } catch (_) {
+      return 'Could not link GitHub. Try again.';
+    }
+  }
 
   Future<AuthResult> signInWithGoogle() =>
-      debugGoogleSignInHandler?.call() ?? _signIn(GoogleAuthProvider());
+      debugGoogleSignInHandler?.call() ?? _signIn(github: false);
 
-  Future<AuthResult> signInWithFacebook() =>
-      debugFacebookSignInHandler?.call() ??
-      _signIn(FacebookAuthProvider()..addScope('email'));
+  Future<AuthResult> signInWithGitHub() =>
+      debugGitHubSignInHandler?.call() ?? _signIn(github: true);
 
-  Future<AuthResult> _signIn(AuthProvider provider) async {
-    final google = provider is GoogleAuthProvider;
-    final name = google ? 'Google' : 'Facebook';
+  Future<AuthResult> _signIn({required bool github}) async {
+    final name = github ? 'GitHub' : 'Google';
     try {
       final UserCredential credential;
-      if (kIsWeb) {
+      if (github) {
+        if (!supportsGitHub) {
+          return const AuthResult(
+            success: false,
+            errorMessage: 'Use the web version to sign in with GitHub.',
+          );
+        }
+        final provider = GithubAuthProvider();
+        credential = kIsWeb
+            ? await FirebaseAuth.instance.signInWithPopup(provider)
+            : await FirebaseAuth.instance.signInWithProvider(provider);
+      } else if (kIsWeb) {
         // Open the popup during the tap so the browser retains user activation.
-        credential = await FirebaseAuth.instance.signInWithPopup(provider);
-      } else if (google) {
+        credential = await FirebaseAuth.instance.signInWithPopup(
+          GoogleAuthProvider(),
+        );
+      } else {
         if (defaultTargetPlatform == TargetPlatform.windows) {
           return const AuthResult(
             success: false,
-            errorMessage: 'Use the web version for Google sign-in, or choose Facebook on Windows.',
+            errorMessage: 'Use the web version for Google sign-in on Windows.',
           );
         }
         if (!_googleInitialized) {
@@ -80,56 +125,6 @@ class AuthService {
         credential = await FirebaseAuth.instance.signInWithCredential(
           GoogleAuthProvider.credential(idToken: token),
         );
-      } else if (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS) {
-        credential = await FirebaseAuth.instance.signInWithProvider(provider);
-      } else {
-        final desktop =
-            defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.macOS;
-        if (!desktop) {
-          return const AuthResult(
-            success: false,
-            errorMessage: 'Facebook sign-in is not supported on this platform.',
-          );
-        }
-        await FacebookAuth.instance.webAndDesktopInitialize(
-          appId: '2723728818059826',
-          cookie: false,
-          xfbml: false,
-          version: 'v23.0',
-        );
-        final random = Random.secure();
-        final nonce = base64Url.encode(
-          List.generate(32, (_) => random.nextInt(256)),
-        );
-        final result = await FacebookAuth.instance.login(
-          nonce: sha256.convert(utf8.encode(nonce)).toString(),
-        );
-        if (result.status == LoginStatus.cancelled) {
-          return const AuthResult(success: false, cancelled: true);
-        }
-        if (result.status == LoginStatus.operationInProgress) {
-          return const AuthResult(
-            success: false,
-            errorMessage: 'Facebook sign-in is already in progress. Try again.',
-          );
-        }
-        final token = result.accessToken;
-        if (result.status != LoginStatus.success || token == null) {
-          return AuthResult(
-            success: false,
-            errorMessage:
-                'Facebook sign-in failed: ${result.message ?? 'Check the Facebook app settings and try again.'}',
-          );
-        }
-        final facebookCredential = token is LimitedToken
-            ? OAuthProvider('facebook.com')
-                  .credential(idToken: token.tokenString, rawNonce: nonce)
-            : FacebookAuthProvider.credential(token.tokenString);
-        credential = await FirebaseAuth.instance.signInWithCredential(
-          facebookCredential,
-        );
       }
       final user = credential.user;
       if (user == null) {
@@ -141,7 +136,7 @@ class AuthService {
       final restored = await PlayerDatabaseService.instance.loadForSignedInUser(
         uid: user.uid,
         email: user.email,
-        provider: name.toLowerCase(),
+        provider: github ? 'github.com' : 'google',
         displayName: user.displayName,
       );
       return AuthResult(
@@ -149,27 +144,35 @@ class AuthService {
         user: user,
         hasRestoredProfile: restored,
       );
-    } on GoogleSignInException catch (e) {
+    } on GoogleSignInException catch (e, stackTrace) {
+      debugPrint('$name sign-in failed: $e\n$stackTrace');
       if (e.code == GoogleSignInExceptionCode.canceled) {
         return const AuthResult(success: false, cancelled: true);
       }
       return AuthResult(
         success: false,
-        errorMessage:
-            'Google sign-in failed (${e.code.name}): ${e.description ?? 'Check the Google sign-in configuration and try again.'}',
+        errorMessage: 'Google sign-in failed. Check your connection and try again.',
       );
-    } on PlatformException catch (e) {
-      final detail = e.message?.trim();
+    } on PlatformException catch (e, stackTrace) {
+      debugPrint('$name sign-in failed: $e\n$stackTrace');
       return AuthResult(
         success: false,
-        errorMessage: detail == null || detail.isEmpty
-            ? '$name sign-in failed (${e.code}). Check the provider configuration and try again.'
-            : '$name sign-in failed: $detail',
+        errorMessage: '$name sign-in failed. Check the provider settings and try again.',
       );
-    } on FirebaseAuthException catch (e) {
+    } on ProfileRestoreException catch (error, stackTrace) {
+      debugPrint('Could not restore the signed-in profile: $error\n$stackTrace');
+      return const AuthResult(
+        success: false,
+        errorMessage:
+            'Could not load your saved profile. Check your connection and retry.',
+      );
+    } on FirebaseAuthException catch (e, stackTrace) {
+      debugPrint('$name sign-in failed: $e\n$stackTrace');
       if (e.code == 'popup-closed-by-user' ||
           e.code == 'cancelled-popup-request' ||
-          e.code == 'web-context-canceled') {
+          e.code == 'web-context-canceled' ||
+          e.code == 'web-context-cancelled' ||
+          e.code == 'web-context-canceled-by-user') {
         return const AuthResult(success: false, cancelled: true);
       }
       final message = switch (e.code) {
@@ -178,17 +181,18 @@ class AuthService {
           'This site needs approval in Firebase before you can sign in.',
         'operation-not-allowed' =>
           '$name sign-in is disabled in Firebase Authentication. Enable this provider in the Firebase console.',
-        'account-exists-with-different-credential' =>
-          'Use the sign-in method you used to create this account.',
+        'account-exists-with-different-credential' => github
+            ? 'Sign in with your original method, then open Profile and choose Link GitHub.'
+            : 'Use the sign-in method you used to create this account.',
         'network-request-failed' => 'Check your connection and try again.',
-        _ =>
-          '$name sign-in failed (${e.code}): ${e.message ?? 'Check the provider settings and try again.'}',
+        _ => '$name sign-in failed. Check the provider settings and try again.',
       };
       return AuthResult(success: false, errorMessage: message);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint('$name sign-in failed: $error\n$stackTrace');
       return AuthResult(
         success: false,
-        errorMessage: '$name sign-in failed: $error',
+        errorMessage: 'Could not finish $name sign-in. Try again.',
       );
     }
   }
@@ -212,18 +216,18 @@ class AuthService {
     if (_googleInitialized) {
       try {
         await GoogleSignIn.instance.signOut();
-      } catch (_) {}
-    }
-    try {
-      if (defaultTargetPlatform == TargetPlatform.windows ||
-          defaultTargetPlatform == TargetPlatform.macOS) {
-        await FacebookAuth.instance.logOut();
+      } catch (error, stackTrace) {
+        debugPrint('Google sign-out failed: $error\n$stackTrace');
+        rethrow;
       }
-    } catch (_) {}
+    }
     if (Firebase.apps.isNotEmpty) {
       try {
         await FirebaseAuth.instance.signOut();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        debugPrint('Firebase sign-out failed: $error\n$stackTrace');
+        rethrow;
+      }
     }
     PlayerDatabaseService.instance.clearActiveSession();
     NetTraceAppState.instance.signOut();

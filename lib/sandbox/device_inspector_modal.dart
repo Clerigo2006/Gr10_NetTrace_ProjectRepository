@@ -11,6 +11,7 @@ Future<void> showDeviceInspectorModal({
   required BuildContext context,
   required SandboxTopology topology,
   required NetworkDevice device,
+  void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing,
 }) {
   return showGameDialog<void>(
     context: context,
@@ -18,6 +19,7 @@ Future<void> showDeviceInspectorModal({
     builder: (_) => _DeviceInspectorDialog(
       topology: topology,
       device: device,
+      onSuccessfulPing: onSuccessfulPing,
     ),
   );
 }
@@ -26,10 +28,12 @@ class _DeviceInspectorDialog extends StatefulWidget {
   const _DeviceInspectorDialog({
     required this.topology,
     required this.device,
+    this.onSuccessfulPing,
   });
 
   final SandboxTopology topology;
   final NetworkDevice device;
+  final void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing;
 
   @override
   State<_DeviceInspectorDialog> createState() => _DeviceInspectorDialogState();
@@ -46,6 +50,12 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
 
   List<String> get _tabs {
     switch (widget.device.type) {
+      case DeviceType.hub:
+      case DeviceType.repeater:
+        return const ['PHYSICAL & PORTS'];
+      case DeviceType.printer:
+        return const ['IP CONFIG', 'PRINTER', 'PHYSICAL'];
+      case DeviceType.router1941:
       case DeviceType.router2911:
       case DeviceType.switch2960:
         return const ['PHYSICAL & PORTS', 'IOS CLI'];
@@ -246,6 +256,14 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
 
   Widget _buildActiveTab() {
     final dev = widget.device;
+    if (dev.type.isRepeatingDevice || (dev.type == DeviceType.printer && _tabIndex == 2)) {
+      return _PhysicalAndPortsTab(topology: widget.topology, device: dev);
+    }
+    if (dev.type == DeviceType.printer && _tabIndex == 1) {
+      return Center(child: Text('Test pages printed: ${dev.pagesPrinted}\n'
+          'On a PC, open Command Prompt and enter print followed by the printer IP address.',
+          textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)));
+    }
     if (dev.type.hasIosCli) {
       if (_tabIndex == 0) {
         return _PhysicalAndPortsTab(topology: widget.topology, device: dev);
@@ -260,7 +278,11 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
         case 1:
           return _ServerServicesTab(topology: widget.topology, server: dev);
         case 2:
-          return _HostCommandPromptTab(topology: widget.topology, host: dev);
+          return _HostCommandPromptTab(
+            topology: widget.topology,
+            host: dev,
+            onSuccessfulPing: widget.onSuccessfulPing,
+          );
         default:
           return _PhysicalAndPortsTab(topology: widget.topology, device: dev);
       }
@@ -271,7 +293,11 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
       case 0:
         return _EndDeviceIpConfigTab(topology: widget.topology, device: dev);
       case 1:
-        return _HostCommandPromptTab(topology: widget.topology, host: dev);
+        return _HostCommandPromptTab(
+          topology: widget.topology,
+          host: dev,
+          onSuccessfulPing: widget.onSuccessfulPing,
+        );
       case 2:
         final consolePeer = widget.topology.getConsoleTarget(dev.id);
         if (consolePeer == null) {
@@ -447,7 +473,7 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
                     child: Text(
                       port.isConsole
                           ? 'RS-232 Serial'
-                          : (dev.type == DeviceType.switch2960
+                          : dev.type.isRepeatingDevice ? 'Ethernet' : (dev.type == DeviceType.switch2960
                               ? (port.mode == PortMode.trunk
                                   ? '802.1Q Trunk'
                                   : 'Access VLAN ${port.accessVlan}')
@@ -620,7 +646,7 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
   @override
   Widget build(BuildContext context) {
     final dev = widget.targetDevice;
-    final quickList = dev.type == DeviceType.router2911
+    final quickList = dev.type.isRouter
         ? _routerQuickTokens
         : _switchQuickTokens;
 
@@ -1016,10 +1042,12 @@ class _HostCommandPromptTab extends StatefulWidget {
   const _HostCommandPromptTab({
     required this.topology,
     required this.host,
+    this.onSuccessfulPing,
   });
 
   final SandboxTopology topology;
   final NetworkDevice host;
+  final void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing;
 
   @override
   State<_HostCommandPromptTab> createState() => _HostCommandPromptTabState();
@@ -1035,6 +1063,7 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
     'ipconfig /renew',
     'ping ',
     'nslookup ',
+    'print ',
     'tracert ',
     'arp -a',
     'cls',
@@ -1059,7 +1088,14 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
 
   void _run([String? override]) {
     final text = override ?? _cmdCtrl.text;
-    IosCliEngine.executeHostPrompt(widget.topology, widget.host, text);
+    IosCliEngine.executeHostPrompt(
+      widget.topology,
+      widget.host,
+      text,
+      onSuccessfulPing: (targetIp) {
+        widget.onSuccessfulPing?.call(widget.host.id, targetIp);
+      },
+    );
     if (override == null) {
       _cmdCtrl.clear();
       widget.host.draftHostCommand = '';
