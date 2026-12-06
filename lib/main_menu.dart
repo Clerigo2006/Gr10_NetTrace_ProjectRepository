@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/campaign/campaign_modals.dart';
+import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/animated_background.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
@@ -38,6 +39,12 @@ class _MainMenuState extends State<MainMenu> {
     'assets/buttons_icon/instructor_mode_buttons/instructorMode_hovered.png',
     'assets/buttons_icon/instructor_mode_buttons/instructorMode_pressed.png',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    GameAudioService.instance.setMusicScene(GameMusicScene.menu);
+  }
 
   void _safePrecache(String assetPath) {
     precacheImage(
@@ -230,7 +237,9 @@ class _MainMenuState extends State<MainMenu> {
                                           scaleOnHover: 1.02,
                                           scaleOnPress: 0.97,
                                           semanticLabel: 'Instructor Mode',
-                                          onTap: () => Navigator.of(context).pushNamed('/instructor'),
+                                          onTap: () =>
+                                              Navigator.of(context)
+                                                  .pushNamed('/instructor'),
                                         ),
                                       ),
                                     ],

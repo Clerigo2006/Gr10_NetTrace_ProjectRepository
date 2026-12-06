@@ -59,6 +59,8 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
   double _shaderSyncAccum = 0.0;
   double _lastPublishedMode = -1.0;
   double _lastPublishedOnline = -1.0;
+  final Set<String> _triggeredRoomLeadsThisVisit = <String>{};
+  final Set<int> _triggeredKenjiChapters = <int>{};
 
   void disposeLightingUniforms() {
     lightingUniforms.dispose();
@@ -123,6 +125,7 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
       }
       _mapScopedEntities.clear();
       _temporaryMentors.clear();
+      _triggeredRoomLeadsThisVisit.clear();
 
       final mapComp = IsoMapComponent(folder);
       _isoMap = mapComp;
@@ -139,6 +142,15 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
       mapComp.npcSpawns.removeWhere(
         (sp) => !controller.shouldSpawnNpcInMap(sp.spriteId, folder),
       );
+      if (folder == 'campus' &&
+          controller.enforceNpcQuestLoop &&
+          !controller.isCampaignCompleted &&
+          controller.questPhase == ChapterQuestPhase.inProgress) {
+        final activeMentorId = controller.currentChapter.targetNpcId;
+        mapComp.npcSpawns.removeWhere(
+          (sp) => FlameSpriteRegistry.infoFor(sp.spriteId).id == activeMentorId,
+        );
+      }
       if (folder == 'campus') {
         final pingIdx = mapComp.npcSpawns.indexWhere(
           (sp) => FlameSpriteRegistry.infoFor(sp.spriteId).id == 'ping',
@@ -164,8 +176,75 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
         final info = FlameSpriteRegistry.infoFor(sp.spriteId);
         final anims = await registry.loadCharacterAnimations(info.id);
         final idleState = FlameSpriteRegistry.idleStateForDir(sp.dir);
-        final worldPos = mapComp.gridToWorld(sp.gx, sp.gy);
-        final prio = mapComp.priorityFor(sp.gx, sp.gy);
+        double spawnGx = sp.gx;
+        double spawnGy = sp.gy;
+        if (folder == 'campus') {
+          if (info.id == 'ping' && controller.chapterIndex > 0) {
+            final target =
+                OroquietaCampaignController.buildingUnlockTargetForChapter(
+                  controller.chapterIndex,
+                ) ??
+                OroquietaCampaignController.buildingUnlockTargetForChapter(
+                  controller.chapterIndex - 1,
+                );
+            if (target != null) {
+              spawnGx = target.$1;
+              spawnGy = target.$2 + 1.4;
+            }
+          } else if (controller.chapterIndex >= 9) {
+            if (info.id == 'cora') {
+              spawnGx = 19.0;
+              spawnGy = 21.0;
+            } else if (info.id == 'tonyo') {
+              spawnGx = 21.0;
+              spawnGy = 21.0;
+            } else if (info.id == 'elena') {
+              spawnGx = 20.0;
+              spawnGy = 22.5;
+            }
+          } else if (controller.currentChapter.targetNpcId == info.id) {
+            final target =
+                OroquietaCampaignController.buildingUnlockTargetForChapter(
+                  controller.chapterIndex,
+                ) ??
+                OroquietaCampaignController.buildingUnlockTargetForChapter(
+                  controller.chapterIndex - 1,
+                );
+            if (target != null) {
+              spawnGx = target.$1 + 1.4;
+              spawnGy = target.$2 + 1.2;
+            }
+          } else if (controller.chapterIndex >= 4) {
+            // Outdoor students shift toward mid/late campus wings as chapters advance.
+            switch (info.id) {
+              case 'joshua':
+                spawnGx = 95.5;
+                spawnGy = 39.5;
+                break;
+              case 'hazel':
+                spawnGx = 104.5;
+                spawnGy = 65.5;
+                break;
+              case 'ryan':
+                spawnGx = 77.5;
+                spawnGy = 73.5;
+                break;
+              case 'troy':
+                spawnGx = 51.0;
+                spawnGy = 63.5;
+                break;
+            }
+          }
+        }
+        if (spawnGx != sp.gx || spawnGy != sp.gy) {
+          final safe = _nearestWalkableSpot(mapComp, spawnGx, spawnGy);
+          spawnGx = safe.$1;
+          spawnGy = safe.$2;
+          sp.gx = spawnGx;
+          sp.gy = spawnGy;
+        }
+        final worldPos = mapComp.gridToWorld(spawnGx, spawnGy);
+        final prio = mapComp.priorityFor(spawnGx, spawnGy);
 
         final marker = _QuestMarkerV3(
           npcId: info.id,
@@ -173,7 +252,7 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
           position: Vector2(worldPos.x, worldPos.y - 68),
           priority: prio + 3,
         );
-        final strollTarget = folder == 'campus'
+        final strollTarget = folder == 'campus' && controller.chapterIndex < 9
             ? _campusStrollTargetForNpc(info.id)
             : null;
         final npcComp = _NpcV3Component(
@@ -184,8 +263,8 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
           mapRef: mapComp,
           spawnRef: sp,
           marker: marker,
-          gx: sp.gx,
-          gy: sp.gy,
+          gx: spawnGx,
+          gy: spawnGy,
           strollTarget: strollTarget,
           position: worldPos,
           priority: prio,
@@ -194,6 +273,75 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
         await mapComp.add(marker);
         _mapScopedEntities.add(npcComp);
         _mapScopedEntities.add(marker);
+      }
+
+      // Dynamic indoor companion spawning: Ping joins active mission rooms, and
+      // the active mentor stands by when the chapter's Boss Rack is ready.
+      if (!endlessFloor && folder.startsWith('rooms/')) {
+        final roomSlug = folder.replaceFirst('rooms/', '');
+        final bool isActiveLeadRoom =
+            controller.currentChapterLessonSlugs.contains(roomSlug);
+        final bool isTargetRackRoom =
+            OroquietaCampaignController.targetRackRoomFoldersForChapter(
+              controller.currentChapter.number,
+            ).contains(folder);
+        if (isActiveLeadRoom || isTargetRackRoom) {
+          final double baseCol = controller.playerCol;
+          final double baseRow = controller.playerRow;
+          await _spawnDynamicIndoorNpc(
+            mapComp: mapComp,
+            registry: registry,
+            npcId: 'ping',
+            gx: baseCol + 1.1,
+            gy: baseRow + 0.5,
+          );
+          if (isTargetRackRoom && !controller.isCampaignCompleted) {
+            if (controller.areCurrentChapterLessonsComplete &&
+                _findNpcComponent(controller.currentChapter.targetNpcId) ==
+                    null) {
+              await _spawnDynamicIndoorNpc(
+                mapComp: mapComp,
+                registry: registry,
+                npcId: controller.currentChapter.targetNpcId,
+                gx: baseCol - 1.1,
+                gy: baseRow + 0.5,
+              );
+            }
+            for (final obj in mapComp.objects) {
+              if (!OroquietaCampaignController.rackPropNames.contains(
+                obj.name,
+              )) {
+                continue;
+              }
+              final rPos = mapComp.gridToWorld(obj.centerGx, obj.centerGy);
+              final beacon = _RackFaultBeaconComponent(
+                isRepaired: () =>
+                    controller.questPhase == ChapterQuestPhase.readyToTurnIn ||
+                    controller.isCampaignCompleted,
+                position: Vector2(rPos.x, rPos.y - 46),
+                priority: 99993,
+              );
+              await mapComp.add(beacon);
+              _mapScopedEntities.add(beacon);
+
+              if (_findNpcComponent('kenji') == null) {
+                await _spawnDynamicIndoorNpc(
+                  mapComp: mapComp,
+                  registry: registry,
+                  npcId: 'kenji',
+                  gx: obj.centerGx + 1.4,
+                  gy: obj.centerGy + 1.0,
+                );
+                _findNpcComponent('kenji')?.triggerReaction(
+                  '?',
+                  const Color(0xFFFB923C),
+                  bounce: true,
+                );
+              }
+              break;
+            }
+          }
+        }
       }
 
       // Door floating labels inside rooms and campus.
@@ -396,6 +544,7 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
       time: _shaderTime,
       mode: mode,
       online: online,
+      dayPhase: controller.currentDayPhase.index.toDouble(),
       camOffset: camOffset,
       playerUv: playerUv,
     );
@@ -464,18 +613,38 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
         final isTurnIn =
             kind == QuestMarkerKind.mainTurnIn &&
             !controller.hasTurnInEncounteredChapter(controller.chapterIndex);
-        if (isAccept || isTurnIn) {
+        final String roomSlug = _loadedFolder.startsWith('rooms/')
+            ? _loadedFolder.replaceFirst('rooms/', '')
+            : '';
+        final isRoomLead =
+            kind == QuestMarkerKind.roomLead &&
+            roomSlug.isNotEmpty &&
+            !_triggeredRoomLeadsThisVisit.contains(roomSlug);
+        final isKenjiCameo =
+            comp.npcId == 'kenji' &&
+            roomSlug.isNotEmpty &&
+            controller.questPhase == ChapterQuestPhase.inProgress &&
+            !_triggeredKenjiChapters.contains(controller.chapterIndex);
+
+        if (isAccept || isTurnIn || isRoomLead || isKenjiCameo) {
           final npc = _findNpcComponent(comp.npcId);
           if (npc != null) {
             final dx = controller.playerCol - npc.gx;
             final dy = controller.playerRow - npc.gy;
-            if (dx * dx + dy * dy <= 3.6 * 3.6) {
+            final double triggerRadius = isKenjiCameo
+                ? 3.4
+                : (isRoomLead ? 2.2 : 3.6);
+            if (dx * dx + dy * dy <= triggerRadius * triggerRadius) {
               if (isAccept) {
                 controller.markEncounteredChapter(controller.chapterIndex);
-              } else {
+              } else if (isTurnIn) {
                 controller.markTurnInEncounteredChapter(
                   controller.chapterIndex,
                 );
+              } else if (isRoomLead) {
+                _triggeredRoomLeadsThisVisit.add(roomSlug);
+              } else if (isKenjiCameo) {
+                _triggeredKenjiChapters.add(controller.chapterIndex);
               }
               onNpcSightEncounter?.call(npc.npcId, isTurnIn: isTurnIn);
               break;
@@ -755,6 +924,554 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     _activeArrivalBus?.finishImmediately();
   }
 
+  int _cameraPanToken = 0;
+
+  /// Smoothly pans the camera to `(gx, gy)` in the active map (e.g. during Ping's tour).
+  Future<void> panCameraToGrid(
+    double gx,
+    double gy, {
+    Duration duration = const Duration(milliseconds: 420),
+  }) async {
+    final mapComp = _isoMap;
+    if (mapComp == null || !isMounted || _switchingMap) return;
+    final int token = ++_cameraPanToken;
+    camera.stop();
+    final Vector2 start = camera.viewfinder.position.clone();
+    final Vector2 target = mapComp.gridToWorld(gx, gy);
+    final int steps = math.max(1, duration.inMilliseconds ~/ 16);
+    for (int i = 1; i <= steps; i++) {
+      if (!isMounted ||
+          _isoMap != mapComp ||
+          _switchingMap ||
+          token != _cameraPanToken) {
+        return;
+      }
+      final double t = i / steps;
+      final double ease = t * t * (3.0 - 2.0 * t);
+      camera.viewfinder.position.setValues(
+        start.x + (target.x - start.x) * ease,
+        start.y + (target.y - start.y) * ease,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+    }
+    if (isMounted && _isoMap == mapComp && token == _cameraPanToken) {
+      camera.viewfinder.position.setFrom(target);
+    }
+  }
+
+  /// Restores camera tracking on the player after a guided camera pan.
+  void resumeCameraFollowPlayer() {
+    _cameraPanToken++;
+    final p = _player;
+    if (p == null || !isMounted) return;
+    camera.follow(p, snap: true);
+  }
+
+  /// Finds the nearest non-blocked coordinate around (`gx`, `gy`).
+  (double, double) _nearestWalkableSpot(
+    IsoMapComponent mapComp,
+    double gx,
+    double gy,
+  ) {
+    if (!mapComp.blocked(gx, gy)) return (gx, gy);
+    for (int ring = 1; ring <= 8; ring++) {
+      final double r = ring * 0.65;
+      for (int dx = -1; dx <= 1; dx++) {
+        for (int dy = -1; dy <= 1; dy++) {
+          if (dx == 0 && dy == 0) continue;
+          final double cx = gx + dx * r;
+          final double cy = gy + dy * r;
+          if (!mapComp.blocked(cx, cy)) return (cx, cy);
+        }
+      }
+    }
+    return (gx, gy);
+  }
+
+  /// Computes a collision-free grid path from (`startGx`, `startGy`) to
+  /// (`goalGx`, `goalGy`) using A* search over walkable map cells.
+  List<(double, double)> _findWalkablePath(
+    IsoMapComponent mapComp,
+    double startGx,
+    double startGy,
+    double goalGx,
+    double goalGy,
+  ) {
+    final (int sx, int sy) = (startGx.floor(), startGy.floor());
+    final (int tx, int ty) = (goalGx.floor(), goalGy.floor());
+    if (sx == tx && sy == ty) return [(goalGx, goalGy)];
+
+    int heuristic((int, int) a, (int, int) b) =>
+        (a.$1 - b.$1).abs() + (a.$2 - b.$2).abs();
+
+    final start = (sx, sy);
+    final goal = (tx, ty);
+    final open = <((int, int), int)>[
+      (start, heuristic(start, goal) * 10),
+    ];
+    final gScore = <(int, int), int>{start: 0};
+    final parent = <(int, int), (int, int)>{start: start};
+    final closed = <(int, int)>{};
+
+    const dirs = [
+      (1, 0, 10),
+      (-1, 0, 10),
+      (0, 1, 10),
+      (0, -1, 10),
+      (1, 1, 14),
+      (1, -1, 14),
+      (-1, 1, 14),
+      (-1, -1, 14),
+    ];
+
+    var found = false;
+    while (open.isNotEmpty && closed.length < 12000) {
+      int bestIdx = 0;
+      int bestF = open[0].$2;
+      for (int i = 1; i < open.length; i++) {
+        if (open[i].$2 < bestF) {
+          bestF = open[i].$2;
+          bestIdx = i;
+        }
+      }
+      final cur = open.removeAt(bestIdx).$1;
+      if (!closed.add(cur)) continue;
+      if (cur == goal) {
+        found = true;
+        break;
+      }
+
+      final curG = gScore[cur] ?? 0;
+      for (final d in dirs) {
+        final nx = cur.$1 + d.$1;
+        final ny = cur.$2 + d.$2;
+        if (nx < 1 || ny < 1 || nx > 119 || ny > 99) continue;
+        final next = (nx, ny);
+        if (closed.contains(next)) continue;
+
+        final double wx = nx + 0.5;
+        final double wy = ny + 0.5;
+        if (mapComp.blocked(wx, wy)) continue;
+
+        // Require both orthogonal neighbors clear before stepping diagonally
+        // so the player never clips a wall or tree corner.
+        if (d.$1 != 0 &&
+            d.$2 != 0 &&
+            (mapComp.blocked(cur.$1 + d.$1 + 0.5, cur.$2 + 0.5) ||
+                mapComp.blocked(cur.$1 + 0.5, cur.$2 + d.$2 + 0.5))) {
+          continue;
+        }
+
+        final tentativeG = curG + d.$3;
+        if (tentativeG < (gScore[next] ?? 1 << 30)) {
+          gScore[next] = tentativeG;
+          parent[next] = cur;
+          open.add((next, tentativeG + heuristic(next, goal) * 10));
+        }
+      }
+    }
+
+    if (!found) return [(goalGx, goalGy)];
+
+    final raw = <(double, double)>[];
+    var step = goal;
+    while (step != start) {
+      raw.add((step.$1 + 0.5, step.$2 + 0.5));
+      step = parent[step]!;
+    }
+    final reversed = raw.reversed.toList();
+    if (reversed.isNotEmpty) {
+      reversed[reversed.length - 1] = (goalGx, goalGy);
+    }
+    return reversed;
+  }
+
+  /// Smoothly walks Ping ahead while the player follows right behind along
+  /// walkable campus paths, keeping the camera locked on the walking pair.
+  Future<void> walkPingAndPlayerToGrid(
+    double targetGx,
+    double targetGy, {
+    String emote = '!',
+    Color emoteColor = const Color(0xFF38BDF8),
+  }) async {
+    final mapComp = _isoMap;
+    final ping = _findNpcComponent('ping');
+    final player = _player;
+    if (mapComp == null || player == null || !isMounted || _switchingMap) {
+      return;
+    }
+    final int token = ++_cameraPanToken;
+    camera.follow(player, snap: true);
+
+    final (safePingGx, safePingGy) = _nearestWalkableSpot(
+      mapComp,
+      targetGx,
+      targetGy,
+    );
+    final (safeFollowGx, safeFollowGy) = _nearestWalkableSpot(
+      mapComp,
+      safePingGx,
+      safePingGy + 1.2,
+    );
+
+    if (ping != null) {
+      ping.homeGx = safePingGx;
+      ping.homeGy = safePingGy;
+      ping.strollTarget = null;
+      ping.triggerReaction(emote, emoteColor, bounce: true);
+    }
+
+    final waypoints = _findWalkablePath(
+      mapComp,
+      controller.playerCol,
+      controller.playerRow,
+      safeFollowGx,
+      safeFollowGy,
+    );
+
+    // Walk smoothly at a casual pace (~5.4 tiles/sec) along every sidewalk
+    // waypoint so Ping leads ahead and the player walks naturally behind.
+    const double playerSpeed = 5.4;
+    const double pingSpeed = 5.8;
+    const double dtSec = 0.016;
+    const double playerStep = playerSpeed * dtSec;
+    const double pingStep = pingSpeed * dtSec;
+
+    for (int i = 0; i < waypoints.length; i++) {
+      final wp = waypoints[i];
+      final pingWp = (i + 2 < waypoints.length)
+          ? waypoints[i + 2]
+          : (safePingGx, safePingGy);
+
+      int guard = 0;
+      while (guard < 90) {
+        if (!isMounted ||
+            _isoMap != mapComp ||
+            _switchingMap ||
+            token != _cameraPanToken) {
+          return;
+        }
+        guard++;
+        final dx = wp.$1 - controller.playerCol;
+        final dy = wp.$2 - controller.playerRow;
+        final dist = math.sqrt(dx * dx + dy * dy);
+        if (ping != null) {
+          ping.stepTowardGrid(pingWp.$1, pingWp.$2, pingStep);
+        }
+        if (dist <= playerStep) {
+          if (!mapComp.blocked(wp.$1, wp.$2)) {
+            controller.playerCol = wp.$1;
+            controller.playerRow = wp.$2;
+          }
+          _syncPlayerInMap(dtSec);
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+          break;
+        }
+        final sx = (dx / dist) * playerStep;
+        final sy = (dy / dist) * playerStep;
+        if (!mapComp.blocked(
+          controller.playerCol + sx,
+          controller.playerRow + sy,
+        )) {
+          controller.playerCol += sx;
+          controller.playerRow += sy;
+        } else if (!mapComp.blocked(
+          controller.playerCol + sx,
+          controller.playerRow,
+        )) {
+          controller.playerCol += sx;
+        } else if (!mapComp.blocked(
+          controller.playerCol,
+          controller.playerRow + sy,
+        )) {
+          controller.playerRow += sy;
+        } else {
+          break;
+        }
+        _syncPlayerInMap(dtSec);
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
+    }
+
+    if (ping != null && isMounted && _isoMap == mapComp) {
+      await ping.walkToGrid(
+        safePingGx,
+        safePingGy,
+        timeout: const Duration(milliseconds: 600),
+      );
+      if (_player != null && isMounted && token == _cameraPanToken) {
+        ping.faceToward(_player!.position);
+        _player!.faceToward(ping.position);
+      }
+    }
+  }
+
+  /// Shakes the camera briefly for alarms, surges, or dramatic story beats.
+  Future<void> shakeCamera({
+    double intensity = 7.0,
+    Duration duration = const Duration(milliseconds: 360),
+    bool restoreFollow = true,
+  }) async {
+    if (!isMounted || _switchingMap) return;
+    final int token = ++_cameraPanToken;
+    camera.stop();
+    final Vector2 origin = camera.viewfinder.position.clone();
+    final int steps = math.max(1, duration.inMilliseconds ~/ 16);
+    final rng = math.Random();
+    for (int i = 0; i < steps; i++) {
+      if (!isMounted || _switchingMap || token != _cameraPanToken) return;
+      final double decay = 1.0 - (i / steps);
+      final double dx = (rng.nextDouble() * 2.0 - 1.0) * intensity * decay;
+      final double dy = (rng.nextDouble() * 2.0 - 1.0) * intensity * decay;
+      camera.viewfinder.position.setValues(origin.x + dx, origin.y + dy);
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+    }
+    if (!isMounted || _switchingMap || token != _cameraPanToken) return;
+    camera.viewfinder.position.setFrom(origin);
+    if (restoreFollow && _player != null) {
+      camera.follow(_player!, snap: true);
+    }
+  }
+
+  /// Moves `npcId` to a new scenario post (`gx`, `gy`) and updates their home
+  /// coordinate so they stay at the active story location instead of returning
+  /// to an old spot.
+  Future<void> repositionNpcToGrid(
+    String npcId,
+    double gx,
+    double gy, {
+    String? emote,
+    Color emoteColor = const Color(0xFF38BDF8),
+  }) async {
+    final mapComp = _isoMap;
+    final npc = _findNpcComponent(npcId);
+    if (mapComp == null || npc == null || !isMounted || _switchingMap) return;
+    final (safeGx, safeGy) = _nearestWalkableSpot(mapComp, gx, gy);
+    npc.homeGx = safeGx;
+    npc.homeGy = safeGy;
+    npc.strollTarget = null;
+    if (emote != null && emote.isNotEmpty) {
+      npc.triggerReaction(emote, emoteColor, bounce: true);
+    }
+    await npc.walkToGrid(safeGx, safeGy);
+  }
+
+  Future<void> _spawnDynamicIndoorNpc({
+    required IsoMapComponent mapComp,
+    required FlameSpriteRegistry registry,
+    required String npcId,
+    required double gx,
+    required double gy,
+  }) async {
+    final info = FlameSpriteRegistry.infoFor(npcId);
+    if (_findNpcComponent(info.id) != null) return;
+    final (safeGx, safeGy) = _nearestWalkableSpot(mapComp, gx, gy);
+    final anims = await registry.loadCharacterAnimations(info.id);
+    final spawn = IsoNpcSpawn(
+      rawId: info.id,
+      spriteId: info.id,
+      gx: safeGx,
+      gy: safeGy,
+      dir: 'SW',
+    );
+    final worldPos = mapComp.gridToWorld(safeGx, safeGy);
+    final prio = mapComp.priorityFor(safeGx, safeGy);
+    final marker = _QuestMarkerV3(
+      npcId: info.id,
+      baseY: worldPos.y - 68,
+      position: Vector2(worldPos.x, worldPos.y - 68),
+      priority: prio + 3,
+    );
+    final npcComp = _NpcV3Component(
+      npcId: info.id,
+      label: info.displayName,
+      animationsMap: anims,
+      initialState: IsoCharAnimState.idleSW,
+      mapRef: mapComp,
+      spawnRef: spawn,
+      marker: marker,
+      gx: safeGx,
+      gy: safeGy,
+      strollTarget: null,
+      position: worldPos,
+      priority: prio,
+    );
+    await mapComp.add(npcComp);
+    await mapComp.add(marker);
+    _mapScopedEntities.add(npcComp);
+    _mapScopedEntities.add(marker);
+  }
+
+  /// Repositions a room NPC after their lead completes so they step toward
+  /// the next scenario spot (rack/exit) instead of remaining frozen in place.
+  Future<void> repositionRoomNpcAfterLead(
+    String npcId, {
+    bool bossUnlocked = false,
+  }) async {
+    final mapComp = _isoMap;
+    if (mapComp == null || !isMounted || _switchingMap) return;
+    final npc = _findNpcComponent(npcId);
+    if (npc != null) {
+      final double targetGx =
+          (npc.homeGx + controller.playerCol) * 0.5;
+      final double targetGy =
+          (npc.homeGy + controller.playerRow) * 0.5;
+      await repositionNpcToGrid(
+        npcId,
+        targetGx,
+        targetGy,
+        emote: 'GG!',
+        emoteColor: const Color(0xFF22C55E),
+      );
+    }
+    if (bossUnlocked) {
+      final ping = _findNpcComponent('ping');
+      if (ping != null && isMounted && !_switchingMap) {
+        await repositionNpcToGrid(
+          'ping',
+          controller.playerCol + 0.9,
+          controller.playerRow - 0.8,
+          emote: '!',
+          emoteColor: const Color(0xFFFBBF24),
+        );
+      }
+    }
+  }
+
+  /// Walks `npcId` to a specific world coordinate (such as a guard booth or
+  /// desk), pauses briefly with a check emote, then walks back to the player.
+  Future<void> walkNpcCheckSpotAndReturn(
+    String npcId, {
+    required double targetGx,
+    required double targetGy,
+    String checkEmote = '?',
+    Color checkColor = const Color(0xFF38BDF8),
+    String returnEmote = '!',
+    Color returnColor = const Color(0xFF22C55E),
+  }) async {
+    final mapComp = _isoMap;
+    final npc = _findNpcComponent(npcId);
+    if (mapComp == null || npc == null || !isMounted || _switchingMap) return;
+    final (safeGx, safeGy) = _nearestWalkableSpot(mapComp, targetGx, targetGy);
+    npc.triggerReaction(checkEmote, checkColor, bounce: true);
+    await npc.walkToGrid(
+      safeGx,
+      safeGy,
+      timeout: const Duration(milliseconds: 1100),
+    );
+    if (!isMounted || _switchingMap) return;
+    await Future<void>.delayed(const Duration(milliseconds: 380));
+    if (!isMounted || _switchingMap) return;
+    await approachPlayerWithNpc(
+      npcId,
+      emote: returnEmote,
+      emoteColor: returnColor,
+    );
+  }
+
+  /// Walks `npcId` to the nearest non-wall equipment/desk prop in the room to
+  /// inspect it physically before stepping back to the player.
+  Future<void> walkNpcCheckNearestProp(String npcId) async {
+    final mapComp = _isoMap;
+    final npc = _findNpcComponent(npcId);
+    if (mapComp == null || npc == null || !isMounted || _switchingMap) return;
+    IsoObjectEntry? best;
+    double bestSq = double.infinity;
+    for (final obj in mapComp.objects) {
+      final n = obj.name.toLowerCase();
+      if (n.contains('wall') ||
+          n.contains('tree') ||
+          n.contains('pillar') ||
+          n.contains('door')) {
+        continue;
+      }
+      final dx = obj.centerGx - npc.gx;
+      final dy = obj.centerGy - npc.gy;
+      final sq = dx * dx + dy * dy;
+      if (sq < bestSq && sq > 0.2) {
+        bestSq = sq;
+        best = obj;
+      }
+    }
+    if (best == null) return;
+    await walkNpcCheckSpotAndReturn(
+      npcId,
+      targetGx: best.centerGx,
+      targetGy: best.centerGy + 0.9,
+      checkEmote: '?',
+      checkColor: const Color(0xFF38BDF8),
+      returnEmote: 'OK!',
+      returnColor: const Color(0xFF22C55E),
+    );
+  }
+
+  /// Walks an outdoor mentor (`marco`, `tonyo`, `cora`, etc.) into the active
+  /// building's entrance door after greeting the player, then removes their
+  /// outdoor sprite so they wait inside the target room.
+  Future<void> walkMentorIntoBuilding(String npcId, CampusZoneId zone) async {
+    final mapComp = _isoMap;
+    final id = npcId.toLowerCase();
+    final npc = _findNpcComponent(id);
+    if (mapComp == null || npc == null || !isMounted || _switchingMap) return;
+    IsoMapDoor? door;
+    for (final d in mapComp.doors) {
+      if (d.toFolder != null && controller.zoneForFolder(d.toFolder!) == zone) {
+        door = d;
+        break;
+      }
+    }
+    if (door != null) {
+      final (safeGx, safeGy) = _nearestWalkableSpot(
+        mapComp,
+        door.centerX,
+        door.centerY + 0.5,
+      );
+      npc.triggerReaction('!', HudPalette.amber, bounce: true);
+      await npc.walkToGrid(
+        safeGx,
+        safeGy,
+        timeout: const Duration(milliseconds: 1200),
+      );
+    }
+    if (!isMounted || _switchingMap || _isoMap != mapComp) return;
+    _removeDepartingNpc(npc);
+  }
+
+  /// Walks `npcId` out through the room's exit door and removes them cleanly.
+  Future<void> walkNpcOutRoomDoor(String npcId) async {
+    final mapComp = _isoMap;
+    final id = npcId.toLowerCase();
+    final npc = _findNpcComponent(id);
+    if (mapComp == null || npc == null || !isMounted || _switchingMap) return;
+    if (mapComp.doors.isNotEmpty) {
+      final exitDoor = mapComp.doors.first;
+      final (safeGx, safeGy) = _nearestWalkableSpot(
+        mapComp,
+        exitDoor.centerX,
+        exitDoor.centerY - 0.3,
+      );
+      await npc.walkToGrid(
+        safeGx,
+        safeGy,
+        timeout: const Duration(milliseconds: 1300),
+      );
+    }
+    if (!isMounted || _switchingMap || _isoMap != mapComp) return;
+    _removeDepartingNpc(npc);
+  }
+
+  void _removeDepartingNpc(_NpcV3Component npc) {
+    final marker = npc.marker;
+    _temporaryMentors.remove(npc.npcId);
+    _mapScopedEntities.remove(npc);
+    npc.removeFromParent();
+    if (marker != null) {
+      _mapScopedEntities.remove(marker);
+      marker.removeFromParent();
+    }
+    controller.unregisterNpcInteraction(npc.spawnRef);
+  }
+
   /// Alerts `npcId`, walks them over to the player, and turns both face-to-face.
   Future<void> approachPlayerWithNpc(
     String npcId, {
@@ -779,8 +1496,13 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     final dy = npc.gy - controller.playerRow;
     final dist = math.sqrt(dx * dx + dy * dy);
     if (dist > 1.55) {
-      final stopGx = controller.playerCol + (dx / dist) * 1.35;
-      final stopGy = controller.playerRow + (dy / dist) * 1.35;
+      final rawStopGx = controller.playerCol + (dx / dist) * 1.35;
+      final rawStopGy = controller.playerRow + (dy / dist) * 1.35;
+      final (stopGx, stopGy) = _nearestWalkableSpot(
+        _isoMap!,
+        rawStopGx,
+        rawStopGy,
+      );
       await npc.walkToGrid(stopGx, stopGy);
     }
     if (_player != null) {
@@ -1136,9 +1858,9 @@ class _NpcV3Component extends SpriteAnimationGroupComponent<IsoCharAnimState> {
   final IsoMapComponent mapRef;
   final IsoNpcSpawn spawnRef;
   final _QuestMarkerV3? marker;
-  final double homeGx;
-  final double homeGy;
-  final (double, double)? strollTarget;
+  double homeGx;
+  double homeGy;
+  (double, double)? strollTarget;
   final IsoCharAnimState homeIdleState;
   double gx;
   double gy;
@@ -1237,6 +1959,49 @@ class _NpcV3Component extends SpriteAnimationGroupComponent<IsoCharAnimState> {
     _reactionSec = 0.75;
   }
 
+  /// Steps this NPC smoothly toward (`targetGx`, `targetGy`) by at most
+  /// `maxStep` grid units while respecting map solids and updating walk anim.
+  void stepTowardGrid(double targetGx, double targetGy, double maxStep) {
+    final dGx = targetGx - gx;
+    final dGy = targetGy - gy;
+    final dist = math.sqrt(dGx * dGx + dGy * dGy);
+    if (dist <= 0.05) {
+      current = _animStateForFacing(
+        _facingFromWorldDelta(dGx - dGy, (dGx + dGy) * 0.5),
+        walking: false,
+      );
+      return;
+    }
+    final step = math.min(dist, maxStep);
+    final double stepX = (dGx / dist) * step;
+    final double stepY = (dGy / dist) * step;
+    bool moved = false;
+    if (!mapRef.blocked(gx + stepX, gy + stepY)) {
+      gx += stepX;
+      gy += stepY;
+      moved = true;
+    } else if (!mapRef.blocked(gx + stepX, gy)) {
+      gx += stepX;
+      moved = true;
+    } else if (!mapRef.blocked(gx, gy + stepY)) {
+      gy += stepY;
+      moved = true;
+    }
+    if (moved) {
+      spawnRef.gx = gx;
+      spawnRef.gy = gy;
+      final worldPos = mapRef.gridToWorld(gx, gy);
+      position.setFrom(worldPos);
+      _baseY = worldPos.y;
+      priority = mapRef.priorityFor(gx, gy);
+      marker?.syncTo(worldPos, priority + 3);
+      current = _animStateForFacing(
+        _facingFromWorldDelta(dGx - dGy, (dGx + dGy) * 0.5),
+        walking: true,
+      );
+    }
+  }
+
   Future<void> walkToGrid(
     double targetGx,
     double targetGy, {
@@ -1310,22 +2075,42 @@ class _NpcV3Component extends SpriteAnimationGroupComponent<IsoCharAnimState> {
                   )
                 : current);
         _walkEndState = facing;
-        _finishWalk(snapToTarget: true);
+        _finishWalk(snapToTarget: !mapRef.blocked(tGx, tGy));
       } else {
         final step = math.min(dist, maxStep);
-        gx += (dGx / dist) * step;
-        gy += (dGy / dist) * step;
-        spawnRef.gx = gx;
-        spawnRef.gy = gy;
-        final worldPos = mapRef.gridToWorld(gx, gy);
-        position.setFrom(worldPos);
-        _baseY = worldPos.y;
-        priority = mapRef.priorityFor(gx, gy);
-        marker?.syncTo(worldPos, priority + 3);
-        current = _animStateForFacing(
-          _facingFromWorldDelta(dGx - dGy, (dGx + dGy) * 0.5),
-          walking: true,
-        );
+        final double stepX = (dGx / dist) * step;
+        final double stepY = (dGy / dist) * step;
+        bool moved = false;
+        if (!mapRef.blocked(gx + stepX, gy + stepY)) {
+          gx += stepX;
+          gy += stepY;
+          moved = true;
+        } else if (!mapRef.blocked(gx + stepX, gy)) {
+          gx += stepX;
+          moved = true;
+        } else if (!mapRef.blocked(gx, gy + stepY)) {
+          gy += stepY;
+          moved = true;
+        }
+        if (!moved) {
+          _walkEndState = _animStateForFacing(
+            _facingFromWorldDelta(dGx - dGy, (dGx + dGy) * 0.5),
+            walking: false,
+          );
+          _finishWalk(snapToTarget: false);
+        } else {
+          spawnRef.gx = gx;
+          spawnRef.gy = gy;
+          final worldPos = mapRef.gridToWorld(gx, gy);
+          position.setFrom(worldPos);
+          _baseY = worldPos.y;
+          priority = mapRef.priorityFor(gx, gy);
+          marker?.syncTo(worldPos, priority + 3);
+          current = _animStateForFacing(
+            _facingFromWorldDelta(dGx - dGy, (dGx + dGy) * 0.5),
+            walking: true,
+          );
+        }
       }
     }
     if (_reactionSec > 0) {
@@ -1524,6 +2309,7 @@ class _QuestMarkerV3 extends PositionComponent {
       QuestMarkerKind.mainAccept => ('!', HudPalette.blue),
       QuestMarkerKind.mainTurnIn => ('?', HudPalette.blue),
       QuestMarkerKind.sideQuest => ('!', const Color(0xFF38E8FF)),
+      QuestMarkerKind.roomLead => ('!', const Color(0xFFFACC15)),
       QuestMarkerKind.none => ('', const Color(0xFF000000)),
     };
     final rrect = RRect.fromRectAndRadius(
@@ -1600,4 +2386,56 @@ TextPainter _buildTag(String text, Color color) {
     ),
     textDirection: TextDirection.ltr,
   )..layout();
+}
+
+class _RackFaultBeaconComponent extends PositionComponent {
+  _RackFaultBeaconComponent({
+    required this.isRepaired,
+    required super.position,
+    required super.priority,
+  });
+
+  final bool Function() isRepaired;
+  double _phase = 0.0;
+  TextPainter? _faultTag;
+  TextPainter? _onlineTag;
+  final Paint _ringPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.8;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _phase = (_phase + dt * 3.2) % (math.pi * 2);
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final bool ok = isRepaired();
+    final Color accent = ok ? const Color(0xFF22C55E) : const Color(0xFFF97316);
+    final double pulse = 0.5 + 0.5 * math.sin(_phase);
+    final double bobY = -3.0 * pulse;
+
+    _ringPaint.color = accent.withValues(alpha: 0.35 + 0.45 * pulse);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: const Offset(0, 26),
+        width: 34 + 8 * pulse,
+        height: 14 + 4 * pulse,
+      ),
+      _ringPaint,
+    );
+
+    final tag = ok
+        ? (_onlineTag ??= _buildTag('RACK ONLINE', accent))
+        : (_faultTag ??= _buildTag('FAULT · NULL-0', accent));
+    tag.paint(canvas, Offset(-tag.width / 2, -tag.height / 2 + bobY));
+  }
+
+  @override
+  void onRemove() {
+    _faultTag?.dispose();
+    _onlineTag?.dispose();
+    super.onRemove();
+  }
 }

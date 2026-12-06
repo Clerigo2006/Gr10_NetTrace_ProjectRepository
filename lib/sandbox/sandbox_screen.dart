@@ -1,3 +1,4 @@
+import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/sandbox/cisco_canvas_painter.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
@@ -240,7 +241,11 @@ class _SandboxScreenState extends State<SandboxScreen>
             setState(() => _statusBanner = 'PDU cancelled.');
             return;
           }
-          final summary = _topology.sendSimplePdu(srcId, device.id);
+          var delivered = false;
+          final summary = _topology.sendSimplePdu(srcId, device.id,
+            onSuccessfulPing: (_) => delivered = true,
+          );
+          GameSfx.playPacketResult(delivered);
           setState(() => _statusBanner = summary);
         }
         break;
@@ -282,6 +287,9 @@ class _SandboxScreenState extends State<SandboxScreen>
             portAName: srcPort,
             portBName: dstPort,
           );
+          final fault = err == null ? _topology.linkFaultTag(_topology.links.last) : null;
+          (err != null || fault == 'NEED XVR' || fault == 'NEED STR'
+              ? GameSfx.retry : GameSfx.cable).play();
           setState(() {
             _statusBanner = err ??
                 (_topology.eventLog.isNotEmpty
@@ -584,6 +592,7 @@ class _SandboxScreenState extends State<SandboxScreen>
         behavior: HitTestBehavior.opaque,
         onTap: () {
           _topology.removeLink(link.id);
+          GameSfx.unplug.play();
           setState(() => _statusBanner = 'Removed cable.');
         },
         child: Container(

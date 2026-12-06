@@ -128,8 +128,9 @@ class IosCliEngine {
   static void executeIos(
     SandboxTopology topology,
     NetworkDevice device,
-    String rawLine,
-  ) {
+    String rawLine, {
+    void Function(bool)? onPingResult,
+  }) {
     final prompt = promptFor(device);
     final line = rawLine.trim();
     device.iosLog.add('$prompt $line');
@@ -151,17 +152,17 @@ class IosCliEngine {
         device.cliMode != IosCliMode.privExec &&
         line.toLowerCase().startsWith('do ')) {
       final subCmd = line.substring(3).trim();
-      _runExecCommand(topology, device, subCmd, privileged: true);
+      _runExecCommand(topology, device, subCmd, privileged: true, onPingResult: onPingResult);
       topology.notifyConfigChanged();
       return;
     }
 
     switch (device.cliMode) {
       case IosCliMode.userExec:
-        _handleUserExec(topology, device, line);
+        _handleUserExec(topology, device, line, onPingResult);
         break;
       case IosCliMode.privExec:
-        _runExecCommand(topology, device, line, privileged: true);
+        _runExecCommand(topology, device, line, privileged: true, onPingResult: onPingResult);
         break;
       case IosCliMode.globalConfig:
         _handleGlobalConfig(topology, device, line);
@@ -190,6 +191,7 @@ class IosCliEngine {
     SandboxTopology topology,
     NetworkDevice device,
     String line,
+    void Function(bool)? onPingResult,
   ) {
     final lower = line.toLowerCase();
     if (lower == '?' || lower == 'help') {
@@ -206,7 +208,7 @@ class IosCliEngine {
       device.cliMode = IosCliMode.privExec;
       return;
     }
-    _runExecCommand(topology, device, line, privileged: false);
+    _runExecCommand(topology, device, line, privileged: false, onPingResult: onPingResult);
   }
 
   static void _runExecCommand(
@@ -214,6 +216,7 @@ class IosCliEngine {
     NetworkDevice device,
     String line, {
     required bool privileged,
+    void Function(bool)? onPingResult,
   }) {
     final tokens = line.split(RegExp(r'\s+'));
     final cmd = tokens[0].toLowerCase();
@@ -270,6 +273,7 @@ class IosCliEngine {
 
     if (cmd == 'ping') {
       if (tokens.length < 2) {
+        onPingResult?.call(false);
         device.iosLog.add('% Incomplete command. Usage: ping <ip>');
         return;
       }
@@ -279,6 +283,7 @@ class IosCliEngine {
         targetIp: target,
         animate: true,
       );
+      onPingResult?.call(res.success);
       device.iosLog.add('Type escape sequence to abort.');
       device.iosLog.add('Sending 5, 100-byte ICMP Echos to $target, timeout is 2 seconds:');
       device.iosLog.add(res.success ? '!!!!!' : '.....');
@@ -1232,6 +1237,7 @@ class IosCliEngine {
     NetworkDevice host,
     String rawLine, {
     void Function(String targetIp)? onSuccessfulPing,
+    void Function(bool)? onPingResult,
   }
   ) {
     final line = rawLine.trim();
@@ -1353,6 +1359,7 @@ class IosCliEngine {
 
     if (cmd == 'ping') {
       if (tokens.length < 2) {
+        onPingResult?.call(false);
         host.consoleOutput.add('Usage: ping <ip_or_domain>');
         topology.notifyConfigChanged();
         return;
@@ -1360,6 +1367,7 @@ class IosCliEngine {
       final targetArg = tokens[1];
       final dnsRes = topology.resolveDomain(host.id, targetArg);
       if (!dnsRes.success || dnsRes.resolvedIp == null) {
+        onPingResult?.call(false);
         host.consoleOutput.add(dnsRes.message);
         topology.notifyConfigChanged();
         return;
@@ -1373,6 +1381,7 @@ class IosCliEngine {
         animate: true,
         protocol: 'ICMP',
       );
+      onPingResult?.call(trace.success);
       if (trace.success) onSuccessfulPing?.call(resolvedIp);
       for (int i = 0; i < 4; i++) {
         host.consoleOutput.add('  ${trace.message}');

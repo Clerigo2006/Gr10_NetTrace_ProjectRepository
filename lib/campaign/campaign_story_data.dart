@@ -453,39 +453,39 @@ class CampaignStoryData {
 
   static const CutsceneSpec cutsceneOpening = CutsceneSpec(
     id: 'opening',
-    header: 'DAWN AFTER THE SQUALL',
+    header: 'OPERATION BLACKOUT: 6:05 AM',
     frames: [
       CutsceneFrame(
-        title: '5:45 AM OVER ILIGAN BAY',
+        title: 'THE 5:45 AM COVER-UP',
         sceneKey: 'storm_bay',
-        speakerName: 'OROQUIETA WEATHER LOG',
+        speakerName: 'OROQUIETA NOC LOG',
         portraitAsset: 'assets/images/portraits/marco.png',
         caption:
-            'Before sunrise over Iligan Bay, a fierce squall tore across Oroquieta City Campus and flooded the underground fiber ducts.',
+            'A squall rattled Iligan Bay at 5:45 AM, flickering campus power. Seconds later, someone used the blackout to lock down all six buildings.',
       ),
       CutsceneFrame(
-        title: 'THE PHANTOM SIGNAL',
+        title: 'THE PHANTOM PACKET: NULL-0',
         sceneKey: 'dark_racks',
-        speakerName: 'NOC STATUS MONITOR',
+        speakerName: 'PING (SCANNER COLLAR)',
         portraitAsset: 'assets/images/portraits/ping.png',
         caption:
-            'When backup power kicked in, an unknown MAC address (000c.2999.bad1) spiked across the core, plunging all six buildings into silence.',
+            'The switch logs show changes signed "NULL-0". Student tech Kenji Tanaka’s ID appears in the same records. Enrollment opens at 8:00 AM.',
       ),
       CutsceneFrame(
-        title: '6:05 AM CALL TO ACTION',
+        title: 'YOUR MISSION ON CAMPUS',
         sceneKey: 'morning_shuttle',
         speakerName: 'ENGR. MARCO DELA CRUZ',
         portraitAsset: 'assets/images/portraits/marco.png',
         caption:
-            'Two hours left before Enrollment Week! You are our newest IT Intern. Earn all six department wing badges, track that phantom signal, and bring the campus back online.',
+            'You are our new IT intern. Each building has two chapters. Follow three leads per chapter, then repair the rack. Bring all six buildings online and find the source of NULL-0.',
       ),
       CutsceneFrame(
-        title: 'WHITE ROOM PRACTICE',
+        title: 'VR PACKET SANDBOX',
         sceneKey: whiteRoomScene,
         speakerName: 'PING (CAMPUS CAT)',
         portraitAsset: 'assets/images/portraits/ping.png',
         caption:
-            'You can practice movement and set up a network with me in the White Room.',
+            'Want a 60-second warm-up? Wire one test rack with me in the White Room, or skip straight to the Main Gate.',
       ),
     ],
   );
@@ -495,9 +495,10 @@ class CampaignStoryData {
   static const whiteRoomOffer = [
     DialoguePage(
       speakerName: 'PING (CAMPUS CAT)',
-      speakerRole: 'WHITE ROOM TUTORIAL',
+      speakerRole: 'VR PACKET SANDBOX',
       portraitAsset: 'assets/images/portraits/ping.png',
-      text: 'Practice with me in the White Room or head to the Main Gate to meet Kuya Gil.',
+      text:
+          'Practice wiring a live rack with me here first, or jump straight to Kuya Gil at the Main Gate.',
       choices: [
         DialogueChoice(label: 'Enter Tutorial'),
         DialogueChoice(label: skipWhiteRoomChoice),
@@ -507,103 +508,185 @@ class CampaignStoryData {
 
   static const CutsceneSpec cutsceneAct1Clear = CutsceneSpec(
     id: 'act1_clear',
-    header: 'COLD-CHAIN ALARM',
+    header: 'ACT I CLEAR · NULL-0 MOVES WEST',
     frames: [
       CutsceneFrame(
-        title: 'FIRST LIGHT RESTORED',
+        title: 'BSIT WING BACK ONLINE',
         sceneKey: 'dark_racks',
         speakerName: 'ENGR. MARCO DELA CRUZ',
         portraitAsset: 'assets/images/portraits/marco.png',
         caption:
-            'BSIT-Server answers at 192.168.10.2! Wait, what is that red alert flashing across the plaza from BFPT?',
+            'BSIT-Server answers again. The gateway log shows another change signed NULL-0. Compare it with the logs from the next building.',
       ),
       CutsceneFrame(
-        title: 'COLD STORAGE COUNTDOWN',
+        title: 'BFPT COLD-CHAIN SABOTAGE',
         sceneKey: 'bfpt_alarm',
         speakerName: 'PROF. LIZA MAGSAYSAY',
         portraitAsset: 'assets/images/portraits/liza.png',
         caption:
-            'The storm drowned our riser uplink and someone shut down our sensor port! Rush west to BFPT with Mang Tonyo before chiller samples spoil!',
+            'Freezer alarms just tripped in BFPT! Someone broke our /26 sensor mask and forced half-duplex collisions. Meet Mang Tonyo west of the plaza!',
       ),
     ],
   );
 
   static const CutsceneSpec cutsceneAct3Clear = CutsceneSpec(
     id: 'act3_clear',
-    header: 'HALFWAY SUNRISE',
+    header: 'ACT III CLEAR · ENROLLMENT CRUSH',
     frames: [
       CutsceneFrame(
-        title: 'NETWORKING 1 CONQUERED',
+        title: 'THE BADGE RECORDS DISAGREE',
         sceneKey: 'gate_crowd',
         speakerName: 'MA\'AM ROWENA PASCUAL',
         portraitAsset: 'assets/images/portraits/rowena.png',
         caption:
-            'You crushed the rogue DHCP offer, raised BTLED-R2 from burnt metal, and secured Day 3 with SSH! Half the campus shines bright.',
+            'We restored BTLED’s roof link and secured SSH. The workshop log shows Kenji’s badge at the same time Kuya Gil checked him in at the Registrar. We need to trace the changes to a device.',
       ),
       CutsceneFrame(
-        title: 'THE ENROLLMENT SURGE',
+        title: 'REGISTRAR GRADE VAULT LOCKED',
         sceneKey: 'gate_crowd',
         speakerName: 'ATE CORA VILLANUEVA',
         portraitAsset: 'assets/images/portraits/cora.png',
         caption:
-            'Hundreds of students just flooded the Registrar doors! Something bridged their kiosks into staff records. Hurry east before queues collapse!',
+            'Students are lining up before enrollment opens. NULL-0 moved their kiosks into staff VLAN 20 and disrupted DHCP. Meet me at the Registrar.',
       ),
     ],
   );
 
   static const CutsceneSpec cutsceneAct5Clear = CutsceneSpec(
     id: 'act5_clear',
-    header: 'SHADOWS ON THE CORKBOARD',
+    header: 'ACT V CLEAR · ALL LEADS CONVERGE',
     frames: [
       CutsceneFrame(
-        title: 'EDGE FIREWALL HELD',
+        title: 'OSPF & ACL SHIELDS UP',
         sceneKey: 'corkboard_threads',
         speakerName: 'DR. ALFONSO REYES',
         portraitAsset: 'assets/images/portraits/alfonso.png',
         caption:
-            'OSPF converged, ACL 1 blocked the hijack, and Admin NAT routes to the ISP! Now look at the red strings Kuya Gil pinned to the board.',
+            'OSPF Area 0 converged and Admin NAT is live! Kuya Gil pinned every NULL-0 packet trace onto one corkboard.',
       ),
       CutsceneFrame(
-        title: 'THE TRAIL ENDS IN FACULTY',
+        title: 'THE TRAIL LEADS TO SECURITY OPS',
         sceneKey: 'corkboard_threads',
         speakerName: 'KUYA GIL',
         portraitAsset: 'assets/images/portraits/gil.png',
         caption:
-            'Every ghost MAC flap, fake DHCP offer, open Wi-Fi beacon, and poisoned route shares OUI 000c.29. The source hides inside Instructor Security Ops!',
+            'The DHCP and route logs point toward Security Ops. Check the switch port and the device logs there to confirm the source.',
       ),
     ],
   );
 
   static const CutsceneSpec cutsceneEnding = CutsceneSpec(
     id: 'ending',
-    header: 'OROQUIETA CAMPUS ONLINE',
+    header: 'CASE CLOSED · CAMPUS ONLINE',
     frames: [
       CutsceneFrame(
-        title: 'PHANTOM SIGNAL SILENCED',
+        title: 'NULL-0 UNPLUGGED',
         sceneKey: 'corkboard_threads',
         speakerName: 'PROF. ISIDRO NAVARRO',
         portraitAsset: 'assets/images/portraits/isidro.png',
         caption:
-            'You tracked down the rogue Capstone test rig in Security Ops, pulled Fa0/8 offline, and locked Faculty-SW1 with sticky port security!',
+            'You isolated the hidden Capstone bot box on Fa0/8, locked Faculty-SW1 with sticky port security, and stopped NULL-0 cold!',
       ),
       CutsceneFrame(
-        title: 'CHAMPION OF THE CAMPUS',
+        title: 'ALL SIX WINGS ONLINE',
         sceneKey: 'campus_online',
         speakerName: 'ENGR. MARCO DELA CRUZ',
         portraitAsset: 'assets/images/portraits/marco.png',
         caption:
-            'Six wings, twelve badges, zero dropped packets! Enrollment Week opens on schedule because you built every layer from raw copper to OSPF and NAT.',
+            'Enrollment Week opens on time with zero dropped packets! Every wing runs on topologies, VLANs, OSPF, and ACLs you built yourself.',
       ),
       CutsceneFrame(
-        title: 'NETTRACE CAMPUS ENGINEER',
+        title: 'LEAD CAMPUS ENGINEER',
         sceneKey: 'campus_online',
         speakerName: 'PING (CAMPUS CAT)',
         portraitAsset: 'assets/images/portraits/ping.png',
         caption:
-            'Mrrrow! From total blackout to Grand Campus Engineer! Keep roaming all 48 rooms, finish every Field Lab, or test wild topologies in Sandbox Mode!',
+            'Mrrrow! Case closed! Keep exploring all rooms, replay Field Labs anytime, or test custom networks in Sandbox Mode.',
       ),
     ],
   );
+
+  static List<DialoguePage> buildingUnlockDialogue(
+    int chapterIndex, {
+    String playerName = 'BSIT Intern',
+  }) {
+    final (String title, String discovery, String followUp) = switch (
+      chapterIndex
+    ) {
+      2 => (
+        'BFPT WING · COLD-CHAIN ALARM',
+        'BFPT is unlocked. The freezer sensors lost their network link during the blackout, and the same unknown device label appeared in the BSIT rack log.',
+        'A damaged uplink can stop sensor reports, but it cannot explain the same device label in two wings. Keep both records. We need the rack logs before we name a suspect.',
+      ),
+      4 => (
+        'BTLED WING · ROOFTOP LINK',
+        'BTLED is unlocked. Someone replaced a damaged router, then left an IPv6 route pointing nowhere. Kenji’s badge appears in the access log, though his own ticket says the workshop door stayed locked.',
+        'The badge record and Kenji’s report disagree. Save both. A timestamp can show whether someone copied his access or changed the log.',
+      ),
+      6 => (
+        'REGISTRAR · ENROLLMENT QUEUE',
+        'The Registrar is unlocked. Student kiosks landed in the staff VLAN, and enrollment requests stopped reaching the grade server. The change log has no matching technician sign-in.',
+        'A VLAN mistake can send traffic to the wrong group, but the missing sign-in matters too. We should compare switch logs with the kiosk leases before we restore access.',
+      ),
+      8 => (
+        'ADMIN WING · ROGUE WI-FI',
+        'Admin is open. I found an access point with the same hardware prefix as the earlier rack traces. A route in the Mailroom points toward the Instructor wing.',
+        'The matching prefix links the clues, but it does not prove who placed the access point. Trace the route and preserve the wireless log before anyone powers it down.',
+      ),
+      10 => (
+        'INSTRUCTOR WING · FINAL LEAD',
+        'The Instructor wing is open. The route and access-point records lead to Security Operations. Check the device logs against the badge records there.',
+        'We will check the device, the port, and the timestamps. Give Kenji the same chance to explain the evidence as anyone else.',
+      ),
+      _ => ('', '', ''),
+    };
+    if (title.isEmpty) return const [];
+    final cleanPlayerName = playerName.trim().isEmpty
+        ? 'BSIT Intern'
+        : playerName.trim();
+
+    return [
+      DialoguePage(
+        speakerName: 'PING (CAMPUS CAT)',
+        speakerRole: title,
+        portraitAsset: 'assets/images/portraits/ping.png',
+        text: discovery,
+        choices: [
+          DialogueChoice(
+            label: 'Ask Ping what the evidence means.',
+            isQuestion: true,
+            advancesAfter: false,
+            responsePages: [
+              DialoguePage(
+                speakerName: 'PING (CAMPUS CAT)',
+                speakerRole: 'EVIDENCE CHECK',
+                portraitAsset: 'assets/images/portraits/ping.png',
+                text: followUp,
+              ),
+            ],
+          ),
+          DialogueChoice(
+            label: 'Let’s check the new wing.',
+            advancesAfter: true,
+            responsePages: [
+              DialoguePage(
+                speakerName: cleanPlayerName.toUpperCase(),
+                speakerRole: 'FIELD TECH',
+                portraitAsset: 'assets/images/portraits/player.png',
+                text: 'I’ll follow the evidence and hear the team out.',
+              ),
+              const DialoguePage(
+                speakerName: 'PING (CAMPUS CAT)',
+                speakerRole: 'FIELD GUIDE',
+                portraitAsset: 'assets/images/portraits/ping.png',
+                text: 'Good. I’ll mark the route. Let’s find the next log.',
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
+  }
 
   static List<DialoguePage> whiteRoomPingDialogue(WhiteRoomStep step) {
     final text = switch (step) {
@@ -639,7 +722,7 @@ class CampaignStoryData {
         speakerRole: 'CAMPUS SECURITY · OROQUIETA MAIN GATE',
         portraitAsset: 'assets/images/portraits/gil.png',
         text:
-            'Hold on! Who are you? Last night\'s storm knocked out our campus network, and zero computers can talk to each other.',
+            'Hold up! Who are you? All six campus wings just locked down right after the 5:45 AM power blink, and nobody can sign in.',
         choices: [
           DialogueChoice(
             label: 'What happened to the campus?',
@@ -650,14 +733,14 @@ class CampaignStoryData {
                 speakerName: upperName,
                 speakerRole: 'BSIT INTERN',
                 portraitAsset: 'assets/images/portraits/player.png',
-                text: 'What happened to the campus during the storm?',
+                text: 'Wait—was this just the storm, or something else?',
               ),
               const DialoguePage(
                 speakerName: 'KUYA GIL',
-                speakerRole: 'CAMPUS SECURITY · STORM REPORT',
+                speakerRole: 'CAMPUS SECURITY · INCIDENT LOG',
                 portraitAsset: 'assets/images/portraits/gil.png',
                 text:
-                    'Typhoon gusts off Iligan Bay tripped power breakers and flooded cable pipes across all six campus buildings!',
+                    'After the storm, I found switch changes signed "NULL-0". The alert log lists Kenji’s ID. We need the device records to know who made the changes.',
               ),
             ],
           ),
@@ -671,14 +754,14 @@ class CampaignStoryData {
                 speakerRole: 'BSIT INTERN',
                 portraitAsset: 'assets/images/portraits/player.png',
                 text:
-                    'I am $cleanName, the new BSIT Intern. Engr. Marco called me in to help restore the campus network!',
+                    'I am $cleanName, the new BSIT Intern. Engr. Marco called me in to trace NULL-0 and bring the buildings back online.',
               ),
               const DialoguePage(
                 speakerName: 'KUYA GIL',
-                speakerRole: 'CAMPUS SECURITY · GATE LOG',
+                speakerRole: 'CAMPUS SECURITY · CLEARANCE GRANTED',
                 portraitAsset: 'assets/images/portraits/gil.png',
                 text:
-                    'Your name is on my gate log! No stress if networking is new to you. A campus network works like city roads, room numbers, and mail carriers. Head north past the plaza to meet Engr. Marco outside the BSIT Building.',
+                    'Good, I have your name on the log. Head north to the BSIT Building and meet Engr. Marco. In each chapter, follow three leads before you repair the rack.',
               ),
             ],
           ),
@@ -686,10 +769,10 @@ class CampaignStoryData {
       ),
       DialoguePage(
         speakerName: 'KUYA GIL',
-        speakerRole: 'CAMPUS WAYFINDING',
+        speakerRole: 'YOUR PARTNER: PING',
         portraitAsset: 'assets/images/portraits/gil.png',
         text:
-            'Ping will show you the campus and guide you to Engr. Marco. Follow the blue arrows along the main walkway. You can hide the guided route in Settings.',
+            'Follow the blue arrows north. Ping, our NOC cat with the packet-scanner collar, is waiting up the walkway if you ever get stuck.',
         choices: [
           DialogueChoice(
             label: 'Who is Ping?',
@@ -700,14 +783,14 @@ class CampaignStoryData {
                 speakerName: upperName,
                 speakerRole: 'BSIT INTERN',
                 portraitAsset: 'assets/images/portraits/player.png',
-                text: 'Wait, a cat can help with campus networking?',
+                text: 'A cat wears a packet scanner?',
               ),
               const DialoguePage(
                 speakerName: 'KUYA GIL',
                 speakerRole: 'CAMPUS WAYFINDING · PING',
                 portraitAsset: 'assets/images/portraits/gil.png',
                 text:
-                    'Yep! Ping patrols the main outdoor walkway north of the gate. Walk over and ask Ping where to go next or what any networking term means in plain words.',
+                    'Ask Ping for directions, a networking explanation, or a recap of the clues.',
               ),
             ],
           ),
@@ -721,7 +804,7 @@ class CampaignStoryData {
                 speakerRole: 'BSIT INTERN',
                 portraitAsset: 'assets/images/portraits/player.png',
                 text:
-                    'Got it, Kuya Gil! Heading north to the BSIT Building now.',
+                    'On it! Heading north to meet Engr. Marco at the BSIT Building.',
               ),
             ],
           ),
@@ -919,40 +1002,41 @@ class CampaignStoryData {
       roomId: 'it_help_desk',
       title: 'HELP DESK LOBBY',
       npcId: 'bea',
-      lessonTopic: 'Network Fundamentals & Outage Triage',
-      studySummary: 'Hosts send and receive traffic; switches connect LAN ports; routers link separate subnets.',
+      lessonTopic: 'Trace Dead Help Desk Tickets',
+      studySummary: 'Switches link PCs and Servers inside one room (LAN); Routers connect separate wings.',
       dialoguePages: [
         DialoguePage(
           speakerName: 'ATE BEA',
-          speakerRole: 'IT HELP-DESK · LESSON 1/3',
+          speakerRole: 'IT HELP DESK · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/bea.png',
           text:
-              'Morning! Our campus network went dark after last night\'s storm, and every building is calling my desk. Let\'s start from zero: a computer network is just devices sharing data over cables or Wi-Fi.',
+              'Thank goodness! My Help Desk screen froze mid-enrollment, and students cannot reach BSIT-Server at all. Ping\'s collar says the signal dies right inside this wing!',
         ),
         DialoguePage(
           speakerName: 'ATE BEA',
-          speakerRole: 'THEORY · 3 BASIC DEVICES',
+          speakerRole: 'PING SCANNER · DEVICE ROLES',
           portraitAsset: 'assets/images/portraits/bea.png',
           text:
-              'Every network uses 3 main roles. A Host (PC or Server) is the person writing or reading a letter. A Switch is the classroom mail sorter connecting everyone in the same room (LAN). A Router is the post office sending mail between different buildings (WAN/subnets).',
+              'Look at the scanner: our Hosts (PCs & Server) have power, so the missing link is the box joining them inside this room. Let\'s check which box carries local LAN traffic.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · DEVICE ROLES',
-            title: 'HOW CAMPUS DEVICES WORK TOGETHER',
+            badge: 'PING SCANNER · ROOM TRACE',
+            title: 'WHO DOES WHAT IN BSIT',
+            visualKind: DialogueVisualKind.topology,
             rows: [
-              DialogueExampleRow(tag: 'HOST (PC/SERVER)', detail: 'Starts or answers requests (like a student PC or web server)', accentHex: 0xFF38BDF8),
-              DialogueExampleRow(tag: 'SWITCH (L2)', detail: 'Connects devices inside ONE room/LAN using hardware IDs (MAC)', accentHex: 0xFF34D399),
-              DialogueExampleRow(tag: 'ROUTER (L3)', detail: 'Connects DIFFERENT networks together using IP addresses', accentHex: 0xFFFBBF24),
+              DialogueExampleRow(tag: 'HOST (PC/SERVER)', detail: 'Starts or answers requests (student PC or BSIT-Server)', accentHex: 0xFF38BDF8),
+              DialogueExampleRow(tag: 'SWITCH (L2)', detail: 'Joins devices inside ONE room using hardware MAC IDs', accentHex: 0xFF34D399),
+              DialogueExampleRow(tag: 'ROUTER (L3)', detail: 'Connects DIFFERENT buildings together using IP addresses', accentHex: 0xFFFBBF24),
             ],
-            footer: 'Grab spare cables from supply cabinets inside BSIT rooms.',
+            footer: 'Tip: Grab spare cables from supply cabinets inside BSIT.',
           ),
         ),
         DialoguePage(
           speakerName: 'ATE BEA',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/bea.png',
           text:
-              'Before you head to Computer Lab 1: which device connects multiple PCs and a Server inside the same local room (LAN)?',
+              'Make the call: which box do we plug multiple lab PCs and BSIT-Server into so they talk inside this same room?',
           choices: [
             DialogueChoice(
               label: 'A Router, because every PC needs a WAN port.',
@@ -961,10 +1045,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ATE BEA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/bea.png',
                   text:
-                      'Not quite! Routers separate different networks and only have a few ports. Inside one local room (LAN), we plug everyone into a multi-port Switch so they can talk directly.',
+                      'Not quite! Routers connect different buildings and only have a few ports. Inside one room, everyone plugs into a multi-port Switch.',
                 ),
               ],
             ),
@@ -975,10 +1059,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ATE BEA',
-                  speakerRole: 'LESSON 1/3 PASSED',
+                  speakerRole: 'LEAD 1/3 CLEARED',
                   portraitAsset: 'assets/images/portraits/bea.png',
                   text:
-                      'Exactly right! Next door in Computer Lab 1 (Lesson 2/3), Kuya Dodong will show you how to physically wire those devices.',
+                      'Right. Kuya Dodong found the wrong cable on PC-1. Meet him in Computer Lab 1 to inspect it.',
                 ),
               ],
             ),
@@ -989,10 +1073,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ATE BEA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/bea.png',
                   text:
-                      'Nope! A Server is just an End Host that stores websites or files. It does not connect other PCs together—it plugs into a Switch just like a PC does.',
+                      'Nope! A Server stores websites or files—it plugs into a Switch just like a normal PC.',
                 ),
               ],
             ),
@@ -1004,40 +1088,40 @@ class CampaignStoryData {
       roomId: 'it_computer_lab1',
       title: 'COMPUTER LAB 1',
       npcId: 'dodong',
-      lessonTopic: 'NICs, Link Lights & Straight-Through Cabling',
+      lessonTopic: 'Inspect Swapped Copper Cables',
       studySummary: 'Unlike devices (PC/Server to Switch) use Copper Straight-Through cables.',
       dialoguePages: [
         DialoguePage(
           speakerName: 'KUYA DODONG',
-          speakerRole: 'IT LAB TECH · LESSON 2/3',
+          speakerRole: 'COMPUTER LAB 1 · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/dodong.png',
           text:
-              'Good thing Ate Bea sent you! Half our lab PCs are unplugged after the storm. Every PC has a Network Interface Card (NIC)—that is the port where you plug the cable in, with a tiny green LED light.',
+              'PC-1 has no link light. Someone used a Cross-Over cable between the PC and the switch. The log shows Kenji’s ID, but it does not show who plugged in the cable.',
         ),
         DialoguePage(
           speakerName: 'KUYA DODONG',
-          speakerRole: 'THEORY · WHY CABLE TYPES MATTER',
+          speakerRole: 'PACKET LOG · COPPER PINOUTS',
           portraitAsset: 'assets/images/portraits/dodong.png',
           text:
-              'Inside an Ethernet cable are separate "talking" wires (Transmit) and "listening" wires (Receive). A PC and a Switch are different types of devices, so their talking and listening pins already line up! That means you use a Straight-Through cable. Two identical devices (like Switch-to-Switch) both talk on the same pins, so they need a Cross-Over cable to swap the wires.',
+              'A PC and a Switch are different device types, so their talk/listen wires line up automatically with Straight-Through copper. Only identical devices (Switch-to-Switch) need Cross-Over!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · COPPER CABLING',
+            badge: 'PACKET LOG · CABLE CHECK',
             title: 'PICKING THE RIGHT PATCH CORD',
             visualKind: DialogueVisualKind.cabling,
             rows: [
               DialogueExampleRow(tag: 'STRAIGHT-THROUGH', detail: 'Different devices: PC or Server  <--->  Switch', accentHex: 0xFF34D399),
               DialogueExampleRow(tag: 'CROSS-OVER', detail: 'Same devices: Switch <---> Switch  or  Router <---> Router', accentHex: 0xFFFBBF24),
-              DialogueExampleRow(tag: 'CONSOLE CORD', detail: 'Cyan flat cord for typing commands into a Switch/Router', accentHex: 0xFF38BDF8),
+              DialogueExampleRow(tag: 'CONSOLE CORD', detail: 'Cyan setup cord for typing CLI commands into Switch/Router', accentHex: 0xFF38BDF8),
             ],
           ),
         ),
         DialoguePage(
           speakerName: 'KUYA DODONG',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/dodong.png',
           text:
-              'If you want to connect a student PC (`BSIT-LabPC`) to a Switch (`BSIT-SW1`), which cable do you pick?',
+              'You pull the bad cord off `BSIT-LabPC`. Which cable connects that PC to `BSIT-SW1` so the green link light turns on?',
           choices: [
             DialogueChoice(
               label: 'Copper Straight-Through (different device types)',
@@ -1046,10 +1130,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'KUYA DODONG',
-                  speakerRole: 'LESSON 2/3 PASSED',
+                  speakerRole: 'LEAD 2/3 CLEARED',
                   portraitAsset: 'assets/images/portraits/dodong.png',
                   text:
-                      'Nice! Since a PC and a Switch are different device types, Straight-Through lines up their transmit and receive pins. Head to the Server Room for Lesson 3/3!',
+                      'Link light is solid green! Now head to the Server Room—Engr. Marco found `000c.2999.bad1` in the rack logs!',
                 ),
               ],
             ),
@@ -1060,10 +1144,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'KUYA DODONG',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/dodong.png',
                   text:
-                      'Not that one! A Console cable only lets an engineer type setup commands into a router or switch. It cannot carry normal internet or LAN traffic.',
+                      'A Console cord is only for typing setup commands into a switch or router—it never carries LAN data.',
                 ),
               ],
             ),
@@ -1074,10 +1158,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'KUYA DODONG',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/dodong.png',
                   text:
-                      'Cross-Over swaps the wires, which we only need when two identical devices (like Switch-to-Switch) talk on the same pins. A PC and a Switch are different, so they need Straight-Through!',
+                      'Cross-Over swaps pins for two identical devices (like Switch-to-Switch). A PC and a Switch need Straight-Through!',
                 ),
               ],
             ),
@@ -1089,40 +1173,41 @@ class CampaignStoryData {
       roomId: 'it_server_room',
       title: 'SERVER ROOM',
       npcId: 'marco',
-      lessonTopic: 'Server Racks, Console Rollover & Static IPv4',
+      lessonTopic: 'Lock BSIT-Server Static IP (192.168.10.2)',
       studySummary: 'Servers use static IPv4 (`192.168.10.2/24`) so campus clients reach predictable addresses.',
       ghostClueId: 'clue_1_mac',
       dialoguePages: [
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'IT DEPARTMENT HEAD · LESSON 3/3',
+          speakerRole: 'SERVER ROOM · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
-              'Here is the heart of BSIT: our Server Room. Even after you plug in a cable, computers still need a numerical street address—called an IPv4 Address—so packets know where to go.',
+              'Look at the rack log! Before `BSIT-Server` died, an unknown MAC (`000c.2999.bad1` — signed NULL-0) flapped on port `Fa0/8` and wiped the server\'s static IP.',
         ),
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'THEORY · STATIC IP & SUBNET MASK',
+          speakerRole: 'PING SCANNER · SERVER IP',
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
-              'An IPv4 address has 4 numbers separated by dots, like `192.168.10.2`. The Subnet Mask (`255.255.255.0`) tells the PC which part is the "street name" (`192.168.10`) and which part is the "house number" (`.2`). Servers use a Static (fixed) IP so everyone on campus always finds them at the exact same address! Also, I spotted a creepy unknown device (`000c.2999.bad1`) on port Fa0/8 before it vanished—logging Ghost Clue #1.',
+              'Every campus wing looks for `BSIT-Server` at `192.168.10.2` with mask `255.255.255.0`. If its IP floats randomly, no student kiosk can find enrollment records! Logging Ghost Clue #1.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · STATIC IPV4',
-            title: 'BSIT-SERVER ADDRESSING',
+            badge: 'SERVER SCAN · BSIT-RACK',
+            title: 'BSIT-SERVER TARGET CONFIG',
+            visualKind: DialogueVisualKind.iosTerminal,
             rows: [
-              DialogueExampleRow(tag: 'IP ADDRESS', detail: '192.168.10.2  (Street = 192.168.10, House = .2)', accentHex: 0xFF38BDF8),
-              DialogueExampleRow(tag: 'SUBNET MASK', detail: '255.255.255.0  (255 locks the street name part)', accentHex: 0xFF34D399),
-              DialogueExampleRow(tag: 'GHOST CLUE #1', detail: 'Unknown MAC 000c.2999.bad1 flapped on Fa0/8', accentHex: 0xFFF87171),
+              DialogueExampleRow(tag: 'IP ADDRESS', detail: '192.168.10.2  (Street = 192.168.10, Host = .2)', accentHex: 0xFF38BDF8),
+              DialogueExampleRow(tag: 'SUBNET MASK', detail: '255.255.255.0  (255 locks the street prefix)', accentHex: 0xFF34D399),
+              DialogueExampleRow(tag: 'NULL-0 CLUE #1', detail: 'Unknown MAC 000c.2999.bad1 flapped on Fa0/8', accentHex: 0xFFF87171),
             ],
           ),
         ),
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
-              'Before I unlock the Chapter 1 Semi-Boss Rack: why do we give `BSIT-Server` a Static (fixed) IPv4 address?',
+              'Before I unlock the Server Rack: why do we assign `BSIT-Server` a Static (fixed) IPv4 address instead of a random one?',
           choices: [
             DialogueChoice(
               label: 'So students and services always reach it at one predictable IP.',
@@ -1131,10 +1216,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ENGR. MARCO DELA CRUZ',
-                  speakerRole: 'CH.1 SEMI-BOSS UNLOCKED!',
+                  speakerRole: 'BSIT RACK UNLOCKED!',
                   portraitAsset: 'assets/images/portraits/marco.png',
                   text:
-                      'Spot on! You cleared all 3 lessons. Step up to the Server Room Rack Workbench now and beat the Chapter 1 Semi-Boss!',
+                      'Exactly right! All 3 leads are cleared. Inspect the Server Rack behind me, wire BSIT-Server with Straight-Through copper, and ping 192.168.10.2!',
                 ),
               ],
             ),
@@ -1145,10 +1230,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ENGR. MARCO DELA CRUZ',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/marco.png',
                   text:
-                      'An IP address is just a logical mailing address—it never changes the physical speed of the copper wire!',
+                      'An IP address is a mailing address—it never changes the physical speed of copper wire!',
                 ),
               ],
             ),
@@ -1159,10 +1244,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ENGR. MARCO DELA CRUZ',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/marco.png',
                   text:
-                      'Switches forward frames using hardware MAC addresses, not IPs. We give Servers a Static IP so student PCs never lose track of where the server lives.',
+                      'Switches forward frames using hardware MAC addresses, not IPs. Servers use Static IPs so student PCs never lose track of where the server lives.',
                 ),
               ],
             ),
@@ -1180,19 +1265,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'PROF. ELENA CRUZ',
-          speakerRole: 'NETWORKING 1 LECTURER · LESSON 1/3',
+          speakerRole: 'NETWORKING 1 LECTURER · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/elena.png',
           text:
               'Great job restoring the BSIT Server! Now for Chapter 2, let\'s look inside a cable to understand *how* a message actually travels from your browser to another computer.',
         ),
         DialoguePage(
           speakerName: 'PROF. ELENA CRUZ',
-          speakerRole: 'THEORY · OSI ENCAPSULATION',
+          speakerRole: 'PING SCANNER · OSI ENCAPSULATION',
           portraitAsset: 'assets/images/portraits/elena.png',
           text:
               'Think of sending a gift by mail: first you write the letter (Data), put it in a box with a room label (Segment + Port), put that inside a shipping box with street addresses (Packet + IP), slap on a local delivery tag (Frame + MAC), and put it on the truck (Bits on wire). Wrapping layer after layer going down is called Encapsulation!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · ENCAPSULATION',
+            badge: 'PING SCANNER · ENCAPSULATION',
             title: 'DATA MOVING DOWN THE STACK',
             visualKind: DialogueVisualKind.osiStack,
             rows: [
@@ -1205,7 +1290,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'PROF. ELENA CRUZ',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/elena.png',
           text:
@@ -1218,7 +1303,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. ELENA CRUZ',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/elena.png',
                   text:
                       'Those middle two are swapped! Layer 4 (Transport Segment) always wraps the Data BEFORE Layer 3 (Network Packet) adds the IP addresses.',
@@ -1246,7 +1331,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. ELENA CRUZ',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/elena.png',
                   text:
                       'That is backwards (unwrapping the box on the receiving computer). When SENDING down the stack, you start with Data and end with Bits!',
@@ -1266,19 +1351,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'CONSOLE LAB · LESSON 2/3',
+          speakerRole: 'CONSOLE LAB · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
               'Now that BSIT-Server is up, we need to program our Switches and Routers. Real Cisco gear does not have a mouse-click settings app—we configure it by typing text commands in the Command Line Interface (CLI).',
         ),
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'THEORY · IOS MODES & NO SHUTDOWN',
+          speakerRole: 'PING SCANNER · IOS MODES & NO SHUTDOWN',
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
               'Think of Cisco IOS like entering a locked office: `enable` unlocks the door (`#`), `configure terminal` opens the settings desk (`(config)#`), and `interface gi0/0` picks one specific port. Crucial beginner rule: router ports start turned OFF for safety, so you MUST type `no shutdown` to turn a port ON!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · CISCO IOS CLI',
+            badge: 'PING SCANNER · CISCO IOS CLI',
             title: 'TURNING ON A ROUTER PORT',
             visualKind: DialogueVisualKind.iosTerminal,
             rows: [
@@ -1290,7 +1375,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
@@ -1303,7 +1388,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ENGR. MARCO DELA CRUZ',
-                  speakerRole: 'LESSON 2/3 PASSED',
+                  speakerRole: 'LEAD 2/3 PASSED',
                   portraitAsset: 'assets/images/portraits/marco.png',
                   text:
                       'Right! In Cisco IOS, "no" reverses a setting—so `no shutdown` means "stop shutting it down, turn it ON." Next stop: NOC Office (Lesson 3/3)!',
@@ -1317,7 +1402,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ENGR. MARCO DELA CRUZ',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/marco.png',
                   text:
                       '`ipconfig` is a Windows PC command for checking a PC\'s IP—it does not work on a Cisco router.',
@@ -1331,7 +1416,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ENGR. MARCO DELA CRUZ',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/marco.png',
                   text:
                       '`exit` only backs out of the menu without turning the port on. Router ports stay down until you type `no shutdown`!',
@@ -1346,25 +1431,26 @@ class CampaignStoryData {
       roomId: 'it_noc_office',
       title: 'NOC OFFICE',
       npcId: 'marco',
-      lessonTopic: 'Day 1 Checkpoint: IT Building Online',
-      studySummary: 'Day 1 validates physical LAN cabling, server static IP `192.168.10.2/24`, IOS banner motd, and Core-R1 Gi0/0 gateway.',
+      lessonTopic: 'Chapter 2 Checkpoint: BSIT Network Checks',
+      studySummary: 'Check the LAN cables, server IP `192.168.10.2/24`, IOS login banner, and gateway on Core-R1 Gi0/0.',
       dialoguePages: [
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'NOC OPERATIONS · LESSON 3/3',
+          speakerRole: 'NOC OPERATIONS · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
               'One last concept before the IT Final Boss: right now BSIT-Server can talk inside the IT Building, but it cannot reach BFPT or any other building yet because it doesn\'t know where the "exit door" is!',
         ),
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'THEORY · WHAT IS A DEFAULT GATEWAY?',
+          speakerRole: 'PING SCANNER · WHAT IS A DEFAULT GATEWAY?',
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
               'A Default Gateway is simply the IP address of the Router port connected to your local room. Whenever a PC wants to send data OUTSIDE its own subnet, it hands the packet to the Default Gateway (`Core-R1 Gi0/0` = `192.168.10.1`) so the router can carry it to other buildings.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · DEFAULT GATEWAY',
+            badge: 'PING SCANNER · DEFAULT GATEWAY',
             title: 'IT BUILDING EXIT DOOR',
+            visualKind: DialogueVisualKind.topology,
             rows: [
               DialogueExampleRow(tag: 'CORE-R1 Gi0/0', detail: '192.168.10.1 /24 (The Router port for BSIT)', accentHex: 0xFF34D399),
               DialogueExampleRow(tag: 'BSIT-SERVER GW', detail: '192.168.10.1 (Points to Core-R1 Gi0/0)', accentHex: 0xFF38BDF8),
@@ -1374,7 +1460,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'ENGR. MARCO DELA CRUZ',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/marco.png',
           text:
@@ -1387,7 +1473,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ENGR. MARCO DELA CRUZ',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/marco.png',
                   text:
                       'If the server sets its exit door to *itself*, packets loop right back instead of going to the router!',
@@ -1404,7 +1490,7 @@ class CampaignStoryData {
                   speakerRole: 'CH.2 FINAL BOSS UNLOCKED!',
                   portraitAsset: 'assets/images/portraits/marco.png',
                   text:
-                      'Clean! Head back to the Console Room Rack Workbench to beat the Day 1 Final Boss and unlock BFPT Building!',
+                      'Head back to the Console Room and verify the rack to unlock BFPT.',
                 ),
               ],
             ),
@@ -1415,7 +1501,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ENGR. MARCO DELA CRUZ',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/marco.png',
                   text:
                       '`255.255.255.0` is a Subnet Mask (the street boundary rule), not a router IP address!',
@@ -1437,20 +1523,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'PROF. LIZA MAGSAYSAY',
-          speakerRole: 'BFPT LAB HEAD · LESSON 1/3',
+          speakerRole: 'BFPT LAB HEAD · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
               'Thank goodness BSIT is back online! Here in BFPT Cold Storage, our freezer temperature alarms keep disconnecting. Why? Because network signals are real physical waves—and steel walls + heavy motors hurt them!',
         ),
         DialoguePage(
           speakerName: 'PROF. LIZA MAGSAYSAY',
-          speakerRole: 'THEORY · BANDWIDTH VS THROUGHPUT',
+          speakerRole: 'PING SCANNER · BANDWIDTH VS THROUGHPUT',
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
               'Bandwidth is like the speed limit on a highway (1000 Mbps max). Throughput is how fast cars *actually* move when there is fog or traffic! Electrical noise from freezer motors (EMI) and signal fading over long cables (Attenuation, max 100 meters for copper) slow real throughput way down.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · LAYER 1 LIMITS',
+            badge: 'PING SCANNER · LAYER 1 LIMITS',
             title: 'BANDWIDTH VS THROUGHPUT',
+            visualKind: DialogueVisualKind.cabling,
             rows: [
               DialogueExampleRow(tag: 'BANDWIDTH', detail: 'Max theoretical cable speed (e.g. 1000 Mbps)', accentHex: 0xFF38BDF8),
               DialogueExampleRow(tag: 'THROUGHPUT', detail: 'Actual data delivered after noise & resends', accentHex: 0xFF34D399),
@@ -1460,7 +1547,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'PROF. LIZA MAGSAYSAY',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
@@ -1473,7 +1560,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. LIZA MAGSAYSAY',
-                  speakerRole: 'LESSON 1/3 PASSED',
+                  speakerRole: 'LEAD 1/3 PASSED',
                   portraitAsset: 'assets/images/portraits/liza.png',
                   text:
                       'Exactly! Next, visit Mang Tonyo in the Packaging Lab (Lesson 2/3) to see how twisted wires fight that noise.',
@@ -1487,7 +1574,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. LIZA MAGSAYSAY',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/liza.png',
                   text:
                       'Software ports are just numbers in memory—temperature does not freeze them! The real culprit is electromagnetic noise (EMI) from motors.',
@@ -1501,7 +1588,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. LIZA MAGSAYSAY',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/liza.png',
                   text:
                       'Copper UTP only reaches 100 meters before fading! (Only Fiber Optic reaches kilometers.)',
@@ -1522,19 +1609,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'MANG TONYO',
-          speakerRole: 'CABLING TECH · LESSON 2/3',
+          speakerRole: 'CABLING TECH · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/tonyo.png',
           text:
               'Ever wonder why an Ethernet cable is called UTP (Unshielded Twisted Pair)? Inside the plastic jacket are 8 tiny colored copper wires twisted into 4 pairs!',
         ),
         DialoguePage(
           speakerName: 'MANG TONYO',
-          speakerRole: 'THEORY · TWISTS & T568B PINOUT',
+          speakerRole: 'PING SCANNER · TWISTS & T568B PINOUT',
           portraitAsset: 'assets/images/portraits/tonyo.png',
           text:
               'Twisting each pair cancels out electrical interference (Crosstalk) from neighboring wires. When we snap an RJ-45 plug onto the end, everyone follows a strict color map called T568B so both sides agree which pins send and receive.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · T568B PINOUT',
+            badge: 'PING SCANNER · T568B PINOUT',
             title: 'PINS 1 TO 8 WIRE ORDER',
             visualKind: DialogueVisualKind.rj45Pinout,
             rows: [
@@ -1546,7 +1633,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'MANG TONYO',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/tonyo.png',
           text:
@@ -1559,7 +1646,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MANG TONYO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/tonyo.png',
                   text:
                       'In T568B, pins 1 and 2 are the Orange pair! (Green on 1-2 is the older T568A pattern.)',
@@ -1587,7 +1674,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MANG TONYO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/tonyo.png',
                   text:
                       'Pins 7 and 8 belong to the Brown pair! Green sits on 3 and 6.',
@@ -1607,20 +1694,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'PROF. LIZA MAGSAYSAY',
-          speakerRole: 'BFPT PROCESSING FLOOR · LESSON 3/3',
+          speakerRole: 'BFPT PROCESSING FLOOR · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
               'Our sorting sensor has a good cable now, yet it still drops readings! That brings us to Layer 2 (Data Link): every network card has a permanent factory-burned hardware ID called a MAC Address.',
         ),
         DialoguePage(
           speakerName: 'PROF. LIZA MAGSAYSAY',
-          speakerRole: 'THEORY · HALF VS FULL DUPLEX',
+          speakerRole: 'PING SCANNER · HALF VS FULL DUPLEX',
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
               'Layer 2 also controls *who can talk at once*. Half Duplex is a walkie-talkie (only one side speaks at a time). Full Duplex is a phone call (both sides speak and listen together). If the sensor runs Half Duplex while the switch runs Full Duplex, frames crash into each other (Collisions)!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · LAYER 2 DUPLEX',
+            badge: 'PING SCANNER · LAYER 2 DUPLEX',
             title: 'HALF VS FULL DUPLEX',
+            visualKind: DialogueVisualKind.cabling,
             rows: [
               DialogueExampleRow(tag: 'FULL DUPLEX', detail: 'Send & receive at the same time (0 collisions)', accentHex: 0xFF34D399),
               DialogueExampleRow(tag: 'HALF DUPLEX', detail: 'One-way at a time (walkie-talkie mode)', accentHex: 0xFFFBBF24),
@@ -1630,7 +1718,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'PROF. LIZA MAGSAYSAY',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
@@ -1646,7 +1734,7 @@ class CampaignStoryData {
                   speakerRole: 'CH.3 SEMI-BOSS UNLOCKED!',
                   portraitAsset: 'assets/images/portraits/liza.png',
                   text:
-                      'Spot on! All 3 lessons are done. Head to the BFPT Repair Workshop Rack to beat the Chapter 3 Semi-Boss!',
+                      'Take HALL, then ELEVATOR 2F. Use the REPAIR door to reach the Repair Workshop rack.',
                 ),
               ],
             ),
@@ -1657,7 +1745,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. LIZA MAGSAYSAY',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/liza.png',
                   text:
                       'A software setting never changes physical copper into glass fiber! Instead, mismatched timing causes frame collisions.',
@@ -1671,7 +1759,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. LIZA MAGSAYSAY',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/liza.png',
                   text:
                       'Duplex is a Layer 2 link-timing rule, completely separate from Layer 3 IPv6.',
@@ -1691,20 +1779,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'JESSA',
-          speakerRole: 'STUDENT TECH · LESSON 1/3',
+          speakerRole: 'STUDENT TECH · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/jessa.png',
           text:
               'Chapter 4 time! Ever wondered how a Switch knows which port a PC is plugged into without you telling it? Or how a PC learns another PC\'s MAC address when it only knows its IP?',
         ),
         DialoguePage(
           speakerName: 'JESSA',
-          speakerRole: 'THEORY · ARP & MAC TABLE',
+          speakerRole: 'PING SCANNER · ARP & MAC TABLE',
           portraitAsset: 'assets/images/portraits/jessa.png',
           text:
               'First, the PC shouts to everyone in the room: "Hey, who has IP 192.168.30.10? Tell me your MAC!"—that shout is called ARP. Second, whenever ANY frame enters a Switch, the Switch writes down the sender\'s MAC address and port in its MAC Table. If the Switch does not know the destination yet, it floods the frame out all other ports so the real owner can reply!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · ARP & MAC TABLE',
+            badge: 'PING SCANNER · ARP & MAC TABLE',
             title: 'HOW FRAMES FIND THE RIGHT PORT',
+            visualKind: DialogueVisualKind.topology,
             rows: [
               DialogueExampleRow(tag: '1. ARP REQUEST', detail: 'Broadcast shout: "Who owns 192.168.30.10?"', accentHex: 0xFF38BDF8),
               DialogueExampleRow(tag: '2. ARP REPLY', detail: 'Direct answer: "Me! My MAC is AA:BB:CC..."', accentHex: 0xFF34D399),
@@ -1714,7 +1803,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'JESSA',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/jessa.png',
           text:
@@ -1727,7 +1816,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'JESSA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/jessa.png',
                   text:
                       'If it deleted it, no new PC could ever talk! Instead, the switch floods it out all other ports so the target PC can hear it and answer.',
@@ -1741,7 +1830,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'JESSA',
-                  speakerRole: 'LESSON 1/3 PASSED',
+                  speakerRole: 'LEAD 1/3 PASSED',
                   portraitAsset: 'assets/images/portraits/jessa.png',
                   text:
                       'Exactly! Once the owner replies, the Switch remembers its port forever. Head to the Repair Workshop (Lesson 2/3)!',
@@ -1755,7 +1844,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'JESSA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/jessa.png',
                   text:
                       'Switches only read Layer 2 MAC addresses—they never touch or rewrite IP addresses!',
@@ -1775,20 +1864,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'MANG TONYO',
-          speakerRole: 'MAINTENANCE BENCH · LESSON 2/3',
+          speakerRole: 'MAINTENANCE BENCH · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/tonyo.png',
           text:
               'When a network breaks, beginners often panic and erase router configs first. Never do that! Always troubleshoot Bottom-Up: start at the physical wire and work upward.',
         ),
         DialoguePage(
           speakerName: 'MANG TONYO',
-          speakerRole: 'THEORY · BOTTOM-UP METHOD',
+          speakerRole: 'PING SCANNER · BOTTOM-UP METHOD',
           portraitAsset: 'assets/images/portraits/tonyo.png',
           text:
               'Why Bottom-Up? Because if a cable is unplugged or water-damaged (Layer 1), NO software fix at Layer 3 or Layer 7 will ever work! Check power and green link lights first, then Layer 2 port settings, and only then check Layer 3 IP addresses.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · BOTTOM-UP FLOW',
+            badge: 'PING SCANNER · BOTTOM-UP FLOW',
             title: 'LAYER 1 -> LAYER 2 -> LAYER 3',
+            visualKind: DialogueVisualKind.osiStack,
             rows: [
               DialogueExampleRow(tag: 'STEP 1 (L1)', detail: 'Power ON? Green link LED? Right cable type?', accentHex: 0xFF34D399),
               DialogueExampleRow(tag: 'STEP 2 (L2)', detail: 'Port enabled? Duplex & MAC table clean?', accentHex: 0xFF38BDF8),
@@ -1798,7 +1888,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'MANG TONYO',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/tonyo.png',
           text:
@@ -1811,7 +1901,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MANG TONYO',
-                  speakerRole: 'LESSON 2/3 PASSED',
+                  speakerRole: 'LEAD 2/3 PASSED',
                   portraitAsset: 'assets/images/portraits/tonyo.png',
                   text:
                       'Smart! Always check power and cables first. Head to the Quality Control Lab for Lesson 3/3.',
@@ -1825,7 +1915,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MANG TONYO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/tonyo.png',
                   text:
                       'Layer 7 is the *top* of the stack! Bottom-Up always starts at Layer 1 Physical.',
@@ -1839,7 +1929,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MANG TONYO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/tonyo.png',
                   text:
                       'Never erase configs before checking if the cable is even plugged in!',
@@ -1854,24 +1944,24 @@ class CampaignStoryData {
       roomId: 'bfpt_qc_lab',
       title: 'QUALITY CONTROL LAB',
       npcId: 'liza',
-      lessonTopic: 'Day 2 Checkpoint: BFPT Cold Chain Online',
+      lessonTopic: 'Chapter 4 Checkpoint: BFPT Cold Chain',
       studySummary: 'BFPT telemetry runs over a `/26` subnet (`255.255.255.192`) once the physical uplink and Layer 1/2 sensor link recover.',
       dialoguePages: [
         DialoguePage(
           speakerName: 'PROF. LIZA MAGSAYSAY',
-          speakerRole: 'QUALITY CONTROL LAB · LESSON 3/3',
+          speakerRole: 'QUALITY CONTROL LAB · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
               'Last lesson before the BFPT Final Boss! BFPT only has around 30 chiller sensors, so giving it a giant 254-IP `/24` network wastes addresses. Instead, we slice a smaller `/26` subnet.',
         ),
         DialoguePage(
           speakerName: 'PROF. LIZA MAGSAYSAY',
-          speakerRole: 'THEORY · WHAT /26 MEANS',
+          speakerRole: 'PING SCANNER · WHAT /26 MEANS',
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
               'An IPv4 address has 32 bits total (4 groups of 8). `/26` means the first 26 bits are locked as the network name, leaving 6 bits for hosts (`2^6 - 2 = 62` usable devices). Those 2 extra bits in the last octet (`128 + 64`) give a Subnet Mask of `255.255.255.192`.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · /26 SUBNET',
+            badge: 'PING SCANNER · /26 SUBNET',
             title: '192.168.30.0/26 RANGE',
             visualKind: DialogueVisualKind.binaryBits,
             rows: [
@@ -1883,7 +1973,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'PROF. LIZA MAGSAYSAY',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/liza.png',
           text:
@@ -1896,7 +1986,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. LIZA MAGSAYSAY',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/liza.png',
                   text:
                       '`255.255.255.0` is `/24` (24 locked bits = 254 hosts). `/26` locks 2 more bits (`128 + 64 = 192`).',
@@ -1913,7 +2003,7 @@ class CampaignStoryData {
                   speakerRole: 'CH.4 FINAL BOSS UNLOCKED!',
                   portraitAsset: 'assets/images/portraits/liza.png',
                   text:
-                      'Spot on! Return to the BFPT Repair Workshop Rack to beat the Day 2 Final Boss and unlock BTLED!',
+                      'Return to the Repair Workshop on 2F and verify the rack to unlock BTLED.',
                 ),
               ],
             ),
@@ -1924,7 +2014,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. LIZA MAGSAYSAY',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/liza.png',
                   text:
                       '`255.255.255.252` is `/30`, which only holds 2 usable IPs (used between two routers).',
@@ -1947,19 +2037,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'JAY',
-          speakerRole: 'BTLED STUDENT · LESSON 1/3',
+          speakerRole: 'BTLED STUDENT · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/jay.png',
           text:
               'Welcome to BTLED! Computers do not actually understand decimal numbers like `192`. Under the hood, every IP number is just 8 tiny ON/OFF switches called Binary Bits!',
         ),
         DialoguePage(
           speakerName: 'JAY',
-          speakerRole: 'THEORY · 8-BIT WEIGHTS',
+          speakerRole: 'PING SCANNER · 8-BIT WEIGHTS',
           portraitAsset: 'assets/images/portraits/jay.png',
           text:
               'Each switch has a fixed value starting from the left: `128, 64, 32, 16, 8, 4, 2, 1`. To build a number, just flip ON (`1`) the switches you want and add them up! For example, turning ON `128` and `64` gives `128 + 64 = 192` (`11000000`).',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · 8-BIT BINARY',
+            badge: 'PING SCANNER · 8-BIT BINARY',
             title: 'CONVERTING 192 TO BINARY',
             visualKind: DialogueVisualKind.binaryBits,
             rows: [
@@ -1971,7 +2061,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'JAY',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/jay.png',
           text:
@@ -1998,7 +2088,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'JAY',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/jay.png',
                   text:
                       '255 means all 8 switches are ON (`11111111`). Here only the first two (`128` and `64`) are `1`!',
@@ -2012,7 +2102,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'JAY',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/jay.png',
                   text:
                       '128 is `10000000`. Notice the second digit is also `1`, so add `64` to get `192`!',
@@ -2033,19 +2123,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'MA\'AM ROWENA PASCUAL',
-          speakerRole: 'SUBNETTING INSTRUCTOR · LESSON 2/3',
+          speakerRole: 'SUBNETTING INSTRUCTOR · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/rowena.png',
           text:
               'Good, you know binary! Now here is why we use it: Variable Length Subnet Masking (VLSM) lets us cut custom-sized networks so no IP addresses go to waste. Also, check `BTLED-PC1`—a mysterious fake server offered it `192.168.99.254` (Ghost Clue #2!).',
         ),
         DialoguePage(
           speakerName: 'MA\'AM ROWENA PASCUAL',
-          speakerRole: 'THEORY · 2^h - 2 FORMULA',
+          speakerRole: 'PING SCANNER · 2^h - 2 FORMULA',
           portraitAsset: 'assets/images/portraits/rowena.png',
           text:
               'Why subtract 2 in `2^h - 2`? Because every subnet reserves 2 special addresses: the very first IP (the Network ID) and the very last IP (the Broadcast address). So a `/30` leaves 2 host bits: `2^2 - 2 = 2` usable IPs—perfect for a wire between 2 routers!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · VLSM SIZING',
+            badge: 'PING SCANNER · VLSM SIZING',
             title: 'MATCHING MASK TO HOST COUNT',
             visualKind: DialogueVisualKind.binaryBits,
             rows: [
@@ -2057,7 +2147,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'MA\'AM ROWENA PASCUAL',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/rowena.png',
           text:
@@ -2070,7 +2160,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MA\'AM ROWENA PASCUAL',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/rowena.png',
                   text:
                       '254 IPs is a `/24` network. A `/30` leaves only 2 host bits (`2^2 - 2 = 2` usable IPs).',
@@ -2084,7 +2174,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MA\'AM ROWENA PASCUAL',
-                  speakerRole: 'LESSON 2/3 PASSED',
+                  speakerRole: 'LEAD 2/3 PASSED',
                   portraitAsset: 'assets/images/portraits/rowena.png',
                   text:
                       'Precisely! Zero wasted addresses. Head to Sir Benjie in the Router Workshop (Lesson 3/3).',
@@ -2098,7 +2188,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MA\'AM ROWENA PASCUAL',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/rowena.png',
                   text:
                       'Routers handle `/24` fine, but putting a `/24` on a 2-router link wastes 252 IP addresses!',
@@ -2118,20 +2208,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'SIR BENJIE ALCANTARA',
-          speakerRole: 'ROUTER TECH · LESSON 3/3',
+          speakerRole: 'ROUTER TECH · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/benjie.png',
           text:
               'Lightning charred our workshop router, cutting BTLED off from the rest of campus! When we install spare `BTLED-R2`, we also test reachability using ICMP (`ping`) and prepare for IPv6.',
         ),
         DialoguePage(
           speakerName: 'SIR BENJIE ALCANTARA',
-          speakerRole: 'THEORY · ICMP PING & IPV6',
+          speakerRole: 'PING SCANNER · ICMP PING & IPV6',
           portraitAsset: 'assets/images/portraits/benjie.png',
           text:
               '`ping` uses a protocol called ICMP to send a tiny "Are you alive?" Echo Request and wait for an Echo Reply. And because the world is running out of 32-bit IPv4 addresses, IPv6 uses 128-bit hexadecimal addresses (like `2001:db8::1/64`) so billions of devices never run out!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · ROUTER UPLINK & IPV6',
+            badge: 'PING SCANNER · ROUTER UPLINK & IPV6',
             title: 'CONNECTING TWO ROUTERS',
+            visualKind: DialogueVisualKind.topology,
             rows: [
               DialogueExampleRow(tag: 'CABLE TYPE', detail: 'Router <-> Router = Cross-Over (same devices)', accentHex: 0xFFFBBF24),
               DialogueExampleRow(tag: 'ICMP PING', detail: 'Echo Request -> Echo Reply tests Layer 3 path', accentHex: 0xFF34D399),
@@ -2141,7 +2232,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'SIR BENJIE ALCANTARA',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/benjie.png',
           text:
@@ -2168,7 +2259,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'SIR BENJIE ALCANTARA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/benjie.png',
                   text:
                       'Straight-Through is for *unlike* devices (PC-to-Switch or Router-to-Switch). Two routers wired directly together are identical devices!',
@@ -2182,7 +2273,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'SIR BENJIE ALCANTARA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/benjie.png',
                   text:
                       'Console is only for typing setup commands from a PC, not carrying routed network traffic.',
@@ -2202,19 +2293,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'MA\'AM AILEEN DIZON',
-          speakerRole: 'TRANSPORT COORDINATOR · LESSON 1/3',
+          speakerRole: 'TRANSPORT COORDINATOR · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/aileen.png',
           text:
               'Chapter 6! When one server runs a website, a file transfer, AND a login shell at once, how does it keep them separate? By using Port Numbers at Layer 4 (Transport)!',
         ),
         DialoguePage(
           speakerName: 'MA\'AM AILEEN DIZON',
-          speakerRole: 'THEORY · TCP VS UDP',
+          speakerRole: 'PING SCANNER · TCP VS UDP',
           portraitAsset: 'assets/images/portraits/aileen.png',
           text:
               'Layer 4 has two delivery trucks: TCP is registered mail—it shakes hands (`SYN, SYN-ACK, ACK`) and resends any lost piece so web pages and SSH commands arrive 100% intact. UDP is a live radio broadcast—no handshake, zero waiting, ideal for quick DNS lookups or live voice.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · TCP VS UDP',
+            badge: 'PING SCANNER · TCP VS UDP',
             title: 'PICKING THE RIGHT TRANSPORT',
             visualKind: DialogueVisualKind.osiStack,
             rows: [
@@ -2225,7 +2316,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'MA\'AM AILEEN DIZON',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/aileen.png',
           text:
@@ -2238,7 +2329,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MA\'AM AILEEN DIZON',
-                  speakerRole: 'LESSON 1/3 PASSED',
+                  speakerRole: 'LEAD 1/3 PASSED',
                   portraitAsset: 'assets/images/portraits/aileen.png',
                   text:
                       'Exactly! Losing or scrambling even one letter in a router command would break everything. Head to Services Lab (Lesson 2/3)!',
@@ -2252,7 +2343,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MA\'AM AILEEN DIZON',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/aileen.png',
                   text:
                       'UDP can carry any data, it just does not check if packets arrived in order or got lost.',
@@ -2266,7 +2357,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MA\'AM AILEEN DIZON',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/aileen.png',
                   text:
                       'TCP still rides inside Layer 3 IP packets—it just adds reliability and Port numbers at Layer 4!',
@@ -2287,19 +2378,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'SIR CESAR',
-          speakerRole: 'WEB ADMIN · LESSON 2/3',
+          speakerRole: 'WEB ADMIN · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/cesar.png',
           text:
               'Students are trying to open `enroll.oroquieta.edu.ph` for enrollment, and it says "Site Cannot Be Reached"—even though `ping 192.168.10.2` works! Why?',
         ),
         DialoguePage(
           speakerName: 'SIR CESAR',
-          speakerRole: 'THEORY · DNS & DHCP',
+          speakerRole: 'PING SCANNER · DNS & DHCP',
           portraitAsset: 'assets/images/portraits/cesar.png',
           text:
               'Computers only connect to IP numbers, never English words! DNS (Port 53) is the internet\'s phonebook: it translates `enroll.oroquieta.edu.ph` into `192.168.10.2`. Meanwhile, DHCP (Ports 67/68) automatically hands out IP addresses to student PCs using 4 steps: Discover, Offer, Request, Ack (DORA).',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · L7 SERVICES',
+            badge: 'PING SCANNER · L7 SERVICES',
             title: 'CORE CAMPUS SERVERS',
             visualKind: DialogueVisualKind.osiStack,
             rows: [
@@ -2311,7 +2402,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'SIR CESAR',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/cesar.png',
           text:
@@ -2338,7 +2429,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'SIR CESAR',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/cesar.png',
                   text:
                       'If `ping 192.168.10.2` already worked, the cable and IP path are healthy—only the name-to-IP lookup failed!',
@@ -2352,7 +2443,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'SIR CESAR',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/cesar.png',
                   text:
                       'FTP only transfers files on ports 20/21. Translating domain names into IPs is the job of DNS (Port 53).',
@@ -2367,24 +2458,24 @@ class CampaignStoryData {
       roomId: 'btled_security_lab',
       title: 'SECURITY LAB',
       npcId: 'rowena',
-      lessonTopic: 'Day 3 Checkpoint: Device Hardening & Act I Clear',
+      lessonTopic: 'Chapter 6 Checkpoint: Device Hardening',
       studySummary: 'Lock routers with `enable secret`, SSHv2 (`crypto key generate rsa`), and UDP DNS before entering Act II.',
       dialoguePages: [
         DialoguePage(
           speakerName: 'MA\'AM ROWENA PASCUAL',
-          speakerRole: 'SECURITY LAB · LESSON 3/3',
+          speakerRole: 'SECURITY LAB · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/rowena.png',
           text:
               'Final lesson of Networking 1! Right now, anyone who connects to our routers can see or change settings—and old Telnet sends passwords as readable plaintext across the wire!',
         ),
         DialoguePage(
           speakerName: 'MA\'AM ROWENA PASCUAL',
-          speakerRole: 'THEORY · HARDENING & SSHV2',
+          speakerRole: 'PING SCANNER · HARDENING & SSHV2',
           portraitAsset: 'assets/images/portraits/rowena.png',
           text:
               'We lock routers in two steps: first, `enable secret` scrambles (hashes) the admin password. Second, we replace plaintext Telnet (Port 23) with SSHv2 (Port 22), which encrypts every keystroke so eavesdroppers only see unreadable gibberish.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · DEVICE HARDENING',
+            badge: 'PING SCANNER · DEVICE HARDENING',
             title: 'SECURING CISCO IOS',
             visualKind: DialogueVisualKind.iosTerminal,
             rows: [
@@ -2396,7 +2487,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'MA\'AM ROWENA PASCUAL',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/rowena.png',
           text:
@@ -2423,7 +2514,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MA\'AM ROWENA PASCUAL',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/rowena.png',
                   text:
                       'Telnet works on wired cables too, but anyone sniffing traffic can read your password word-for-word!',
@@ -2437,7 +2528,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MA\'AM ROWENA PASCUAL',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/rowena.png',
                   text:
                       'SSH only secures remote login sessions; it never changes IP subnetting.',
@@ -2459,19 +2550,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'LITO',
-          speakerRole: 'STUDENT ASSISTANT · LESSON 1/3',
+          speakerRole: 'STUDENT ASSISTANT · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/lito.png',
           text:
               'Welcome to Act II: Make It Scale! Right now in Registrar, public student kiosks are plugged into the exact same switch network (VLAN 1) as private Staff grade computers—meaning anyone at a kiosk could spy on staff traffic!',
         ),
         DialoguePage(
           speakerName: 'LITO',
-          speakerRole: 'THEORY · WHAT IS A VLAN?',
+          speakerRole: 'PING SCANNER · WHAT IS A VLAN?',
           portraitAsset: 'assets/images/portraits/lito.png',
           text:
               'Instead of buying three separate switches, a VLAN (Virtual LAN) puts invisible walls *inside* one physical switch! Ports in VLAN 10 (Staff) can only talk to VLAN 10, while VLAN 20 (Students) and VLAN 30 (Printers) stay completely separated.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · VLAN SEGMENTATION',
+            badge: 'PING SCANNER · VLAN SEGMENTATION',
             title: 'REGISTRAR VLAN PLAN',
             visualKind: DialogueVisualKind.vlanTrunk,
             rows: [
@@ -2483,7 +2574,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'LITO',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/lito.png',
           text:
@@ -2496,7 +2587,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'LITO',
-                  speakerRole: 'LESSON 1/3 PASSED',
+                  speakerRole: 'LEAD 1/3 PASSED',
                   portraitAsset: 'assets/images/portraits/lito.png',
                   text:
                       'Exactly! Next, head to the Wiring Closet (Lesson 2/3) to see how multiple VLANs cross one uplink cable.',
@@ -2510,7 +2601,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'LITO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/lito.png',
                   text:
                       'A single VLAN can hold hundreds of MAC addresses! We separate VLANs to isolate traffic and keep staff data safe from public kiosks.',
@@ -2524,7 +2615,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'LITO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/lito.png',
                   text:
                       'VLANs are a software grouping rule inside switches; they never change physical cable distance limits.',
@@ -2544,19 +2635,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'MR. VIC RAMOS',
-          speakerRole: 'REGISTRAR IT OFFICER · LESSON 2/3',
+          speakerRole: 'REGISTRAR IT OFFICER · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/vic.png',
           text:
               'Now that we have 3 VLANs, do we have to run 3 separate cables between every switch in the building? Thankfully, no! That is why 802.1Q Trunking exists.',
         ),
         DialoguePage(
           speakerName: 'MR. VIC RAMOS',
-          speakerRole: 'THEORY · ACCESS VS TRUNK PORTS',
+          speakerRole: 'PING SCANNER · ACCESS VS TRUNK PORTS',
           portraitAsset: 'assets/images/portraits/vic.png',
           text:
               'An Access Port belongs to 1 VLAN (for a PC or Printer). A Trunk Port (`switchport mode trunk`) is a multi-lane highway between switches: it stamps a tiny 802.1Q color-tag ("VLAN 10" or "VLAN 20") onto each frame so all VLANs share one cable without mixing! We also move the default Native VLAN off VLAN 1 (to VLAN 99) for safety.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · 802.1Q TRUNK',
+            badge: 'PING SCANNER · 802.1Q TRUNK',
             title: 'TRUNK PORT COMMANDS',
             visualKind: DialogueVisualKind.vlanTrunk,
             rows: [
@@ -2568,7 +2659,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'MR. VIC RAMOS',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/vic.png',
           text:
@@ -2581,7 +2672,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MR. VIC RAMOS',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/vic.png',
                   text:
                       'A single-VLAN port is an *Access* port. A *Trunk* port carries multiple 802.1Q-tagged VLANs over one link!',
@@ -2595,7 +2686,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MR. VIC RAMOS',
-                  speakerRole: 'LESSON 2/3 PASSED',
+                  speakerRole: 'LEAD 2/3 PASSED',
                   portraitAsset: 'assets/images/portraits/vic.png',
                   text:
                       'Clean! Now head to the Front Counter (Lesson 3/3) to lock down switch ports against rogue laptops.',
@@ -2609,7 +2700,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MR. VIC RAMOS',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/vic.png',
                   text:
                       '802.1Q trunking is Layer 2 VLAN tagging between switches, not Layer 3 OSPF routing.',
@@ -2631,19 +2722,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'CAMPUS REGISTRAR · LESSON 3/3',
+          speakerRole: 'CAMPUS REGISTRAR · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
               'Good timing! Someone unplugged our lobby kiosk and plugged in a strange laptop (`000c.2999.bad1`)—that same Ghost MAC from BSIT! Logging Ghost Clue #3. How do we stop strangers from hijacking wall jacks?',
         ),
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'THEORY · PORT SECURITY',
+          speakerRole: 'PING SCANNER · PORT SECURITY',
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
               'With Switch Port Security! Think of it like a bouncer checking IDs at a door: `maximum 1` says only 1 hardware MAC address is allowed on that port, and `mac-address sticky` memorizes our legitimate PC\'s MAC. If an unknown device plugs in, the switch blocks it immediately!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · PORT SECURITY',
+            badge: 'PING SCANNER · PORT SECURITY',
             title: 'LOCKING DOWN ACCESS PORTS',
             visualKind: DialogueVisualKind.iosTerminal,
             rows: [
@@ -2655,7 +2746,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
@@ -2671,7 +2762,7 @@ class CampaignStoryData {
                   speakerRole: 'VLAN LAB NEXT -> CH.7 SEMI-BOSS',
                   portraitAsset: 'assets/images/portraits/cora.png',
                   text:
-                      'Right! Complete the VLAN & Rogue Port Sorter mini-game, then challenge the Wiring Closet Rack (Ch.7 Semi-Boss)!',
+                      'Finish the VLAN and Rogue Port Sorter lab. Take HALL and use the WIRING door on 1F to reach the rack.',
                 ),
               ],
             ),
@@ -2682,7 +2773,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ATE CORA VILLANUEVA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/cora.png',
                   text:
                       'Port Security only blocks the violating port—it never erases your VLAN setup.',
@@ -2696,7 +2787,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ATE CORA VILLANUEVA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/cora.png',
                   text:
                       'That would defeat security! `maximum 1` is a strict limit that triggers a security block when exceeded.',
@@ -2716,19 +2807,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'MR. VIC RAMOS',
-          speakerRole: 'REGISTRAR SERVER ROOM · LESSON 1/3',
+          speakerRole: 'REGISTRAR SERVER ROOM · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/vic.png',
           text:
               'Chapter 8 begins! Our VLAN walls worked *too* well: Staff in VLAN 10 now cannot print to the Printers in VLAN 30! Remember: devices in different VLANs live on different subnets, so they need a Layer 3 Router to cross between them.',
         ),
         DialoguePage(
           speakerName: 'MR. VIC RAMOS',
-          speakerRole: 'THEORY · ROUTER-ON-A-STICK',
+          speakerRole: 'PING SCANNER · ROUTER-ON-A-STICK',
           portraitAsset: 'assets/images/portraits/vic.png',
           text:
               'Instead of plugging 3 separate cables into the router, Router-on-a-Stick splits ONE physical router port (`Gi0/1`) into virtual subinterfaces (`Gi0/1.10`, `Gi0/1.20`, `Gi0/1.30`). Each subinterface uses `encapsulation dot1Q <vlan>` so it acts as the Default Gateway for that VLAN!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · ROUTER-ON-A-STICK',
+            badge: 'PING SCANNER · ROUTER-ON-A-STICK',
             title: 'SUBINTERFACES PER VLAN',
             visualKind: DialogueVisualKind.vlanTrunk,
             rows: [
@@ -2740,7 +2831,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'MR. VIC RAMOS',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/vic.png',
           text:
@@ -2753,7 +2844,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MR. VIC RAMOS',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/vic.png',
                   text:
                       '`switchport` commands only work on Layer 2 Switches! On a Router subinterface, you must use `encapsulation dot1Q`.',
@@ -2767,7 +2858,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MR. VIC RAMOS',
-                  speakerRole: 'LESSON 1/3 PASSED',
+                  speakerRole: 'LEAD 1/3 PASSED',
                   portraitAsset: 'assets/images/portraits/vic.png',
                   text:
                       'Spot on! Head to the Archive Room (Lesson 2/3) to learn how we prevent infinite loops when adding backup cables.',
@@ -2781,7 +2872,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MR. VIC RAMOS',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/vic.png',
                   text:
                       '`ip route` adds a Layer 3 routing entry; it does not read 802.1Q VLAN tags on a subinterface.',
@@ -2801,19 +2892,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'ARCHIVE ROOM · LESSON 2/3',
+          speakerRole: 'ARCHIVE ROOM · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
               'During enrollment rush, we plugged a second backup cable between two switches so a cut wire wouldn\'t crash Registrar—and the whole switch froze! Why? Because Layer 2 frames have no timer, so broadcasts spun in a circle forever (a Broadcast Storm)!',
         ),
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'THEORY · RSTP & ETHERCHANNEL',
+          speakerRole: 'PING SCANNER · RSTP & ETHERCHANNEL',
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
               'We solve loops in two ways. First, Spanning Tree (`spanning-tree mode rapid-pvst`) automatically puts one redundant link on standby (Blocking) until the main cable fails. Second, LACP EtherChannel (`channel-group 1 mode active`) bundles two cables together so switches treat them as ONE super-fast cable with zero loop!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · RSTP & LACP',
+            badge: 'PING SCANNER · RSTP & LACP',
             title: 'REDUNDANCY WITHOUT LOOPS',
             visualKind: DialogueVisualKind.vlanTrunk,
             rows: [
@@ -2824,7 +2915,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
@@ -2837,7 +2928,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ATE CORA VILLANUEVA',
-                  speakerRole: 'LESSON 2/3 PASSED',
+                  speakerRole: 'LEAD 2/3 PASSED',
                   portraitAsset: 'assets/images/portraits/cora.png',
                   text:
                       'Exactly! Head to the Enrollment Hall for Lesson 3/3 before the Registrar Final Boss.',
@@ -2851,7 +2942,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ATE CORA VILLANUEVA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/cora.png',
                   text:
                       'STP runs on wired Ethernet switches to prevent cable loops, not wireless radio.',
@@ -2865,7 +2956,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ATE CORA VILLANUEVA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/cora.png',
                   text:
                       'Passwords are login security; STP prevents Layer 2 switching loops.',
@@ -2880,24 +2971,24 @@ class CampaignStoryData {
       roomId: 'reg_enrollment_hall',
       title: 'ENROLLMENT HALL',
       npcId: 'cora',
-      lessonTopic: 'Day 4 Checkpoint: Enrollment Queues Active',
+      lessonTopic: 'Chapter 8 Checkpoint: Registrar Network Checks',
       studySummary: 'Registrar hosts reach `enroll.oroquieta.edu.ph` with sticky port security, VLAN separation, Rapid PVST+, and LACP EtherChannel.',
       dialoguePages: [
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'ENROLLMENT HALL · LESSON 3/3',
+          speakerRole: 'ENROLLMENT HALL · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
               'Hundreds of students are queuing for enrollment right now. Before the Registrar Final Boss, let\'s check how we verify all our Layer 2 protections in Cisco IOS.',
         ),
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'THEORY · VERIFYING SWITCHING',
+          speakerRole: 'PING SCANNER · VERIFYING SWITCHING',
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
               'Always verify your work with `show` commands: `show vlan brief` confirms VLANs 10/20/30, `show spanning-tree` confirms Rapid PVST+ loop protection, and `show port-security` proves unauthorized laptops are blocked.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · VERIFYING L2 CORE',
+            badge: 'PING SCANNER · VERIFYING L2 CORE',
             title: 'REGISTRAR CHECKPOINT COMMANDS',
             visualKind: DialogueVisualKind.vlanTrunk,
             rows: [
@@ -2909,7 +3000,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'ATE CORA VILLANUEVA',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/cora.png',
           text:
@@ -2925,7 +3016,7 @@ class CampaignStoryData {
                   speakerRole: 'CH.8 FINAL BOSS UNLOCKED!',
                   portraitAsset: 'assets/images/portraits/cora.png',
                   text:
-                      'Clean! Open the Registrar Server Room Rack to beat the Day 4 Final Boss and unlock Admin Building!',
+                      'Open the Registrar Server Room rack and verify the network to unlock Admin.',
                 ),
               ],
             ),
@@ -2936,7 +3027,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ATE CORA VILLANUEVA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/cora.png',
                   text:
                       'EtherChannel keeps all bundled links active so traffic shares the extra speed!',
@@ -2950,7 +3041,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ATE CORA VILLANUEVA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/cora.png',
                   text:
                       'LACP combines physical switch links at Layer 2; DNS handles domain names at Layer 7.',
@@ -2972,20 +3063,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'MS. GRACE SANTOS',
-          speakerRole: 'ACCOUNTING HEAD · LESSON 1/3',
+          speakerRole: 'ACCOUNTING HEAD · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/grace.png',
           text:
               'Welcome to Admin Building! We have 50 office laptops that need automatic IP addresses via DHCP—but our DHCP server sits way back in the BSIT Building!',
         ),
         DialoguePage(
           speakerName: 'MS. GRACE SANTOS',
-          speakerRole: 'THEORY · DHCP RELAY & SLAAC',
+          speakerRole: 'PING SCANNER · DHCP RELAY & SLAAC',
           portraitAsset: 'assets/images/portraits/grace.png',
           text:
               'When a laptop asks for an IP, it shouts a Broadcast ("Anyone have an IP?"). Routers normally block broadcasts so they do not flood the whole campus! Adding `ip helper-address 192.168.10.2` tells `Admin-R3` to forward that request straight to BSIT-Server. Also, we use `ip dhcp excluded-address` so DHCP never hands out IPs already reserved for printers or routers! (For IPv6, devices can auto-configure themselves using SLAAC.)',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · DHCPV4 & SLAAC',
+            badge: 'PING SCANNER · DHCPV4 & SLAAC',
             title: 'AUTOMATIC IP ASSIGNMENT',
+            visualKind: DialogueVisualKind.iosTerminal,
             rows: [
               DialogueExampleRow(tag: 'ip dhcp excluded-address', detail: 'Protects static Server/Router IPs from conflicts', accentHex: 0xFFFBBF24),
               DialogueExampleRow(tag: 'ip helper-address 192.168.10.2', detail: 'Forwards DHCP requests across subnets to BSIT', accentHex: 0xFF38BDF8),
@@ -2995,7 +3087,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'MS. GRACE SANTOS',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/grace.png',
           text:
@@ -3008,7 +3100,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MS. GRACE SANTOS',
-                  speakerRole: 'LESSON 1/3 PASSED',
+                  speakerRole: 'LEAD 1/3 PASSED',
                   portraitAsset: 'assets/images/portraits/grace.png',
                   text:
                       'Exactly! Avoiding duplicate-IP conflicts saves the whole office. Head to the Conference Room (Lesson 2/3) for Wireless LANs.',
@@ -3022,7 +3114,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MS. GRACE SANTOS',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/grace.png',
                   text:
                       'Excluded addresses only tell DHCP which IPs to skip when handing out leases to PCs.',
@@ -3036,7 +3128,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MS. GRACE SANTOS',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/grace.png',
                   text:
                       'DHCPv4 is for IPv4 addresses; IPv6 uses SLAAC or DHCPv6.',
@@ -3058,19 +3150,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'ENGR. JO',
-          speakerRole: 'WIRELESS CONTRACTOR · LESSON 2/3',
+          speakerRole: 'WIRELESS CONTRACTOR · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/jo.png',
           text:
               'Admin video calls keep stuttering! Worse, my scanner caught a fake open Wi-Fi named `FREE_OROQUIETA_TEST` using that same Ghost hardware `000c.29` (Ghost Clue #4!). Let\'s fix our wireless airwaves.',
         ),
         DialoguePage(
           speakerName: 'ENGR. JO',
-          speakerRole: 'THEORY · WI-FI CHANNELS & WPA2',
+          speakerRole: 'PING SCANNER · WI-FI CHANNELS & WPA2',
           portraitAsset: 'assets/images/portraits/jo.png',
           text:
               '2.4 GHz Wi-Fi channels overlap like wide radio stations—if two nearby Access Points use Channel 1 and Channel 3, they talk over each other! Only Channels 1, 6, and 11 sit completely apart. And always lock Wi-Fi with WPA2-AES encryption rather than Open Wi-Fi.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · 2.4 GHZ WI-FI',
+            badge: 'PING SCANNER · 2.4 GHZ WI-FI',
             title: 'CLEAN CHANNELS & SECURITY',
             visualKind: DialogueVisualKind.wifiSpectrum,
             rows: [
@@ -3082,7 +3174,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'ENGR. JO',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/jo.png',
           text:
@@ -3095,7 +3187,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ENGR. JO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/jo.png',
                   text:
                       'Each channel spills into its neighbors, so 1, 2, and 3 collide heavily!',
@@ -3123,7 +3215,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'ENGR. JO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/jo.png',
                   text:
                       '4 and 8 still overlap slightly, and 12 is not a standard non-overlapping trio. The clean trio is always 1, 6, and 11!',
@@ -3144,20 +3236,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'MR. TOMAS DELA PENA',
-          speakerRole: 'ISP TECHNICIAN · LESSON 3/3',
+          speakerRole: 'ISP TECHNICIAN · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/tomas.png',
           text:
               'All campus internet traffic hits my ISP edge here—and right now it is falling into a black hole! Someone injected a fake Default Route pointing to `192.168.99.254` (Ghost Clue #5!).',
         ),
         DialoguePage(
           speakerName: 'MR. TOMAS DELA PENA',
-          speakerRole: 'THEORY · DEFAULT & FLOATING ROUTES',
+          speakerRole: 'PING SCANNER · DEFAULT & FLOATING ROUTES',
           portraitAsset: 'assets/images/portraits/tomas.png',
           text:
               'A Default Route (`0.0.0.0 0.0.0.0`) is the "catch-all" exit for any unknown internet IP. Every route has a trust score called Administrative Distance (AD)—lower wins! A normal static route has `AD 1`. A Floating Static backup route uses a higher AD (like `5`) so it stays asleep until the main ISP line drops!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · STATIC & FLOATING ROUTES',
+            badge: 'PING SCANNER · STATIC & FLOATING ROUTES',
             title: 'ADMIN-R3 EDGE ROUTING',
+            visualKind: DialogueVisualKind.topology,
             rows: [
               DialogueExampleRow(tag: 'DEFAULT ROUTE', detail: 'ip route 0.0.0.0 0.0.0.0 203.177.12.1 (AD 1)', accentHex: 0xFF34D399),
               DialogueExampleRow(tag: 'FLOATING BACKUP', detail: 'ip route 0.0.0.0 0.0.0.0 <backup> 5 (AD 5)', accentHex: 0xFFFBBF24),
@@ -3167,7 +3260,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'MR. TOMAS DELA PENA',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/tomas.png',
           text:
@@ -3194,7 +3287,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MR. TOMAS DELA PENA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/tomas.png',
                   text:
                       'Opposite! In routing, LOWER Administrative Distance always wins (AD 1 beats AD 5). Higher AD waits as backup.',
@@ -3208,7 +3301,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MR. TOMAS DELA PENA',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/tomas.png',
                   text:
                       'AD only picks which route is preferred; it does not encrypt traffic.',
@@ -3228,20 +3321,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'MS. GRACE SANTOS',
-          speakerRole: 'ACCOUNTING OFFICE · LESSON 1/3',
+          speakerRole: 'ACCOUNTING OFFICE · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/grace.png',
           text:
               'Chapter 10! Typing manual static routes on every router gets exhausting as a campus grows. Dynamic routing with OSPFv2 lets routers introduce themselves and share maps automatically!',
         ),
         DialoguePage(
           speakerName: 'MS. GRACE SANTOS',
-          speakerRole: 'THEORY · OSPF AREA 0 & PASSIVE PORTS',
+          speakerRole: 'PING SCANNER · OSPF AREA 0 & PASSIVE PORTS',
           portraitAsset: 'assets/images/portraits/grace.png',
           text:
               'When `router ospf 1` runs in backbone Area 0, routers send "Hello" packets to find neighbor routers (`FULL/DR`). However, we set `passive-interface` on PC-facing ports so the router does not spam Hello packets at student PCs.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · OSPFV2 AREA 0',
+            badge: 'PING SCANNER · OSPFV2 AREA 0',
             title: 'FORMING OSPF NEIGHBORS',
+            visualKind: DialogueVisualKind.topology,
             rows: [
               DialogueExampleRow(tag: 'router ospf 1', detail: 'Starts dynamic OSPF routing', accentHex: 0xFF38BDF8),
               DialogueExampleRow(tag: 'network ... area 0', detail: 'Shares subnet map in Area 0', accentHex: 0xFF34D399),
@@ -3251,7 +3345,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'MS. GRACE SANTOS',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/grace.png',
           text:
@@ -3264,7 +3358,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MS. GRACE SANTOS',
-                  speakerRole: 'LESSON 1/3 PASSED',
+                  speakerRole: 'LEAD 1/3 PASSED',
                   portraitAsset: 'assets/images/portraits/grace.png',
                   text:
                       'Right! PCs are not routers. Head to the Security Office (Lesson 2/3) for ACLs and NAT/PAT.',
@@ -3278,7 +3372,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MS. GRACE SANTOS',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/grace.png',
                   text:
                       'User PCs still work normally and their subnet is still advertised—only OSPF Hello chatter is paused on that port.',
@@ -3292,7 +3386,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'MS. GRACE SANTOS',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/grace.png',
                   text:
                       'OSPF is a Layer 3 routing protocol built for routers!',
@@ -3312,19 +3406,19 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'KUYA GIL',
-          speakerRole: 'CAMPUS SECURITY · LESSON 2/3',
+          speakerRole: 'CAMPUS SECURITY · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/gil.png',
           text:
               'Two big security tools protect Admin: Access Control Lists (ACLs) act like a security checklist at the router gate, and PAT Overload lets all private campus IPs (`192.168.x.x`) share one public ISP address!',
         ),
         DialoguePage(
           speakerName: 'KUYA GIL',
-          speakerRole: 'THEORY · IMPLICIT DENY & PAT',
+          speakerRole: 'PING SCANNER · IMPLICIT DENY & PAT',
           portraitAsset: 'assets/images/portraits/gil.png',
           text:
               'Watch out for the #1 beginner ACL trap: every Cisco ACL has an invisible `deny any` at the very bottom! If you only add a `deny` rule for one bad host and forget `permit ip any any` below it, you accidentally block the whole campus!',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · ACL & PAT OVERLOAD',
+            badge: 'PING SCANNER · ACL & PAT OVERLOAD',
             title: 'FILTERING & TRANSLATING TRAFFIC',
             visualKind: DialogueVisualKind.iosTerminal,
             rows: [
@@ -3335,7 +3429,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'KUYA GIL',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/gil.png',
           text:
@@ -3348,7 +3442,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'KUYA GIL',
-                  speakerRole: 'LESSON 2/3 PASSED',
+                  speakerRole: 'LEAD 2/3 PASSED',
                   portraitAsset: 'assets/images/portraits/gil.png',
                   text:
                       'Sharp! Always remember that invisible deny. Visit Dr. Reyes\' Office for Lesson 3/3.',
@@ -3362,7 +3456,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'KUYA GIL',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/gil.png',
                   text:
                       'Watch out! Cisco ACLs end with an invisible `deny any`, NOT permit any.',
@@ -3376,7 +3470,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'KUYA GIL',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/gil.png',
                   text:
                       'PAT translates private IPv4 addresses into a public IPv4 address; an ACL without a permit rule drops all packets!',
@@ -3391,25 +3485,26 @@ class CampaignStoryData {
       roomId: 'admin_reyes_office',
       title: 'DR. REYES\' OFFICE',
       npcId: 'alfonso',
-      lessonTopic: 'Day 5 Checkpoint: Edge Routing & NAT Shield Online',
+      lessonTopic: 'Chapter 10 Checkpoint: Edge Routing and NAT',
       studySummary: 'DHCPv4, WPA2 Wi-Fi, OSPF Area 0, ACL 1, and PAT overload run green across Admin Building.',
       dialoguePages: [
         DialoguePage(
           speakerName: 'DR. ALFONSO REYES',
-          speakerRole: 'VP FOR ADMINISTRATION · LESSON 3/3',
+          speakerRole: 'VP FOR ADMINISTRATION · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/alfonso.png',
           text:
               'All five Ghost Clues point straight to the Instructor Building! Before you face the Admin Final Boss, make sure you know which side of the router faces `inside` (campus LAN) vs `outside` (public ISP).',
         ),
         DialoguePage(
           speakerName: 'DR. ALFONSO REYES',
-          speakerRole: 'THEORY · NAT INSIDE VS OUTSIDE',
+          speakerRole: 'PING SCANNER · NAT INSIDE VS OUTSIDE',
           portraitAsset: 'assets/images/portraits/alfonso.png',
           text:
               'NAT/PAT needs to know which port holds private campus addresses (`ip nat inside`) and which port connects to the public internet ISP (`ip nat outside`) so it knows which direction to translate.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · NAT INTERFACES',
+            badge: 'PING SCANNER · NAT INTERFACES',
             title: 'INSIDE LAN VS OUTSIDE WAN',
+            visualKind: DialogueVisualKind.topology,
             rows: [
               DialogueExampleRow(tag: 'ip nat inside', detail: 'Applied on private campus LAN ports', accentHex: 0xFF34D399),
               DialogueExampleRow(tag: 'ip nat outside', detail: 'Applied on the public ISP WAN port', accentHex: 0xFF38BDF8),
@@ -3418,7 +3513,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'DR. ALFONSO REYES',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/alfonso.png',
           text:
@@ -3434,7 +3529,7 @@ class CampaignStoryData {
                   speakerRole: 'CH.10 FINAL BOSS UNLOCKED!',
                   portraitAsset: 'assets/images/portraits/alfonso.png',
                   text:
-                      'Excellent! Head to the Admin Server Closet Rack to defeat the Day 5 Final Boss and unlock the Instructor Building!',
+                      'Verify the rack in the Admin Server Closet to unlock the Instructor Building.',
                 ),
               ],
             ),
@@ -3445,7 +3540,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'DR. ALFONSO REYES',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/alfonso.png',
                   text:
                       '`ip nat inside` is for our private campus LAN side, not the public ISP side.',
@@ -3459,7 +3554,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'DR. ALFONSO REYES',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/alfonso.png',
                   text:
                       '`switchport mode trunk` is for Layer 2 switch VLANs, not edge NAT!',
@@ -3481,20 +3576,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'PROF. ELENA CRUZ',
-          speakerRole: 'CASE LAB A · LESSON 1/3',
+          speakerRole: 'CASE LAB A · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/elena.png',
           text:
-              'Final day—the Instructor Building! Before we confront the Rogue-Rig behind all these glitches, prove your troubleshooting skills on three real Trouble Tickets. In Ticket 1, `CaseA-PC` has no link light at all.',
+              'Three fault tickets stand between us and Security Ops. Start with CaseA-PC. Its link light is off.',
         ),
         DialoguePage(
           speakerName: 'PROF. ELENA CRUZ',
-          speakerRole: 'THEORY · SPOTTING A L1 FAULT',
+          speakerRole: 'PING SCANNER · SPOTTING A L1 FAULT',
           portraitAsset: 'assets/images/portraits/elena.png',
           text:
               'When a PC\'s link LED is dark, always check Layer 1 first! Someone plugged a Cross-Over cord between `CaseA-PC` and `Faculty-SW1`—since a PC and Switch are different device types, they need Copper Straight-Through.',
           exampleCard: DialogueExampleCard(
             badge: 'TICKET 1 · LAYER 1 FAULT',
             title: 'DIAGNOSING CASEA-PC',
+            visualKind: DialogueVisualKind.cabling,
             rows: [
               DialogueExampleRow(tag: 'SYMPTOM', detail: 'Link LED dark / line protocol down', accentHex: 0xFFF87171),
               DialogueExampleRow(tag: 'ROOT CAUSE', detail: 'Cross-Over used between PC and Switch', accentHex: 0xFFFBBF24),
@@ -3504,7 +3600,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'PROF. ELENA CRUZ',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/elena.png',
           text:
@@ -3517,7 +3613,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. ELENA CRUZ',
-                  speakerRole: 'LESSON 1/3 PASSED',
+                  speakerRole: 'LEAD 1/3 PASSED',
                   portraitAsset: 'assets/images/portraits/elena.png',
                   text:
                       'Correct! Move to Case Lab B (Lesson 2/3) to inspect Ticket 2.',
@@ -3531,7 +3627,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. ELENA CRUZ',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/elena.png',
                   text:
                       'DNS cannot work when the physical Layer 1 cable link is down!',
@@ -3545,7 +3641,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. ELENA CRUZ',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/elena.png',
                   text:
                       'OSPF is Layer 3 routing; it cannot fix a wrong physical cable.',
@@ -3565,20 +3661,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'PROF. MARISSA LIM',
-          speakerRole: 'CASE LAB B · LESSON 2/3',
+          speakerRole: 'CASE LAB B · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/marissa.png',
           text:
               'In Ticket 2, `Faculty-PC1` (`192.168.22.10`) has a green cable LED, yet it cannot reach any other building! Look closely at its IPv4 settings.',
         ),
         DialoguePage(
           speakerName: 'PROF. MARISSA LIM',
-          speakerRole: 'THEORY · MASK & GATEWAY MISMATCH',
+          speakerRole: 'PING SCANNER · MASK & GATEWAY MISMATCH',
           portraitAsset: 'assets/images/portraits/marissa.png',
           text:
               'Someone saved a tiny `/30` mask (`255.255.255.252`) and a bogus gateway (`192.168.99.1`)! Remember: a PC\'s Default Gateway MUST sit inside the PC\'s own local subnet (`192.168.22.1`), and the mask must match the `/24` LAN (`255.255.255.0`).',
           exampleCard: DialogueExampleCard(
             badge: 'TICKET 2 · LAYER 3 FAULT',
             title: 'FACULTY-PC1 IPCONFIG',
+            visualKind: DialogueVisualKind.iosTerminal,
             rows: [
               DialogueExampleRow(tag: 'BAD CONFIG', detail: 'Mask 255.255.255.252 (/30) & GW 192.168.99.1', accentHex: 0xFFF87171),
               DialogueExampleRow(tag: 'GOOD CONFIG', detail: 'Mask 255.255.255.0 (/24) & GW 192.168.22.1', accentHex: 0xFF34D399),
@@ -3587,7 +3684,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'PROF. MARISSA LIM',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/marissa.png',
           text:
@@ -3600,7 +3697,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. MARISSA LIM',
-                  speakerRole: 'LESSON 2/3 PASSED',
+                  speakerRole: 'LEAD 2/3 PASSED',
                   portraitAsset: 'assets/images/portraits/marissa.png',
                   text:
                       'Exactly! A PC cannot use a router exit door outside its own local subnet. Head to Case Lab C for Lesson 3/3.',
@@ -3614,7 +3711,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. MARISSA LIM',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/marissa.png',
                   text:
                       '`/24` (`255.255.255.0`) is the right mask here! The bogus gateway `192.168.99.1` broke off-subnet traffic.',
@@ -3628,7 +3725,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. MARISSA LIM',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/marissa.png',
                   text:
                       'Layer 1 cables carry any IP packet; the mistake is in Layer 3 IP configuration.',
@@ -3648,14 +3745,14 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'PROF. MARISSA LIM',
-          speakerRole: 'CASE LAB C · LESSON 3/3',
+          speakerRole: 'CASE LAB C · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/marissa.png',
           text:
               'Last ticket before the Semi-Boss! In Ticket 3, `CaseC-PC` can ping `192.168.10.2` by IP, yet opening `enroll.oroquieta.edu.ph` fails.',
         ),
         DialoguePage(
           speakerName: 'PROF. MARISSA LIM',
-          speakerRole: 'THEORY · ISOLATING DNS',
+          speakerRole: 'PING SCANNER · ISOLATING DNS',
           portraitAsset: 'assets/images/portraits/marissa.png',
           text:
               'When `ping <IP>` works, Layers 1, 2, and 3 are ALREADY healthy! That narrows the fault down to Layer 7 DNS: someone pointed `CaseC-PC`\'s DNS Server field to `192.168.99.99` instead of `192.168.22.2`.',
@@ -3672,7 +3769,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'PROF. MARISSA LIM',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/marissa.png',
           text:
@@ -3699,7 +3796,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. MARISSA LIM',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/marissa.png',
                   text:
                       'If `ping 192.168.10.2` already passes, the physical cable works fine!',
@@ -3713,7 +3810,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. MARISSA LIM',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/marissa.png',
                   text:
                       'STP prevents switch cable loops, not domain name lookup failures.',
@@ -3733,20 +3830,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'PROF. ISIDRO NAVARRO',
-          speakerRole: 'SENIOR INSTRUCTOR · LESSON 1/3',
+          speakerRole: 'SENIOR INSTRUCTOR · LEAD 1/3',
           portraitAsset: 'assets/images/portraits/isidro.png',
           text:
-              'Final Chapter! Before we shut down the Rogue-Rig in Security Ops, let\'s review how you design a clean campus network from scratch.',
+              'Before you check the device in Security Ops, review how to assign addresses across the campus network.',
         ),
         DialoguePage(
           speakerName: 'PROF. ISIDRO NAVARRO',
-          speakerRole: 'THEORY · VLSM, FIBER & HARDENING',
+          speakerRole: 'PING SCANNER · VLSM, FIBER & HARDENING',
           portraitAsset: 'assets/images/portraits/isidro.png',
           text:
               'Always allocate VLSM subnets from LARGEST host count down to SMALLEST (`/25` -> `/27` -> `/28` -> `/30`) so blocks fit neatly without overlapping. Use Fiber Optic between buildings (immune to EMI and reaches kilometers), and lock user ports with sticky Port Security.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · CAMPUS DESIGN',
+            badge: 'PING SCANNER · CAMPUS DESIGN',
             title: 'BEST PRACTICES',
+            visualKind: DialogueVisualKind.topology,
             rows: [
               DialogueExampleRow(tag: 'VLSM ORDER', detail: 'Largest first: /25 -> /27 -> /28 -> /30', accentHex: 0xFF38BDF8),
               DialogueExampleRow(tag: 'FIBER BACKBONE', detail: 'Long range & immune to motor EMI', accentHex: 0xFF34D399),
@@ -3756,7 +3854,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'PROF. ISIDRO NAVARRO',
-          speakerRole: 'QUICK CHECK · LESSON 1/3',
+          speakerRole: 'FIELD CHECK · LEAD 1/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/isidro.png',
           text:
@@ -3769,10 +3867,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. ISIDRO NAVARRO',
-                  speakerRole: 'LESSON 1/3 PASSED',
+                  speakerRole: 'LEAD 1/3 PASSED',
                   portraitAsset: 'assets/images/portraits/isidro.png',
                   text:
-                      'Right! That prevents overlapping blocks. Head to Security Operations (Lesson 2/3) to track down Rogue-Rig.',
+                      'Right. That keeps the address blocks from overlapping. Meet Kuya Gil in Security Operations for Lead 2.',
                 ),
               ],
             ),
@@ -3783,7 +3881,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. ISIDRO NAVARRO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/isidro.png',
                   text:
                       'Starting small fragments address space and causes boundary overlaps!',
@@ -3797,7 +3895,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. ISIDRO NAVARRO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/isidro.png',
                   text:
                       'Always allocate by host size (largest first), never alphabetically.',
@@ -3817,20 +3915,21 @@ class CampaignStoryData {
       dialoguePages: [
         DialoguePage(
           speakerName: 'KUYA GIL',
-          speakerRole: 'SECURITY OPERATIONS · LESSON 2/3',
+          speakerRole: 'SECURITY OPERATIONS · LEAD 2/3',
           portraitAsset: 'assets/images/portraits/gil.png',
           text:
-              'We found it! All 5 Ghost Clues—the flapping MAC, fake DHCP offer, Port Security trip, open Wi-Fi, and poisoned default route—came from an old Capstone test rig (`Rogue-Rig`) hidden right here and wired into `BSIT-SW1 Fa0/8`!',
+              'I matched all five clues to Rogue-Rig, a Capstone device plugged into BSIT-SW1 Fa0/8. Its logs show it copied Kenji’s ID before making the changes. That clears him.',
         ),
         DialoguePage(
           speakerName: 'KUYA GIL',
-          speakerRole: 'THEORY · INCIDENT CONTAINMENT',
+          speakerRole: 'PING SCANNER · INCIDENT CONTAINMENT',
           portraitAsset: 'assets/images/portraits/gil.png',
           text:
               'Once you trace a rogue device\'s MAC address (`000c.2999.bad1`) to a switch port (`Fa0/8`), you contain the threat immediately by unplugging its cable or running `shutdown` on that switch port.',
           exampleCard: DialogueExampleCard(
-            badge: 'EXAMPLE · INCIDENT RESPONSE',
+            badge: 'PING SCANNER · INCIDENT RESPONSE',
             title: 'CONTAINING ROGUE-RIG',
+            visualKind: DialogueVisualKind.vlanTrunk,
             rows: [
               DialogueExampleRow(tag: 'EVIDENCE', detail: 'MAC 000c.2999.bad1 on BSIT-SW1 Fa0/8', accentHex: 0xFFF87171),
               DialogueExampleRow(tag: 'CONTAINMENT', detail: 'Unplug Rogue-Rig OR "shutdown" Fa0/8', accentHex: 0xFF34D399),
@@ -3839,7 +3938,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'KUYA GIL',
-          speakerRole: 'QUICK CHECK · LESSON 2/3',
+          speakerRole: 'FIELD CHECK · LEAD 2/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/gil.png',
           text:
@@ -3852,10 +3951,10 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'KUYA GIL',
-                  speakerRole: 'LESSON 2/3 PASSED',
+                  speakerRole: 'LEAD 2/3 PASSED',
                   portraitAsset: 'assets/images/portraits/gil.png',
                   text:
-                      'Clean containment! Step into the Defense Room for Lesson 3/3 before the Final Campus Boss.',
+                      'That will isolate the rig. Review the audit in the Defense Room, then return here to contain it and verify the network.',
                 ),
               ],
             ),
@@ -3866,7 +3965,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'KUYA GIL',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/gil.png',
                   text:
                       'That legitimizes the rogue box instead of isolating it!',
@@ -3880,7 +3979,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'KUYA GIL',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/gil.png',
                   text:
                       'Open Wi-Fi weakens security even more. Unplug or shut down the rogue port!',
@@ -3895,25 +3994,26 @@ class CampaignStoryData {
       roomId: 'instr_defense_room',
       title: 'DEFENSE ROOM',
       npcId: 'isidro',
-      lessonTopic: 'Day 6 Final Defense & Whole-Campus Audit',
+      lessonTopic: 'Chapter 12: Final Defense and Campus Audit',
       studySummary: 'Prove Networking 1 and 2 mastery from Layer 1 cabling through OSPF, ACL/NAT, and rogue containment.',
       dialoguePages: [
         DialoguePage(
           speakerName: 'PROF. ISIDRO NAVARRO',
-          speakerRole: 'FINAL DEFENSE PANEL · LESSON 3/3',
+          speakerRole: 'FINAL DEFENSE PANEL · LEAD 3/3',
           portraitAsset: 'assets/images/portraits/isidro.png',
           text:
               'Look how far you have come—from learning what a Switch is in BSIT Help Desk to tracing a campus-wide rogue attack across 6 buildings! Let\'s review the whole chain before the Final Boss.',
         ),
         DialoguePage(
           speakerName: 'PROF. ISIDRO NAVARRO',
-          speakerRole: 'THEORY · FULL-STACK CAMPUS',
+          speakerRole: 'PING SCANNER · FULL-STACK CAMPUS',
           portraitAsset: 'assets/images/portraits/isidro.png',
           text:
               'A healthy campus needs every layer working together: Layer 1/2 (right cables, T568B, VLANs, Rapid PVST+, LACP), Layer 3 (VLSM subnets, Inter-VLAN, OSPF Area 0), and Security (SSHv2, Port Security, ACLs, PAT, and Rogue-Rig offline).',
           exampleCard: DialogueExampleCard(
             badge: 'CAMPUS ARCHITECTURE',
             title: 'END-TO-END PACKET PATH',
+            visualKind: DialogueVisualKind.topology,
             rows: [
               DialogueExampleRow(tag: 'L1 / L2', detail: 'Straight-Through/Cross-Over + VLANs + RSTP', accentHex: 0xFF34D399),
               DialogueExampleRow(tag: 'L3 ROUTING', detail: 'Subnets + Inter-VLAN + OSPF Area 0', accentHex: 0xFF38BDF8),
@@ -3923,7 +4023,7 @@ class CampaignStoryData {
         ),
         DialoguePage(
           speakerName: 'PROF. ISIDRO NAVARRO',
-          speakerRole: 'QUICK CHECK · LESSON 3/3',
+          speakerRole: 'FIELD CHECK · LEAD 3/3',
           isQuiz: true,
           portraitAsset: 'assets/images/portraits/isidro.png',
           text:
@@ -3950,7 +4050,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. ISIDRO NAVARRO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/isidro.png',
                   text:
                       'Shutting down `Core-R1` cuts off every building from BSIT-Server!',
@@ -3964,7 +4064,7 @@ class CampaignStoryData {
               responsePages: [
                 DialoguePage(
                   speakerName: 'PROF. ISIDRO NAVARRO',
-                  speakerRole: 'WHY THAT IS INCORRECT',
+                  speakerRole: 'TRY AGAIN',
                   portraitAsset: 'assets/images/portraits/isidro.png',
                   text:
                       'That undoes all VLAN isolation and SSH encryption hardening!',
@@ -4255,4 +4355,159 @@ class CampaignStoryData {
       ),
     ];
   }
+
+  static ChapterStoryBriefing briefingForChapter(int chapterNumber) {
+    return chapterBriefings[chapterNumber.clamp(1, 12)]!;
+  }
+
+  static const Map<int, ChapterStoryBriefing> chapterBriefings = {
+    1: ChapterStoryBriefing(
+      chapterNumber: 1,
+      stakesLabel: 'BSIT Morning Lab Startup',
+      beginnerAnalogy:
+          'A Straight-Through cable links two different devices (PC to Switch), like plugging a desk lamp into a wall outlet.',
+      faultSummary:
+          'PC-1 has no link light. Its cable to the switch is a Cross-Over cable.',
+      broadcastLine:
+          'CAMPUS PA: Morning lab doors are open! BSIT stations show no link lights. Check cable types first.',
+      urgentShake: false,
+    ),
+    2: ChapterStoryBriefing(
+      chapterNumber: 2,
+      stakesLabel: 'BSIT Default Gateway',
+      beginnerAnalogy:
+          'A Default Gateway is the building exit door. Without that address, packets stay trapped inside one room.',
+      faultSummary: 'PC-2 has an IP address and an empty default gateway field.',
+      broadcastLine:
+          'BSIT: Local pings work. Check the default gateway before you test another building.',
+      urgentShake: false,
+    ),
+    3: ChapterStoryBriefing(
+      chapterNumber: 3,
+      stakesLabel: 'BFPT Cold-Chain Sensor Uplink',
+      beginnerAnalogy:
+          'A /26 subnet mask slices one big block into four smaller 64-address lanes so sensor racks stay separate.',
+      faultSummary:
+          'The BFPT uplink uses a /24 mask that overlaps the lab PCs’ subnet.',
+      broadcastLine:
+          'BFPT: Cold-storage sensors lost their uplink. Verify the /26 mask.',
+      urgentShake: true,
+    ),
+    4: ChapterStoryBriefing(
+      chapterNumber: 4,
+      stakesLabel: 'BFPT Sensor Link and Duplex',
+      beginnerAnalogy:
+          'Full-duplex lets two devices talk and listen at the same time, like a two-lane bridge instead of a one-lane alley.',
+      faultSummary:
+          'The BFPT trunk reports collisions after a change to half-duplex.',
+      broadcastLine:
+          'BFPT: The switch reports collisions. Check both ends of the link for matching duplex settings.',
+      urgentShake: true,
+    ),
+    5: ChapterStoryBriefing(
+      chapterNumber: 5,
+      stakesLabel: 'BTLED Point-to-Point /30 Links',
+      beginnerAnalogy:
+          'A /30 mask gives two usable router addresses and zero waste, like a private walkie-talkie channel between two roofs.',
+      faultSummary:
+          'The BTLED router link uses the broadcast address of its /30 subnet.',
+      broadcastLine:
+          'CAMPUS PA: Morning briefing in BTLED! Point-to-point links are silent. Check your /30 host addresses.',
+      urgentShake: false,
+    ),
+    6: ChapterStoryBriefing(
+      chapterNumber: 6,
+      stakesLabel: 'BTLED DNS and SSH Access',
+      beginnerAnalogy:
+          'DNS acts like your phone contacts list: it translates a human hostname into a numeric IP address.',
+      faultSummary: 'The router accepts Telnet, and the DNS record is missing.',
+      broadcastLine:
+          'BTLED: Secure remote access with SSH and restore DNS before the service checks.',
+      urgentShake: true,
+    ),
+    7: ChapterStoryBriefing(
+      chapterNumber: 7,
+      stakesLabel: 'Registrar VLAN Segmentation',
+      beginnerAnalogy:
+          'VLANs paint separate virtual lanes on one physical switch so student PCs never mix with registrar grades.',
+      faultSummary:
+          'The Registrar counter uses the guest VLAN, so staff cannot reach the grade server.',
+      broadcastLine:
+          'REGISTRAR: Students are lining up. Staff terminals cannot reach the records on VLAN 20.',
+      urgentShake: false,
+    ),
+    8: ChapterStoryBriefing(
+      chapterNumber: 8,
+      stakesLabel: 'Registrar VLAN Routing and Redundancy',
+      beginnerAnalogy:
+          'Router-on-a-Stick uses one trunk cable with tagged subinterfaces so every VLAN shares a single gateway.',
+      faultSummary:
+          'The Registrar lacks a working redundant link, and VLAN 20 needs a route to the campus core.',
+      broadcastLine:
+          'REGISTRAR: Verify VLAN routing, Spanning Tree, and the EtherChannel links before the desk opens.',
+      urgentShake: true,
+    ),
+    9: ChapterStoryBriefing(
+      chapterNumber: 9,
+      stakesLabel: 'Admin Wireless and Address Assignment',
+      beginnerAnalogy:
+          'DHCP lends a device an IP address, like a help desk issuing a temporary room pass.',
+      faultSummary:
+          'Admin clients need a working wireless connection, an IP lease, and a route out of the building.',
+      broadcastLine:
+          'ADMIN: Restore wireless access and address assignment, then test the route out of the building.',
+      urgentShake: true,
+    ),
+    10: ChapterStoryBriefing(
+      chapterNumber: 10,
+      stakesLabel: 'Admin OSPF and Edge Firewall',
+      beginnerAnalogy:
+          'OSPF lets routers share live roadmaps so traffic detours around any cut campus fiber link.',
+      faultSummary:
+          'The core router cannot learn the Admin routes until the OSPF link works.',
+      broadcastLine:
+          'ALL HANDS: Marco, Cora, and Tonyo are converging on the IT plaza! Sync OSPF Area 0 neighbors now.',
+      urgentShake: true,
+    ),
+    11: ChapterStoryBriefing(
+      chapterNumber: 11,
+      stakesLabel: 'Instructor Troubleshooting Tickets',
+      beginnerAnalogy:
+          'Check the cable before the IP settings, then test name lookup. Each check gives you a place to start the next one.',
+      faultSummary:
+          'The three case labs report a cable fault, incorrect IP settings, and a DNS fault.',
+      broadcastLine:
+          'INSTRUCTOR: Check the three case labs before you follow the evidence to Security Operations.',
+      urgentShake: false,
+    ),
+    12: ChapterStoryBriefing(
+      chapterNumber: 12,
+      stakesLabel: 'Final Defense and Campus Audit',
+      beginnerAnalogy:
+          'Full campus defense combines clean cabling, VLAN isolation, OSPF redundancy, and strict ACLs in one core.',
+      faultSummary:
+          'The panel needs evidence that each wing can reach BSIT-Server before enrollment opens.',
+      broadcastLine:
+          'FINAL DEFENSE: Follow the evidence to Security Operations, then verify connectivity across all six wings.',
+      urgentShake: true,
+    ),
+  };
+}
+
+class ChapterStoryBriefing {
+  const ChapterStoryBriefing({
+    required this.chapterNumber,
+    required this.stakesLabel,
+    required this.beginnerAnalogy,
+    required this.faultSummary,
+    required this.broadcastLine,
+    required this.urgentShake,
+  });
+
+  final int chapterNumber;
+  final String stakesLabel;
+  final String beginnerAnalogy;
+  final String faultSummary;
+  final String broadcastLine;
+  final bool urgentShake;
 }

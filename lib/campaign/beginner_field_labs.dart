@@ -1,3 +1,4 @@
+import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
@@ -175,9 +176,16 @@ class BeginnerFieldLabSpec {
     ),
   ];
 
+  static const Map<String, String> _idAliases = {
+    'lab_t568b': 'lab_rj45_crimper',
+    'lab_port_matcher': 'lab_port_gatekeeper',
+    'lab_wifi_acl': 'lab_wifi_firewall',
+  };
+
   static BeginnerFieldLabSpec? byId(String id) {
+    final canonical = _idAliases[id] ?? id;
     for (final lab in allLabs) {
-      if (lab.id == id) return lab;
+      if (lab.id == canonical) return lab;
     }
     return null;
   }
@@ -237,6 +245,7 @@ class _BeginnerFieldLabDialogState extends State<_BeginnerFieldLabDialog> {
       Navigator.of(context).pop(true);
       return;
     }
+    GameSfx.task.play();
     final alreadyDone =
         widget.controller.completedFieldLabs.contains(widget.lab.id);
     final msg = widget.controller.completeFieldLab(widget.lab);
@@ -264,10 +273,10 @@ class _BeginnerFieldLabDialogState extends State<_BeginnerFieldLabDialog> {
         ),
         child: CustomPaint(
           painter: const PixelChamferPainter(
-            fillColor: Color(0xFF0E1525),
-            borderColor: Color(0xFF38E8FF),
+            fillColor: Color(0xF00B1220),
+            borderColor: Color(0xFF38BDF8),
             notchSize: 5,
-            borderWidth: 2,
+            borderWidth: 1.5,
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
@@ -282,12 +291,13 @@ class _BeginnerFieldLabDialogState extends State<_BeginnerFieldLabDialog> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF141C2E),
+                        color: const Color(0xFF17243B),
+                        borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: alreadyDone
-                              ? const Color(0xFF22C55E)
-                              : const Color(0xFFF3A833),
-                          width: 1.5,
+                              ? const Color(0xFF34D399)
+                              : const Color(0xFFFBBF24),
+                          width: 1.3,
                         ),
                       ),
                       child: Text(
@@ -324,10 +334,11 @@ class _BeginnerFieldLabDialogState extends State<_BeginnerFieldLabDialog> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF141C2E),
+                          color: const Color(0xFF17243B),
+                          borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: const Color(0xFF546082),
-                            width: 1.5,
+                            color: const Color(0xFF3B4D6B),
+                            width: 1.3,
                           ),
                         ),
                         child: const Text(
@@ -491,6 +502,7 @@ class _OsiStackLabGameState extends State<_OsiStackLabGame> {
   void _pickLayer(String chosen) {
     final target = _cards[_index];
     if (chosen == target.layer) {
+      GameSfx.correct.play();
       setState(() {
         _feedback = null;
         if (_index + 1 < _cards.length) {
@@ -500,6 +512,7 @@ class _OsiStackLabGameState extends State<_OsiStackLabGame> {
         }
       });
     } else {
+      GameSfx.retry.play();
       setState(() {
         _feedback = 'Try another answer.';
       });
@@ -510,6 +523,7 @@ class _OsiStackLabGameState extends State<_OsiStackLabGame> {
     if (choice == 'Packet') {
       widget.onComplete();
     } else {
+      GameSfx.retry.play();
       setState(() {
         _feedback = 'Try another answer.';
       });
@@ -627,11 +641,13 @@ class _Rj45CrimperLabGameState extends State<_Rj45CrimperLabGame> {
     if (_pickedIndices.contains(idx)) return;
     final expectedIdx = _pickedIndices.length;
     if (idx == expectedIdx) {
+      GameSfx.correct.play();
       setState(() {
         _pickedIndices.add(idx);
         _feedback = null;
       });
     } else {
+      GameSfx.retry.play();
       setState(() {
         _feedback = 'Try a different wire for pin ${expectedIdx + 1}.';
       });
@@ -644,12 +660,14 @@ class _Rj45CrimperLabGameState extends State<_Rj45CrimperLabGame> {
       setState(() {
         _feedback = null;
         if (_cableQuizIdx + 1 < _cableQuestions.length) {
+          GameSfx.correct.play();
           _cableQuizIdx++;
         } else {
           widget.onComplete();
         }
       });
     } else {
+      GameSfx.retry.play();
       setState(() {
         _feedback = 'Try another answer.';
       });
@@ -697,41 +715,80 @@ class _Rj45CrimperLabGameState extends State<_Rj45CrimperLabGame> {
           ),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF070B14),
-              border: Border.all(color: const Color(0xFF2B3550), width: 1.5),
+              color: const Color(0xFF070D18),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: const Color(0xFF3B4D6B), width: 1.3),
             ),
-            child: Row(
-              children: List.generate(8, (pin) {
-                final filled = pin < _pickedIndices.length;
-                final wire = filled ? _t568bOrder[_pickedIndices[pin]] : null;
-                return Expanded(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    height: 36,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: wire?.color ?? const Color(0xFF141C2E),
-                      border: Border.all(
-                        color: filled
-                            ? Colors.white
-                            : const Color(0xFF475569),
-                        width: 1,
-                      ),
-                    ),
-                    child: Text(
-                      wire?.label ?? '${pin + 1}',
-                      style: TextStyle(
-                        fontFamily: 'Silkscreen',
-                        color: filled ? Colors.black : const Color(0xFF94A3B8),
-                        fontSize: 7.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+            child: Column(
+              children: [
+                const Text(
+                  'RJ-45 CRYSTAL PLUG · GOLD PINS 1 TO 8',
+                  style: TextStyle(
+                    fontFamily: 'Silkscreen',
+                    color: Color(0xFF94A3B8),
+                    fontSize: 7.5,
+                    fontWeight: FontWeight.w700,
                   ),
-                );
-              }),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: List.generate(8, (pin) {
+                    final filled = pin < _pickedIndices.length;
+                    final wire =
+                        filled ? _t568bOrder[_pickedIndices[pin]] : null;
+                    return Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: wire?.color ?? const Color(0xFF0F182B),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: filled
+                                ? Colors.white
+                                : const Color(0xFF3B4D6B),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              height: 6,
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: filled
+                                    ? const Color(0xFFFBBF24)
+                                    : const Color(0xFF233047),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 5),
+                              child: Text(
+                                wire?.label ?? '${pin + 1}',
+                                style: TextStyle(
+                                  fontFamily: 'Silkscreen',
+                                  color: filled
+                                      ? Colors.black
+                                      : const Color(0xFF94A3B8),
+                                  fontSize: 7.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 10),
@@ -858,6 +915,7 @@ class _BinaryDecoderLabGameState extends State<_BinaryDecoderLabGame> {
   void _checkOctet() {
     final target = _targets[_round];
     if (_currentSum == target) {
+      GameSfx.correct.play();
       setState(() {
         _feedback = null;
         for (int i = 0; i < 8; i++) {
@@ -866,6 +924,7 @@ class _BinaryDecoderLabGameState extends State<_BinaryDecoderLabGame> {
         _round++;
       });
     } else {
+      GameSfx.retry.play();
       setState(() {
         _feedback =
             'Current total is $_currentSum. Toggle switches until the sum equals $target.';
@@ -877,6 +936,7 @@ class _BinaryDecoderLabGameState extends State<_BinaryDecoderLabGame> {
     if (addr == '192.168.1.255') {
       widget.onComplete();
     } else {
+      GameSfx.retry.play();
       setState(() {
         _feedback = 'Try another answer.';
       });
@@ -936,12 +996,13 @@ class _BinaryDecoderLabGameState extends State<_BinaryDecoderLabGame> {
                     decoration: BoxDecoration(
                       color: on
                           ? const Color(0xFF102A22)
-                          : const Color(0xFF141C2E),
+                          : const Color(0xFF0F182B),
+                      borderRadius: BorderRadius.circular(9),
                       border: Border.all(
                         color: on
-                            ? const Color(0xFF4ADE80)
-                            : const Color(0xFF475569),
-                        width: 1.5,
+                            ? const Color(0xFF34D399)
+                            : const Color(0xFF3B4D6B),
+                        width: 1.4,
                       ),
                     ),
                     child: Column(
@@ -1043,12 +1104,14 @@ class _PortGatekeeperLabGameState extends State<_PortGatekeeperLabGame> {
       setState(() {
         _feedback = null;
         if (_step + 1 < _requests.length) {
+          GameSfx.correct.play();
           _step++;
         } else {
           widget.onComplete();
         }
       });
     } else {
+      GameSfx.retry.play();
       setState(() {
         _feedback = 'Try another answer.';
       });
@@ -1066,7 +1129,33 @@ class _PortGatekeeperLabGameState extends State<_PortGatekeeperLabGame> {
             stepLabel: 'PACKET ${_step + 1}/${_requests.length}',
             prompt: current.prompt,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: const Color(0xFF070D18),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: const Color(0xFF233047), width: 1.2),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.security, color: Color(0xFF38BDF8), size: 15),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'FIREWALL INSPECTOR · SRC: 192.168.10.25 -> DST PORT: ???',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      color: Color(0xFF38BDF8),
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -1115,12 +1204,14 @@ class _VlanMacSorterLabGameState extends State<_VlanMacSorterLabGame> {
       setState(() {
         _feedback = null;
         if (_step + 1 < _frames.length) {
+          GameSfx.correct.play();
           _step++;
         } else {
           widget.onComplete();
         }
       });
     } else {
+      GameSfx.retry.play();
       setState(() {
         _feedback = 'Try another answer.';
       });
@@ -1137,6 +1228,51 @@ class _VlanMacSorterLabGameState extends State<_VlanMacSorterLabGame> {
           _LabBanner(
             stepLabel: 'FRAME ${_step + 1}/${_frames.length}',
             prompt: 'Assign incoming frame: ${current.label}',
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: const Color(0xFF070D18),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: const Color(0xFF233047), width: 1.2),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'SW-2960 PORTS:',
+                  style: TextStyle(
+                    fontFamily: 'Silkscreen',
+                    color: Color(0xFF94A3B8),
+                    fontSize: 7.5,
+                  ),
+                ),
+                Row(
+                  children: List.generate(8, (p) {
+                    final activePort = (_step == 3 && p == 7) || (_step < 3 && p == _step);
+                    final isRogue = _step == 3 && p == 7;
+                    return Container(
+                      width: 14,
+                      height: 12,
+                      margin: const EdgeInsets.only(left: 3),
+                      decoration: BoxDecoration(
+                        color: activePort
+                            ? (isRogue
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFF34D399))
+                            : const Color(0xFF17243B),
+                        borderRadius: BorderRadius.circular(3),
+                        border: Border.all(
+                          color: const Color(0xFF3B4D6B),
+                          width: 1,
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           ...['VLAN 10 (Staff)', 'VLAN 20 (Students)', 'BLOCK (Port Security)']
@@ -1188,11 +1324,13 @@ class _WifiAclLabGameState extends State<_WifiAclLabGame> {
 
   void _pickChannel(String ch) {
     if (ch == 'Channel 11') {
+      GameSfx.correct.play();
       setState(() {
         _feedback = null;
         _stage = 1;
       });
     } else {
+      GameSfx.retry.play();
       setState(() {
         _feedback = 'Try another answer.';
       });
@@ -1205,12 +1343,14 @@ class _WifiAclLabGameState extends State<_WifiAclLabGame> {
       setState(() {
         _feedback = null;
         if (_stage < _aclChecks.length) {
+          GameSfx.correct.play();
           _stage++;
         } else {
           widget.onComplete();
         }
       });
     } else {
+      GameSfx.retry.play();
       setState(() {
         _feedback = 'Try another answer.';
       });
@@ -1288,10 +1428,11 @@ class _LabBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: const Color(0xFF141C2E),
-        border: Border.all(color: const Color(0xFF2B3550), width: 1.5),
+        color: const Color(0xFF0F182B),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFF233047), width: 1.3),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1332,8 +1473,9 @@ class _OptionButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: const Color(0xFF17253D),
-          border: Border.all(color: const Color(0xFFF3A833), width: 1.5),
+          color: const Color(0xFF17243B),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: const Color(0xFFFBBF24), width: 1.3),
         ),
         child: Text(
           label,
@@ -1360,10 +1502,11 @@ class _StaticTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: highlight ? const Color(0xFF1F2B47) : const Color(0xFF070B14),
+        color: highlight ? const Color(0xFF17243B) : const Color(0xFF070D18),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: highlight ? const Color(0xFF38E8FF) : const Color(0xFF2B3550),
-          width: 1.5,
+          color: highlight ? const Color(0xFF38BDF8) : const Color(0xFF233047),
+          width: 1.3,
         ),
       ),
       child: Text(
@@ -1387,10 +1530,11 @@ class _FeedbackBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
         color: const Color(0xFF2A1810),
-        border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0xFFFBBF24), width: 1.3),
       ),
       child: Text(
         message,

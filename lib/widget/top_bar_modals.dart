@@ -1040,6 +1040,12 @@ class _SettingsDialog extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 _PixelVolumeRow(
+                  label: 'MUSIC VOLUME',
+                  value: state.musicVolume,
+                  onChanged: state.setMusicVolume,
+                ),
+                const SizedBox(height: 14),
+                _PixelVolumeRow(
                   label: 'SFX VOLUME',
                   value: state.sfxVolume,
                   onChanged: state.setSfxVolume,

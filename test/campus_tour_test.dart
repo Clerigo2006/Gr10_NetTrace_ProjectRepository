@@ -146,6 +146,81 @@ void main() {
     expect(find.text(CampusTourStop.ping.prompt), findsOneWidget);
   });
 
+  testWidgets('The BSIT entrance takes over after Marco leaves', (tester) async {
+    tester.view.physicalSize = const Size(806, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(() => rootBundle.evict('assets/images/rooms/it_hall_1f/map.json'));
+    final save = CampaignSaveSlot.fromJson({
+      'questPhaseName': 'awaitingAccept',
+      'campusTourEnabled': true,
+      'campusTourPingMet': true,
+      'playerCol': 77.5,
+      'playerRow': 39.4,
+    });
+    final dialogue = find.byKey(const Key('dialogue_bubble_tap_area'));
+    final enter = find.text('ENTER: BSIT BUILDING');
+
+    Future<void> pumpUntil(bool Function() condition) async {
+      await tester.runAsync(() async {
+        for (var i = 0; i < 500 && !condition(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      });
+      expect(condition(), isTrue);
+    }
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(home: IsometricCampusScreen(initialSave: save)),
+      );
+    });
+    final game = tester
+        .widget<GameWidget<OroquietaFlameGame>>(
+          find.byType(GameWidget<OroquietaFlameGame>),
+        )
+        .game!;
+    await pumpUntil(() => dialogue.evaluate().isNotEmpty);
+    expect(game.controller.questPhase, ChapterQuestPhase.inProgress);
+    expect(game.controller.nearestContextAction?.npcId, 'marco');
+
+    await tester.pump(const Duration(milliseconds: 400));
+    final accept = find.text('On it! Checking Help Desk first.');
+    if (accept.evaluate().isEmpty) {
+      await tester.tap(dialogue);
+      await tester.pump();
+    }
+    await tester.tap(accept);
+    await tester.pump();
+    for (final label in ['NEXT', 'CONTINUE']) {
+      if (find.text(label).evaluate().isEmpty) {
+        await tester.tap(find.text('SHOW ALL'));
+        await tester.pump();
+      }
+      await tester.tap(find.text(label));
+      await tester.pump();
+    }
+
+    await pumpUntil(() => enter.evaluate().isNotEmpty);
+    expect(game.controller.playerCol, 77.5);
+    expect(game.controller.playerRow, 39.4);
+    expect(find.text(CampusTourStop.entrance.prompt), findsOneWidget);
+    expect(
+      game.controller.nearestContextAction?.door?.toFolder,
+      'rooms/it_hall_1f',
+    );
+
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(enter);
+    await pumpUntil(
+      () =>
+          game.controller.currentMapFolder == 'rooms/it_hall_1f' &&
+          !game.inputLocked,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test('guided navigation follows missions, honors saves, and reaches later chapters', () {
     final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
     addTearDown(c.dispose);
@@ -200,7 +275,7 @@ void main() {
     afterPing.completedRoomLessons.add('it_help_desk');
     expect(afterPing.campusTourStop, isNull);
     expect(afterPing.guidedNavigationAvailable, isTrue);
-    expect(afterPing.guidedNavigationPrompt, contains('blue route'));
+    expect(afterPing.guidedNavigationPrompt, contains('COMPUTER LAB 1'));
 
     afterPing
       ..chapterIndex = 4
@@ -237,6 +312,60 @@ void main() {
       CampusTourTrail(secondFloor, controller, () => false).navigationGoal,
       (modelRoom.centerX, modelRoom.centerY),
     );
+  });
+
+  test('the guided route reaches each rack after the third lead', () async {
+    final controller = OroquietaCampaignController(enforceNpcQuestLoop: true)
+      ..gateWelcomeShown = true
+      ..questPhase = ChapterQuestPhase.inProgress;
+    addTearDown(controller.dispose);
+
+    for (var chapter = 1; chapter <= 12; chapter++) {
+      final lessons = OroquietaCampaignController.lessonRoomSlugsForChapter(
+        chapter,
+      );
+      final rack = OroquietaCampaignController.targetRackRoomFoldersForChapter(
+        chapter,
+      ).single;
+      controller
+        ..chapterIndex = chapter - 1
+        ..completedRoomLessons.addAll(lessons)
+        ..currentMapFolder = 'rooms/${lessons.last}';
+
+      final visited = <String>{};
+      while (controller.currentMapFolder != rack) {
+        final folder = controller.currentMapFolder;
+        expect(
+          visited.add(folder),
+          isTrue,
+          reason: 'Chapter $chapter revisits $folder',
+        );
+        final map = await _loadMap(folder);
+        final goal = CampusTourTrail(map, controller, () => false).navigationGoal;
+        expect(
+          goal,
+          isNotNull,
+          reason: 'Chapter $chapter has no route from $folder',
+        );
+        final door = map.doors.singleWhere(
+          (d) => (d.centerX, d.centerY) == goal,
+        );
+        expect(door.toFolder, startsWith('rooms/'));
+        controller.currentMapFolder = door.toFolder!;
+      }
+
+      final rackMap = await _loadMap(rack);
+      final hall = rackMap.doors.single.toFolder!;
+      final floor = hall.endsWith('_2f') ? '2F' : '1F';
+      final hint = OroquietaCampaignController.targetRoomHintForChapter(
+        chapter,
+      );
+      expect(hint, contains('($floor'), reason: 'Chapter $chapter rack floor');
+      expect(
+        CampusTourTrail(rackMap, controller, () => false).navigationGoal,
+        isNull,
+      );
+    }
   });
 
   test(

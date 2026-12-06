@@ -1,3 +1,4 @@
+import 'package:nettrace_development/services/game_audio_service.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -149,6 +150,9 @@ class _CampaignDialogueBubbleOverlayState
   }
 
   void _selectChoice(DialoguePage page, DialogueChoice choice) {
+    if (page.isQuiz) {
+      (choice.advancesAfter ? GameSfx.correct : GameSfx.retry).play();
+    }
     _selectedGlossary = null;
     if (page.isQuiz && !choice.advancesAfter) {
       setState(() {
@@ -1085,10 +1089,10 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
 
             return CustomPaint(
               painter: const PixelChamferPainter(
-                fillColor: Color(0xFF0E1525),
-                borderColor: Color(0xFF546082),
+                fillColor: HudPalette.bgDark,
+                borderColor: HudPalette.borderSlate,
                 notchSize: 5,
-                borderWidth: 2,
+                borderWidth: 1.5,
               ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -1118,10 +1122,11 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF141C2E),
+                              color: HudPalette.bgSlot,
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: const Color(0xFF546082),
-                                width: 1.5,
+                                color: HudPalette.borderSlate,
+                                width: 1.3,
                               ),
                             ),
                             child: const Text(
@@ -1218,17 +1223,21 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                               if (c.enforceNpcQuestLoop) {
                                 if (c.questPhase ==
                                     ChapterQuestPhase.awaitingAccept) {
+                                  GameSfx.locked.play();
                                   setState(() {
                                     _actionFeedback =
                                         'Talk to ${c.currentChapterMentorName} first to accept this mission.';
                                   });
                                   return;
                                 }
+                                final wasInProgress = c.questPhase == ChapterQuestPhase.inProgress;
                                 final msg = c.verifyCurrentChapterTask();
                                 if (msg != null) {
+                                  if (wasInProgress) GameSfx.task.play();
                                   Navigator.of(context)
                                       .pop(const <DialoguePage>[]);
                                 } else {
+                                  GameSfx.retry.play();
                                   setState(() {
                                     _actionFeedback =
                                         'Checklist still has incomplete steps.';
@@ -1238,8 +1247,10 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                               }
                               final donePages = c.tryCompleteCurrentChapter();
                               if (donePages != null) {
+                                GameSfx.task.play();
                                 Navigator.of(context).pop(donePages);
                               } else {
+                                GameSfx.retry.play();
                                 setState(() {
                                   _actionFeedback =
                                       'Checklist still has incomplete steps.';
@@ -1290,9 +1301,10 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                 decoration: BoxDecoration(
                   color: earned
                       ? const Color(0xFF17253D)
-                      : const Color(0xFF0E1525),
+                      : HudPalette.bgSlotMuted,
+                  borderRadius: BorderRadius.circular(7),
                   border: Border.all(
-                    color: earned ? accent : const Color(0xFF283548),
+                    color: earned ? accent : HudPalette.borderDim,
                     width: 1.2,
                   ),
                 ),
@@ -1344,8 +1356,11 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
             ),
             const SizedBox(height: 6),
             Container(
-              padding: const EdgeInsets.all(8),
-              color: const Color(0xFF141C2E),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: HudPalette.bgSlot,
+                borderRadius: BorderRadius.circular(9),
+              ),
               child: Text(
                 c.currentChapter.conceptSummary,
                 style: const TextStyle(
@@ -1508,13 +1523,14 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                   ),
                   decoration: BoxDecoration(
                     color: unlocked
-                        ? const Color(0xFF141C2E)
-                        : const Color(0xFF0C111E),
+                        ? HudPalette.bgSlot
+                        : HudPalette.bgSlotMuted,
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: unlocked
                           ? HudPalette.blue
-                          : const Color(0xFF28344A),
-                      width: 1.5,
+                          : HudPalette.borderDim,
+                      width: 1.3,
                     ),
                   ),
                   child: Text(
@@ -1547,10 +1563,11 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
           margin: const EdgeInsets.only(bottom: 7),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFF141C2E),
+            color: HudPalette.bgSlot,
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: done ? const Color(0xFF22C55E) : const Color(0xFF2B3550),
-              width: 1.5,
+              color: done ? HudPalette.green : HudPalette.borderDim,
+              width: 1.3,
             ),
           ),
           child: Row(
@@ -1676,10 +1693,11 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
           margin: const EdgeInsets.only(bottom: 7),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFF141C2E),
+            color: HudPalette.bgSlot,
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: found ? HudPalette.amber : const Color(0xFF283548),
-              width: 1.5,
+              color: found ? HudPalette.amber : HudPalette.borderDim,
+              width: 1.3,
             ),
           ),
           child: Column(
@@ -1748,8 +1766,9 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
           margin: const EdgeInsets.only(bottom: 6),
           padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(
-            color: const Color(0xFF141C2E),
-            border: Border.all(color: const Color(0xFF283548), width: 1.2),
+            color: HudPalette.bgSlot,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: HudPalette.borderDim, width: 1.2),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2570,10 +2589,10 @@ class _SaveSlotsDialog extends StatelessWidget {
           builder: (context, _) {
             return CustomPaint(
               painter: const PixelChamferPainter(
-                fillColor: Color(0xFF101726),
-                borderColor: Color(0xFF546082),
+                fillColor: HudPalette.bgDark,
+                borderColor: HudPalette.borderSlate,
                 notchSize: 5,
-                borderWidth: 2,
+                borderWidth: 1.5,
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -2601,10 +2620,11 @@ class _SaveSlotsDialog extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF141C2E),
+                              color: HudPalette.bgSlot,
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: const Color(0xFF546082),
-                                width: 1.5,
+                                color: HudPalette.borderSlate,
+                                width: 1.3,
                               ),
                             ),
                             child: const Text(
@@ -2645,8 +2665,9 @@ class _SaveSlotsDialog extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF141C2E),
-        border: Border.all(color: const Color(0xFF2B3550), width: 1.5),
+        color: HudPalette.bgSlot,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: HudPalette.borderDim, width: 1.3),
       ),
       child: Row(
         children: [
@@ -2764,6 +2785,7 @@ class _SideQuestBubbleDialogState extends State<_SideQuestBubbleDialog> {
   bool _tryAgain = false;
 
   void _pick(int idx) {
+    (idx == widget.quest.correctIndex ? GameSfx.correct : GameSfx.retry).play();
     if (idx == widget.quest.correctIndex) {
       Navigator.of(context).pop(true);
     } else {

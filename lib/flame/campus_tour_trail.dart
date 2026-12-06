@@ -148,42 +148,28 @@ class CampusTourTrail extends Component {
   (double, double)? _objectiveGoal() {
     if (map.folder == 'campus') return controller.targetBuildingCampusCoord;
 
-    final nextLesson = controller.nextLessonRoomSlug;
-    if (nextLesson == map.folder.replaceFirst('rooms/', '')) return null;
+    final destinations = controller.guidedObjectiveFolders;
+    if (destinations.isEmpty || destinations.contains(map.folder)) return null;
 
     for (final door in map.doors) {
-      if (controller.isObjectiveDoor(door)) {
+      if (destinations.contains(door.toFolder)) {
         return (door.centerX, door.centerY);
       }
     }
 
-    final needsRouteThroughHall =
-        nextLesson != null ||
-        (controller.enforceNpcQuestLoop &&
-            controller.questPhase == ChapterQuestPhase.readyToTurnIn);
-    if (needsRouteThroughHall) {
+    final needsCampus =
+        destinations.contains('campus') ||
+        controller.zoneForFolder(map.folder) != controller.currentChapter.targetZone;
+    if (needsCampus) {
       for (final door in map.doors) {
-        final destination = door.toFolder;
-        if (destination != null &&
-            (destination.split('/').last.contains('_hall_') ||
-                door.label.toUpperCase().contains('ELEVATOR') ||
-                door.label.toUpperCase().contains('STAIR'))) {
-          return (door.centerX, door.centerY);
-        }
+        if (door.toFolder == 'campus') return (door.centerX, door.centerY);
       }
     }
 
-    if (nextLesson == null &&
-        !(controller.enforceNpcQuestLoop &&
-            controller.questPhase == ChapterQuestPhase.readyToTurnIn) &&
-        OroquietaCampaignController.targetRoomFoldersForChapter(
-          controller.currentChapter.number,
-        ).contains(map.folder)) {
-      return null;
-    }
-
     for (final door in map.doors) {
-      if (door.toFolder == 'campus') return (door.centerX, door.centerY);
+      if (door.toFolder?.contains('_hall_') == true) {
+        return (door.centerX, door.centerY);
+      }
     }
     return null;
   }

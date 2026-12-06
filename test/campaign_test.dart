@@ -616,7 +616,7 @@ void main() {
         const Size(800, 400),
       );
 
-      expect(find.textContaining('DAWN AFTER THE SQUALL'), findsOneWidget);
+      expect(find.textContaining('OPERATION BLACKOUT'), findsOneWidget);
       expect(find.text('SKIP'), findsNothing);
       await _finishOpeningCutscene(tester);
       await tester.pumpAndSettle();
@@ -1289,7 +1289,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       expect(find.byType(Dialog), findsNothing);
-      expect(find.textContaining('DAWN AFTER THE SQUALL'), findsOneWidget);
+      expect(find.textContaining('OPERATION BLACKOUT'), findsOneWidget);
       expect(find.text('SCENE 1 / 4'), findsOneWidget);
       expect(find.byType(Image), findsWidgets);
 
@@ -1422,7 +1422,7 @@ void main() {
       expect(find.text('MIKA'), findsOneWidget);
       await tester.tap(find.text('NEXT'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Iligan Bay'), findsOneWidget);
+      expect(find.textContaining('NULL-0'), findsOneWidget);
       expect(find.text('BACK TO CHOICES'), findsOneWidget);
 
       await tester.tap(find.text('BACK TO CHOICES'));
@@ -1436,7 +1436,7 @@ void main() {
       expect(find.text('MIKA'), findsOneWidget);
       await tester.tap(find.text('NEXT'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('gate log'), findsOneWidget);
+      expect(find.textContaining('follow three leads'), findsOneWidget);
       await tester.tap(find.text('NEXT'));
       await tester.pumpAndSettle();
 
@@ -1632,6 +1632,38 @@ void main() {
       expect(campaign.questPhase, ChapterQuestPhase.readyToTurnIn);
     },
   );
+
+  test('Building unlock scenes give Ping branching story dialogue', () {
+    const expectedWings = {
+      2: 'BFPT',
+      4: 'BTLED',
+      6: 'REGISTRAR',
+      8: 'ADMIN',
+      10: 'INSTRUCTOR',
+    };
+
+    expect(CampaignStoryData.buildingUnlockDialogue(0), isEmpty);
+    for (final entry in expectedWings.entries) {
+      final pages = CampaignStoryData.buildingUnlockDialogue(
+        entry.key,
+        playerName: 'Mika',
+      );
+      expect(pages, hasLength(1));
+      final reveal = pages.single;
+      expect(reveal.speakerName, 'PING (CAMPUS CAT)');
+      expect(reveal.speakerRole, contains(entry.value));
+      expect(reveal.text, isNotEmpty);
+      expect(reveal.choices, hasLength(2));
+      expect(reveal.choices.first.isQuestion, isTrue);
+      expect(reveal.choices.first.advancesAfter, isFalse);
+      expect(reveal.choices.first.responsePages.single.text, isNotEmpty);
+      expect(reveal.choices.last.advancesAfter, isTrue);
+      expect(
+        reveal.choices.last.responsePages.map((page) => page.speakerName),
+        containsAll(['MIKA', 'PING (CAMPUS CAT)']),
+      );
+    }
+  });
 
   test('Single-home NPC placement, sequential building locks, Ping outdoor guide, and Kuya Gil back-and-forth', () {
     final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
@@ -3167,7 +3199,7 @@ void main() {
         find.byKey(const Key('dialogue_realistic_visual')),
         findsOneWidget,
       );
-      expect(find.text('EXAMPLE · DEVICE ROLES'), findsOneWidget);
+      expect(find.text('PING SCANNER · ROOM TRACE'), findsOneWidget);
 
       await tester.tap(find.text('NEXT'));
       await tester.pumpAndSettle();
@@ -3231,6 +3263,42 @@ void main() {
         ]),
       );
       expect(loaded.nextLessonRoomSlug, 'bfpt_cold_entrance');
+    },
+  );
+
+  test(
+    'All 36 room leads include visual scanner diagrams, Field Lab aliases resolve, and Kenji speaks rival lines',
+    () {
+      expect(BeginnerFieldLabSpec.byId('lab_t568b')?.id, 'lab_rj45_crimper');
+      expect(
+        BeginnerFieldLabSpec.byId('lab_port_matcher')?.id,
+        'lab_port_gatekeeper',
+      );
+      expect(
+        BeginnerFieldLabSpec.byId('lab_wifi_acl')?.id,
+        'lab_wifi_firewall',
+      );
+
+      for (final entry in CampaignStoryData.roomStoryMap.values) {
+        expect(
+          entry.dialoguePages.any((p) => p.exampleCard?.visualKind != null),
+          isTrue,
+          reason: 'Room ${entry.roomId} must include a visual scanner diagram',
+        );
+        if (entry.linkedFieldLabId != null) {
+          expect(
+            BeginnerFieldLabSpec.byId(entry.linkedFieldLabId!),
+            isNotNull,
+            reason: 'Linked lab ${entry.linkedFieldLabId} in ${entry.roomId} must resolve',
+          );
+        }
+      }
+
+      final c = OroquietaCampaignController(enforceNpcQuestLoop: true);
+      addTearDown(c.dispose);
+      final kenjiPages = c.dialogueForNpc('kenji');
+      expect(kenjiPages.first.speakerName, 'KENJI TANAKA');
+      expect(kenjiPages.first.portraitAsset, contains('kenji.png'));
     },
   );
 }

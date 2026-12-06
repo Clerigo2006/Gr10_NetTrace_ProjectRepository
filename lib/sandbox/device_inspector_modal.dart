@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/sandbox/ios_cli_engine.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
@@ -12,6 +13,7 @@ Future<void> showDeviceInspectorModal({
   required SandboxTopology topology,
   required NetworkDevice device,
   void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing,
+  List<String> suggestedCommands = const [],
 }) {
   return showGameDialog<void>(
     context: context,
@@ -20,6 +22,7 @@ Future<void> showDeviceInspectorModal({
       topology: topology,
       device: device,
       onSuccessfulPing: onSuccessfulPing,
+      suggestedCommands: suggestedCommands,
     ),
   );
 }
@@ -29,11 +32,13 @@ class _DeviceInspectorDialog extends StatefulWidget {
     required this.topology,
     required this.device,
     this.onSuccessfulPing,
+    this.suggestedCommands = const [],
   });
 
   final SandboxTopology topology;
   final NetworkDevice device;
   final void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing;
+  final List<String> suggestedCommands;
 
   @override
   State<_DeviceInspectorDialog> createState() => _DeviceInspectorDialogState();
@@ -89,10 +94,10 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
             final dev = widget.device;
             return CustomPaint(
               painter: const PixelChamferPainter(
-                fillColor: Color(0xFF0E1525),
-                borderColor: Color(0xFF546082),
+                fillColor: Color(0xF00B1220),
+                borderColor: Color(0xFF3B4D6B),
                 notchSize: 5,
-                borderWidth: 2,
+                borderWidth: 1.5,
               ),
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -138,12 +143,13 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF141C2E),
+                              color: const Color(0xFF17243B),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: dev.poweredOn
-                                    ? const Color(0xFF22C55E)
+                                    ? const Color(0xFF34D399)
                                     : const Color(0xFFEF4444),
-                                width: 1.5,
+                                width: 1.3,
                               ),
                             ),
                             child: Text(
@@ -168,10 +174,11 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF141C2E),
+                              color: const Color(0xFF17243B),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: const Color(0xFF546082),
-                                width: 1.5,
+                                color: const Color(0xFF3B4D6B),
+                                width: 1.3,
                               ),
                             ),
                             child: const Text(
@@ -209,13 +216,14 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: active
-                                      ? const Color(0xFF1E293B)
-                                      : const Color(0xFF141C2E),
+                                      ? const Color(0xFF17243B)
+                                      : const Color(0xFF0F182B),
+                                  borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
                                     color: active
-                                        ? const Color(0xFFF3A833)
-                                        : const Color(0xFF546082),
-                                    width: 1.5,
+                                        ? const Color(0xFFFBBF24)
+                                        : const Color(0xFF3B4D6B),
+                                    width: 1.3,
                                   ),
                                 ),
                                 child: Text(
@@ -268,7 +276,11 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
       if (_tabIndex == 0) {
         return _PhysicalAndPortsTab(topology: widget.topology, device: dev);
       }
-      return _IosTerminalTab(topology: widget.topology, targetDevice: dev);
+      return _IosTerminalTab(
+        topology: widget.topology,
+        targetDevice: dev,
+        suggestedCommands: widget.suggestedCommands,
+      );
     }
 
     if (dev.type == DeviceType.server) {
@@ -282,6 +294,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
             topology: widget.topology,
             host: dev,
             onSuccessfulPing: widget.onSuccessfulPing,
+            suggestedCommands: widget.suggestedCommands,
           );
         default:
           return _PhysicalAndPortsTab(topology: widget.topology, device: dev);
@@ -297,6 +310,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
           topology: widget.topology,
           host: dev,
           onSuccessfulPing: widget.onSuccessfulPing,
+          suggestedCommands: widget.suggestedCommands,
         );
       case 2:
         final consolePeer = widget.topology.getConsoleTarget(dev.id);
@@ -305,8 +319,9 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF141C2E),
-                border: Border.all(color: const Color(0xFF546082), width: 1.5),
+                color: const Color(0xFF0F182B),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF3B4D6B), width: 1.3),
               ),
               child: const Text(
                 'NO CONSOLE SESSION\n\nAttach a cyan Console cable between this device\'s RS232 port and a Router or Switch Console0 port.',
@@ -325,6 +340,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
           topology: widget.topology,
           targetDevice: consolePeer,
           bannerNote: 'RS232 CONSOLE CONNECTED TO ${consolePeer.hostname} (9600 8N1)',
+          suggestedCommands: widget.suggestedCommands,
         );
       default:
         return _PhysicalAndPortsTab(topology: widget.topology, device: dev);
@@ -379,8 +395,9 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF141C2E),
-              border: Border.all(color: const Color(0xFF2B3550), width: 1.5),
+              color: const Color(0xFF0F182B),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF233047), width: 1.3),
             ),
             child: Row(
               children: [
@@ -455,7 +472,10 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
             return Container(
               margin: const EdgeInsets.only(bottom: 5),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              color: const Color(0xFF141C2E),
+              decoration: BoxDecoration(
+                color: const Color(0xFF17243B),
+                borderRadius: BorderRadius.circular(8),
+              ),
               child: Row(
                 children: [
                   SizedBox(
@@ -549,11 +569,13 @@ class _IosTerminalTab extends StatefulWidget {
     required this.topology,
     required this.targetDevice,
     this.bannerNote,
+    this.suggestedCommands = const [],
   });
 
   final SandboxTopology topology;
   final NetworkDevice targetDevice;
   final String? bannerNote;
+  final List<String> suggestedCommands;
 
   @override
   State<_IosTerminalTab> createState() => _IosTerminalTabState();
@@ -622,7 +644,10 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
 
   void _submitCommand([String? overrideLine]) {
     final text = overrideLine ?? _cmdController.text;
-    IosCliEngine.executeIos(widget.topology, widget.targetDevice, text);
+    IosCliEngine.executeIos(
+      widget.topology, widget.targetDevice, text,
+      onPingResult: GameSfx.playPacketResult,
+    );
     if (overrideLine == null) {
       _cmdController.clear();
       widget.targetDevice.draftIosCommand = '';
@@ -681,7 +706,8 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: const Color(0xFF070B14),
-                    border: Border.all(color: const Color(0xFF2B3550), width: 1.5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF233047), width: 1.3),
                   ),
                   child: ListView.builder(
                     controller: _scrollController,
@@ -724,6 +750,13 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
                         );
                         _inputFocus.requestFocus();
                       },
+                    ),
+                    ...widget.suggestedCommands.map(
+                      (cmd) => _QuickChip(
+                        label: cmd.trim(),
+                        highlight: true,
+                        onTap: () => _handleChipTap(cmd.trim()),
+                      ),
                     ),
                     ...quickList.map(
                       (t) => _QuickChip(
@@ -1043,11 +1076,13 @@ class _HostCommandPromptTab extends StatefulWidget {
     required this.topology,
     required this.host,
     this.onSuccessfulPing,
+    this.suggestedCommands = const [],
   });
 
   final SandboxTopology topology;
   final NetworkDevice host;
   final void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing;
+  final List<String> suggestedCommands;
 
   @override
   State<_HostCommandPromptTab> createState() => _HostCommandPromptTabState();
@@ -1092,6 +1127,7 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
       widget.topology,
       widget.host,
       text,
+      onPingResult: GameSfx.playPacketResult,
       onSuccessfulPing: (targetIp) {
         widget.onSuccessfulPing?.call(widget.host.id, targetIp);
       },
@@ -1127,7 +1163,8 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: const Color(0xFF070B14),
-                    border: Border.all(color: const Color(0xFF2B3550), width: 1.5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF233047), width: 1.3),
                   ),
                   child: lines.isEmpty
                       ? const Text(
@@ -1162,22 +1199,31 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
                 height: 28,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  children: _hostChips.map((chip) {
-                    return _QuickChip(
-                      label: chip.trim(),
-                      onTap: () {
-                        if (chip.endsWith(' ')) {
-                          _cmdCtrl.text = chip;
-                          _cmdCtrl.selection = TextSelection.fromPosition(
-                            TextPosition(offset: _cmdCtrl.text.length),
-                          );
-                          _focusNode.requestFocus();
-                        } else {
-                          _run(chip);
-                        }
-                      },
-                    );
-                  }).toList(),
+                  children: [
+                    ...widget.suggestedCommands.map((cmd) {
+                      return _QuickChip(
+                        label: cmd.trim(),
+                        highlight: true,
+                        onTap: () => _run(cmd.trim()),
+                      );
+                    }),
+                    ..._hostChips.map((chip) {
+                      return _QuickChip(
+                        label: chip.trim(),
+                        onTap: () {
+                          if (chip.endsWith(' ')) {
+                            _cmdCtrl.text = chip;
+                            _cmdCtrl.selection = TextSelection.fromPosition(
+                              TextPosition(offset: _cmdCtrl.text.length),
+                            );
+                            _focusNode.requestFocus();
+                          } else {
+                            _run(chip);
+                          }
+                        },
+                      );
+                    }),
+                  ],
                 ),
               ),
               const SizedBox(height: 5),
@@ -1511,7 +1557,10 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
           (e) => Container(
             margin: const EdgeInsets.only(bottom: 3),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            color: const Color(0xFF141C2E),
+            decoration: BoxDecoration(
+              color: const Color(0xFF17243B),
+              borderRadius: BorderRadius.circular(6),
+            ),
             child: Text(
               '${e.value}  <-  MAC ${e.key}',
               style: const TextStyle(

@@ -1,3 +1,4 @@
+import 'package:nettrace_development/services/game_audio_service.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
@@ -54,6 +55,7 @@ class _CampaignRackWorkbenchScreenState
   String? _pendingSourcePortName;
   String _statusBanner =
       'Tap a device for IP/CLI, or pick a cable below to wire ports.';
+  int _lastCompletedStepCount = -1;
 
   late final AnimationController _pduAnimController;
   String? _lastAnimatedPduId;
@@ -84,6 +86,10 @@ class _CampaignRackWorkbenchScreenState
     }
     _activeTopology.addListener(_onTopologyUpdated);
     widget.controller.addListener(_onControllerUpdated);
+    final initialSteps = _isTutorial
+        ? _tutorialSteps(widget.controller)
+        : widget.controller.currentChapterSteps();
+    _lastCompletedStepCount = initialSteps.where((s) => s.completed).length;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _centerOnVisibleDevices();
@@ -99,11 +105,92 @@ class _CampaignRackWorkbenchScreenState
         ..reset()
         ..forward();
     }
+    _checkStepCelebration();
     setState(() {});
   }
 
   void _onControllerUpdated() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _checkStepCelebration();
+    setState(() {});
+  }
+
+  void _checkStepCelebration() {
+    final steps = _isTutorial
+        ? _tutorialSteps(widget.controller)
+        : widget.controller.currentChapterSteps();
+    final done = steps.where((s) => s.completed).length;
+    if (_lastCompletedStepCount >= 0 && done > _lastCompletedStepCount) {
+      _statusBanner = done >= steps.length
+          ? 'ALL ${steps.length} STEPS VERIFIED! Rack is online!'
+          : 'STEP $done/${steps.length} CLEARED! Next task highlighted below.';
+    }
+    _lastCompletedStepCount = done;
+  }
+
+  List<String> _suggestedCommandsForDevice(
+    NetworkDevice device,
+    List<ChapterStepCheck> pendingTasks,
+  ) {
+    final cmds = <String>[];
+    final hostLower = device.hostname.toLowerCase();
+    final isHost =
+        device.type == DeviceType.pc ||
+        device.type == DeviceType.laptop ||
+        device.type == DeviceType.server;
+    for (final step in pendingTasks) {
+      final raw = step.cliHint;
+      if (raw == null || raw.trim().isEmpty) continue;
+      for (final part in raw.split(RegExp(r'[;\n]|->|→'))) {
+        final clean = part.trim();
+        if (clean.isEmpty) continue;
+        final lower = clean.toLowerCase();
+        if (isHost) {
+          if (lower.startsWith('ping ') ||
+              lower.startsWith('ipconfig') ||
+              lower.startsWith('nslookup') ||
+              lower.startsWith('arp')) {
+            if (!cmds.contains(clean)) cmds.add(clean);
+          }
+        } else {
+          if (!lower.startsWith('ping 192.168.') ||
+              step.description.toLowerCase().contains(hostLower)) {
+            if (!cmds.contains(clean)) cmds.add(clean);
+          }
+        }
+      }
+    }
+    return cmds.take(5).toList();
+  }
+
+  void _focusOnNextStep(ChapterStepCheck nextStep) {
+    final lower = nextStep.description.toLowerCase();
+    if (lower.contains('cable') ||
+        lower.contains('wire') ||
+        lower.contains('connect ') ||
+        lower.contains('straight-through') ||
+        lower.contains('cross-over')) {
+      setState(() {
+        _mode = _WorkbenchMode.connect;
+        _showTray = true;
+        _trayTab = _WorkbenchTrayTab.cables;
+        if (lower.contains('cross-over') || lower.contains('crossover')) {
+          _selectedCable = CableType.crossOver;
+        } else if (lower.contains('console')) {
+          _selectedCable = CableType.console;
+        } else {
+          _selectedCable = CableType.straightThrough;
+        }
+        _statusBanner =
+            'CABLE READY: Tap source device, then destination port.';
+      });
+      return;
+    }
+    _centerOnVisibleDevices();
+    setState(() {
+      _mode = _WorkbenchMode.select;
+      _statusBanner = nextStep.targetHint ?? nextStep.description;
+    });
   }
 
   @override
@@ -478,11 +565,15 @@ class _CampaignRackWorkbenchScreenState
     final topo = _activeTopology;
     switch (_mode) {
       case _WorkbenchMode.select:
+        final pending = (_isTutorial ? _tutorialSteps(c) : c.currentChapterSteps())
+            .where((s) => !s.completed)
+            .toList();
         await showDeviceInspectorModal(
           context: context,
           topology: topo,
           device: device,
           onSuccessfulPing: c.recordSuccessfulPing,
+          suggestedCommands: _suggestedCommandsForDevice(device, pending),
         );
         if (!mounted) return;
         setState(() {});
@@ -508,12 +599,16 @@ class _CampaignRackWorkbenchScreenState
             setState(() => _statusBanner = 'PDU cancelled.');
             return;
           }
+          var delivered = false;
           final summary = topo.sendSimplePdu(
             srcId,
             device.id,
-            onSuccessfulPing: (targetIp) =>
-                c.recordSuccessfulPing(srcId, targetIp),
+            onSuccessfulPing: (targetIp) {
+              delivered = true;
+              c.recordSuccessfulPing(srcId, targetIp);
+            },
           );
+          GameSfx.playPacketResult(delivered);
           if (_isTutorial) {
             c.recordPracticePdu(srcId, device.id, summary);
           }
@@ -561,6 +656,7 @@ class _CampaignRackWorkbenchScreenState
                   portBName: dstPort,
                 );
           if (err != null) {
+            GameSfx.retry.play();
             setState(() => _statusBanner = err);
             return;
           }
@@ -570,6 +666,7 @@ class _CampaignRackWorkbenchScreenState
           if (_selectedCable != CableType.console &&
               sameMdi &&
               _selectedCable != CableType.crossOver) {
+            GameSfx.retry.play();
             setState(() {
               _statusBanner =
                   '[L1] Link RED: like devices require a Cross-Over cable.';
@@ -577,11 +674,13 @@ class _CampaignRackWorkbenchScreenState
           } else if (_selectedCable != CableType.console &&
               !sameMdi &&
               _selectedCable != CableType.straightThrough) {
+            GameSfx.retry.play();
             setState(() {
               _statusBanner =
                   '[L1] Link RED: unlike devices require a Straight-Through cable.';
             });
           } else {
+            GameSfx.cable.play();
             final involvesSwitch = srcDev.type == DeviceType.switch2960 ||
                 device.type == DeviceType.switch2960;
             setState(() {
@@ -647,8 +746,10 @@ class _CampaignRackWorkbenchScreenState
   void _verifyTask() {
     if (_isTutorial) {
       if (widget.controller.finishPracticeTask()) {
+        GameSfx.task.play();
         Navigator.of(context).pop();
       } else {
+        GameSfx.retry.play();
         setState(() {
           _showTasks = true;
           _statusBanner = 'Finish the checklist. Check both links if the ping fails.';
@@ -658,6 +759,7 @@ class _CampaignRackWorkbenchScreenState
     }
     if (widget.controller.enforceNpcQuestLoop) {
       if (widget.controller.questPhase == ChapterQuestPhase.awaitingAccept) {
+        GameSfx.locked.play();
         setState(() {
           _showTasks = true;
           _statusBanner =
@@ -671,8 +773,10 @@ class _CampaignRackWorkbenchScreenState
       }
       final solvedMsg = widget.controller.verifyCurrentChapterTask();
       if (solvedMsg != null) {
+        GameSfx.task.play();
         Navigator.of(context).pop(const <DialoguePage>[]);
       } else {
+        GameSfx.retry.play();
         setState(() {
           _showTasks = true;
           _statusBanner = widget.controller.diagnoseCurrentChapterFailure();
@@ -682,8 +786,10 @@ class _CampaignRackWorkbenchScreenState
     }
     final donePages = widget.controller.tryCompleteCurrentChapter();
     if (donePages != null) {
+      GameSfx.task.play();
       Navigator.of(context).pop(donePages);
     } else {
+      GameSfx.retry.play();
       setState(() {
         _showTasks = true;
         _statusBanner = widget.controller.diagnoseCurrentChapterFailure();
@@ -789,34 +895,100 @@ class _CampaignRackWorkbenchScreenState
                               left: 10,
                               top: 8,
                               right: _showTasks ? drawerWidth + 10 : 28,
-                              child: IgnorePointer(
-                                child: Align(
-                                  alignment: Alignment.topLeft,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: HudPalette.bgDark,
-                                      borderRadius: BorderRadius.circular(9),
-                                      border: Border.all(
-                                        color: HudPalette.borderSlate,
-                                        width: 1.3,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  IgnorePointer(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
                                       ),
-                                    ),
-                                    child: Text(
-                                      _statusBanner,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontFamily: 'Silkscreen',
-                                        color: Color(0xFFE2E8F0),
-                                        fontSize: 8.5,
+                                      decoration: BoxDecoration(
+                                        color: HudPalette.bgDark,
+                                        borderRadius: BorderRadius.circular(9),
+                                        border: Border.all(
+                                          color: HudPalette.borderSlate,
+                                          width: 1.3,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        _statusBanner,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontFamily: 'Silkscreen',
+                                          color: Color(0xFFE2E8F0),
+                                          fontSize: 8.5,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
+                                  if (!_isTutorial && pendingTasks.isNotEmpty) ...[
+                                    const SizedBox(height: 5),
+                                    Container(
+                                      key: const Key('live_rack_coach_bar'),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xE80B1426),
+                                        borderRadius: BorderRadius.circular(9),
+                                        border: Border.all(
+                                          color: HudPalette.amber.withValues(
+                                            alpha: 0.85,
+                                          ),
+                                          width: 1.1,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              'COACH ${doneCount + 1}/${steps.length}: ${pendingTasks.first.description}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          GamePressable(
+                                            key: const Key('rack_coach_focus_btn'),
+                                            onTap: () => _focusOnNextStep(
+                                              pendingTasks.first,
+                                            ),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 7,
+                                                vertical: 3,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: HudPalette.amber,
+                                                borderRadius: BorderRadius.circular(5),
+                                              ),
+                                              child: const Text(
+                                                'FOCUS',
+                                                style: TextStyle(
+                                                  fontFamily: 'Silkscreen',
+                                                  color: Color(0xFF0B1220),
+                                                  fontSize: 7.5,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ],
@@ -1262,6 +1434,8 @@ class _CampaignRackWorkbenchScreenState
           final msg = _isTutorial
               ? c.unplugPracticeCable(link.id)
               : c.unplugCampaignCable(link.id);
+          final stillConnected = _activeTopology.links.any((l) => l.id == link.id);
+          (stillConnected ? GameSfx.retry : GameSfx.unplug).play();
           setState(() => _statusBanner = msg);
         },
         child: Container(

@@ -27,6 +27,10 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/audio/first_light_at_oroquieta.wav
+    - assets/audio/music/
+    - assets/audio/ambience/
+    - assets/audio/sfx/
     - assets/background_assets/
     - assets/logo/
     - assets/sandbox/

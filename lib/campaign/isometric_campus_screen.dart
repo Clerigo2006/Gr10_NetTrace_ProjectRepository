@@ -15,6 +15,7 @@ import 'package:nettrace_development/flame/oroquieta_flame_game.dart';
 import 'package:nettrace_development/flame/world_lighting_fx.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
+import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/top_bar_modals.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
@@ -30,7 +31,7 @@ class IsometricCampusScreen extends StatefulWidget {
   State<IsometricCampusScreen> createState() => _IsometricCampusScreenState();
 }
 
-enum _PauseChoice { resume, brief, save, mainMenu }
+enum _PauseChoice { resume, tour, brief, save, mainMenu }
 
 class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     with WidgetsBindingObserver, TickerProviderStateMixin {
@@ -52,6 +53,9 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
   late bool _opening;
   bool _kitOpen = false;
   bool _pauseOpen = false;
+  int? _tourStepIndex;
+  int? _pendingUnlockShowcaseChapter;
+  final Set<int> _shownEvidenceWallChapters = <int>{};
 
   @override
   void initState() {
@@ -86,9 +90,13 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       initialSave: widget.initialSave,
       enforceNpcQuestLoop: true,
     );
+    GameAudioService.instance.setMusicScene(
+      GameMusicScene.forMapFolder(_controller.currentMapFolder),
+    );
     _flameGame = OroquietaFlameGame(controller: _controller)
       ..onNpcSightEncounter = _handleSightEncounter
       ..onLockedDoorApproach = _handleLockedDoorApproach;
+    _clueCount = _controller.discoveredGhostClues.length;
     _controller.addListener(_onControllerChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -162,12 +170,21 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     _flameGame.moveInput.setZero();
   }
 
+  late int _clueCount;
+
   void _onControllerChanged() {
+    GameAudioService.instance.setMusicScene(
+      GameMusicScene.forMapFolder(_controller.currentMapFolder),
+    );
+    final count = _controller.discoveredGhostClues.length;
+    if (count > _clueCount) GameSfx.clue.play();
+    _clueCount = count;
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    GameAudioService.instance.setMusicScene(GameMusicScene.menu);
     WidgetsBinding.instance.removeObserver(this);
     _notificationTimer?.cancel();
     _bannerController.dispose();
@@ -215,8 +232,10 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 
   void _showToast(String text) => _showSlideNotification(text, isReward: false);
 
-  void _showRewardBanner(String text) =>
-      _showSlideNotification(text, isReward: true);
+  void _showRewardBanner(String text, {GameSfx sound = GameSfx.reward}) {
+    sound.play();
+    _showSlideNotification(text, isReward: true);
+  }
 
   Future<void> _handlePostTaskMentorCheckOutAndHandoff() async {
     if (_encounterRunning ||
@@ -293,6 +312,8 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       if (outcome.playChapterTransition) {
         await _playTransitionCutsceneIfNeeded();
         if (!mounted) return;
+        await _triggerPostChapterEffects();
+        if (!mounted) return;
       }
 
       // 3. New NPC arrives with an exclamation mark to offer the next task.
@@ -320,7 +341,9 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         await _flameGame.dismissOrReturnMentor(nextMentorId);
       }
     } finally {
-      _flameGame.inputLocked = false;
+      if (_tourStepIndex == null) {
+        _flameGame.inputLocked = false;
+      }
       _encounterRunning = false;
     }
   }
@@ -343,9 +366,26 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       }
       if (!mounted) return;
       changeMap();
+      GameSfx.door.play();
       await _flameGame.loadCurrentMap();
       if (mounted && !reduceMotion) {
         await _roomTransitionController.reverse().orCancel;
+      }
+      if (mounted && _controller.currentMapFolder == 'campus') {
+        final pendingChapter = _pendingUnlockShowcaseChapter;
+        if (pendingChapter != null) {
+          _pendingUnlockShowcaseChapter = null;
+          await _playBuildingUnlockShowcase(pendingChapter);
+        }
+      } else if (mounted && _controller.currentMapFolder.startsWith('rooms/')) {
+        final slug = _controller.currentMapFolder.replaceFirst('rooms/', '');
+        if (_controller.currentChapterLessonSlugs.contains(slug) &&
+            _controller.isRoomLessonUnlocked(slug) &&
+            !_controller.completedRoomLessons.contains(slug)) {
+          _showToast(
+            'LESSON ${_controller.completedLessonsInCurrentChapter + 1}/3 READY · Tap START LESSON!',
+          );
+        }
       }
     } on TickerCanceled {
       return;
@@ -362,6 +402,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     if (_changingMap) return;
     _clearMovementInputs();
     if (action.lockedReason != null) {
+      GameSfx.locked.play();
       _showToast(action.lockedReason!);
       return;
     }
@@ -390,6 +431,11 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                 approachFirst: true,
                 isTurnIn: false,
               );
+              if (!mounted) return;
+              if (_controller.checkDoorAccess(action.door!) == null) {
+                _clearNotificationImmediate();
+                await _transitionMap(() => _controller.enterDoor(action.door!));
+              }
             } else {
               await _runDoorLockWarning(action.door!, lock);
             }
@@ -407,6 +453,10 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       case ContextActionKind.restockShelf:
         final previousStep = _controller.tutorialStep;
         _controller.restockFromPartsShelf();
+        if (!_controller.inWhiteRoom ||
+            _controller.tutorialStep != previousStep) {
+          GameSfx.supply.play();
+        }
         unawaited(
           _flameGame.playObjectInteractFx(
             kind: ContextActionKind.restockShelf,
@@ -436,6 +486,13 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           kind: ContextActionKind.inspectRack,
         );
         if (!mounted) return;
+        if (!_controller.inWhiteRoom &&
+            _controller.areCurrentChapterLessonsComplete &&
+            !_shownEvidenceWallChapters.contains(_controller.chapterIndex)) {
+          final proceed = await _showBossEvidenceWallModal();
+          if (!mounted || proceed != true) break;
+          _shownEvidenceWallChapters.add(_controller.chapterIndex);
+        }
         final donePages = await showRackWorkbenchModal(
           context: context,
           controller: _controller,
@@ -477,6 +534,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                 final msg = _controller.verifyCurrentChapterTask();
                 if (msg != null &&
                     _controller.questPhase == ChapterQuestPhase.readyToTurnIn) {
+                  GameSfx.task.play();
                   await _handlePostTaskMentorCheckOutAndHandoff();
                 }
               }
@@ -551,7 +609,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     if (_encounterRunning || !mounted) return;
     _encounterRunning = true;
     _clearMovementInputs();
-    if (_controller.inWhiteRoom) _flameGame.inputLocked = true;
+    _flameGame.inputLocked = true;
     try {
       if (approachFirst) {
         await _flameGame.approachPlayerWithNpc(
@@ -564,6 +622,8 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         _flameGame.faceNpcTowardPlayer(npcId);
       }
 
+      final wasAwaitingAccept =
+          _controller.questPhase == ChapterQuestPhase.awaitingAccept;
       final outcome = _controller.interactWithNpc(npcId);
       if (outcome.celebrateNpc) {
         _flameGame.triggerNpcReaction(
@@ -572,10 +632,32 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           color: const Color(0xFF22C55E),
         );
       }
-      final picked = await _showDialogue(
-        outcome.dialoguePages,
-        speakerId: npcId,
-      );
+      String? picked;
+      if (_controller.currentMapFolder == 'campus' &&
+          npcId == 'gil' &&
+          outcome.dialoguePages.length > 1) {
+        picked = await _showDialogue([
+          outcome.dialoguePages.first,
+        ], speakerId: npcId);
+        if (!mounted) return;
+        if (picked != null) {
+          _showToast(
+            'Kuya Gil walks to the guard booth to check the gate log...',
+          );
+          await _flameGame.walkNpcCheckSpotAndReturn(
+            'gil',
+            targetGx: 62.5,
+            targetGy: 92.5,
+          );
+          if (!mounted) return;
+          picked = await _showDialogue(
+            outcome.dialoguePages.sublist(1),
+            speakerId: npcId,
+          );
+        }
+      } else {
+        picked = await _showDialogue(outcome.dialoguePages, speakerId: npcId);
+      }
       if (!mounted) return;
 
       final roomSlug = _controller.currentMapFolder.replaceFirst('rooms/', '');
@@ -585,6 +667,8 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
           _controller.isRoomLessonUnlocked(roomSlug) &&
           !_controller.completedRoomLessons.contains(roomSlug) &&
           picked != null) {
+        await _flameGame.walkNpcCheckNearestProp(npcId);
+        if (!mounted) return;
         await _finishUnlockedRoomLesson(roomSlug, roomEntry);
         if (!mounted) return;
       }
@@ -615,13 +699,69 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 
       if (outcome.playChapterTransition && mounted) {
         await _playTransitionCutsceneIfNeeded();
+        if (!mounted) return;
+        await _triggerPostChapterEffects();
+        if (!mounted) return;
       }
-      if (approachFirst && mounted) {
+      if (npcId == 'kenji' && mounted) {
+        await _flameGame.walkNpcOutRoomDoor('kenji');
+      } else if (_controller.currentMapFolder == 'campus' &&
+          wasAwaitingAccept &&
+          _controller.questPhase == ChapterQuestPhase.inProgress &&
+          _controller.isQuestGiverForCurrentChapter(npcId) &&
+          mounted) {
+        await _flameGame.walkMentorIntoBuilding(
+          npcId,
+          _controller.currentChapter.targetZone,
+        );
+      } else if (approachFirst && mounted) {
         await _flameGame.returnNpcHome(npcId);
       }
+      if (npcId == 'ping' &&
+          picked == OroquietaCampaignController.startCampusTourChoice &&
+          mounted) {
+        unawaited(_startPingCampusTour());
+      }
     } finally {
-      _flameGame.inputLocked = false;
+      if (_tourStepIndex == null) {
+        _flameGame.inputLocked = false;
+      }
       _encounterRunning = false;
+    }
+  }
+
+  Future<void> _startPingCampusTour() async {
+    if (!mounted) return;
+    _clearMovementInputs();
+    _flameGame.inputLocked = true;
+    setState(() => _tourStepIndex = 0);
+  }
+
+  Future<void> _goToTourStep(int nextIndex) async {
+    if (!mounted) return;
+    if (nextIndex < 0 || nextIndex >= _PingCampusTourOverlay.stops.length) {
+      _endPingCampusTour();
+      return;
+    }
+    setState(() => _tourStepIndex = nextIndex);
+    final stop = _PingCampusTourOverlay.stops[nextIndex];
+    if (stop.gx != null && stop.gy != null) {
+      unawaited(_flameGame.walkPingAndPlayerToGrid(stop.gx!, stop.gy!));
+    } else {
+      _flameGame.resumeCameraFollowPlayer();
+    }
+  }
+
+  void _endPingCampusTour() {
+    _flameGame.triggerNpcReaction(
+      'ping',
+      emote: 'GG!',
+      color: const Color(0xFF22C55E),
+    );
+    _flameGame.resumeCameraFollowPlayer();
+    _flameGame.inputLocked = false;
+    if (mounted) {
+      setState(() => _tourStepIndex = null);
     }
   }
 
@@ -647,14 +787,45 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         }
       }
     }
+    final hadClueBefore =
+        roomEntry.ghostClueId != null &&
+        _controller.discoveredGhostClues.contains(roomEntry.ghostClueId!);
     _controller.completeRoomLesson(roomSlug);
+    final loggedNewClue =
+        roomEntry.ghostClueId != null &&
+        !hadClueBefore &&
+        _controller.discoveredGhostClues.contains(roomEntry.ghostClueId!);
+    if (loggedNewClue) {
+      _flameGame.triggerNpcReaction(
+        'ping',
+        emote: '!',
+        color: const Color(0xFFF87171),
+      );
+      await _flameGame.shakeCamera(
+        intensity: 5.2,
+        duration: const Duration(milliseconds: 240),
+      );
+      if (!mounted) return;
+      _showToast('PING SCANNER · NULL-0 CLUE LOGGED!');
+    }
+    await _flameGame.repositionRoomNpcAfterLead(
+      roomEntry.npcId,
+      bossUnlocked: _controller.areCurrentChapterLessonsComplete,
+    );
+    if (!mounted) return;
     if (_controller.areCurrentChapterLessonsComplete) {
+      await _flameGame.shakeCamera(
+        intensity: 6.5,
+        duration: const Duration(milliseconds: 340),
+      );
+      if (!mounted) return;
       _showRewardBanner(
         '${_controller.currentBossLabel} UNLOCKED! Head to ${OroquietaCampaignController.targetRoomHintForChapter(_controller.currentChapter.number)}',
       );
     } else {
       _showRewardBanner(
-        'LESSON ${_controller.completedLessonsInCurrentChapter}/3 COMPLETE!',
+        'LEAD ${_controller.completedLessonsInCurrentChapter}/3 CLEARED!',
+        sound: GameSfx.task,
       );
     }
   }
@@ -686,13 +857,16 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
         await _flameGame.dismissOrReturnMentor(roomEntry.npcId);
       }
     } finally {
-      _flameGame.inputLocked = false;
+      if (_tourStepIndex == null) {
+        _flameGame.inputLocked = false;
+      }
       _encounterRunning = false;
     }
   }
 
   Future<void> _runDoorLockWarning(IsoMapDoor door, DoorLockEvent lock) async {
     if (_encounterRunning || !mounted) return;
+    GameSfx.locked.play();
     _encounterRunning = true;
     _clearMovementInputs();
     try {
@@ -707,7 +881,9 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       _flameGame.nudgePlayerBackFromDoor(door);
       await _flameGame.returnNpcHome(lock.guardNpcId);
     } finally {
-      _flameGame.inputLocked = false;
+      if (_tourStepIndex == null) {
+        _flameGame.inputLocked = false;
+      }
       _encounterRunning = false;
     }
   }
@@ -748,11 +924,15 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 
   Future<void> _playBusDropoffThenWelcome() async {
     if (!mounted) return;
+    GameAudioService.instance
+      ..playShuttleArrival()
+      ..setBusRideAmbienceActive(true);
     _clearMovementInputs();
     setState(() => _playingBusArrival = true);
     try {
       await _flameGame.playBusArrivalAtGateSequence();
     } finally {
+      GameAudioService.instance.setBusRideAmbienceActive(false);
       if (mounted) {
         setState(() => _playingBusArrival = false);
       }
@@ -789,12 +969,295 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     }
   }
 
+  Future<bool?> _showBossEvidenceWallModal() {
+    final ch = _controller.currentChapter;
+    final briefing = _controller.currentBriefing;
+    final slugs = _controller.currentChapterLessonSlugs;
+    const labels = ['1. CAUSE', '2. SIGNAL', '3. FIX'];
+
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: const Color(0xFF0D1526),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: HudPalette.blue, width: 1.5),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 560,
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.86,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'EVIDENCE WALL · CH.${ch.number} BOSS BRIEFING',
+                            style: const TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: HudPalette.amber,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                        _DayPhaseBadge(phase: _controller.currentDayPhase),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      briefing.stakesLabel,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      briefing.beginnerAnalogy,
+                      style: const TextStyle(
+                        color: HudPalette.textMuted,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'COLLECTED CLUE CHAIN',
+                      style: TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: HudPalette.blue,
+                        fontSize: 8.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    for (int i = 0; i < slugs.length; i++) ...[
+                      Builder(
+                        builder: (_) {
+                          final entry =
+                              CampaignStoryData.roomStoryMap[slugs[i]];
+                          final stepLabel = i < labels.length
+                              ? labels[i]
+                              : '${i + 1}. STEP';
+                          return Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF13203A),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: HudPalette.green.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '$stepLabel · ${entry?.title ?? slugs[i]}',
+                                  style: const TextStyle(
+                                    fontFamily: 'Silkscreen',
+                                    color: HudPalette.green,
+                                    fontSize: 8,
+                                  ),
+                                ),
+                                if (entry != null) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    entry.lessonTopic,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF231626),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: const Color(0xFFF97316).withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Image.asset(
+                            'assets/images/portraits/kenji.png',
+                            width: 36,
+                            height: 36,
+                            filterQuality: FilterQuality.none,
+                            excludeFromSemantics: true,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'FAULT TO CHECK',
+                                  style: TextStyle(
+                                    fontFamily: 'Silkscreen',
+                                    color: Color(0xFFFB923C),
+                                    fontSize: 8,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  briefing.faultSummary,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: const Text(
+                            'CANCEL',
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: HudPalette.textMuted,
+                              fontSize: 9,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          key: const Key('evidence_wall_deploy_btn'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: HudPalette.amber,
+                            foregroundColor: const Color(0xFF0B1220),
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: const Text(
+                            'DEPLOY TO RACK',
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _triggerPostChapterEffects() async {
+    if (!mounted || _controller.isCampaignCompleted) return;
+    if (_controller.currentMapFolder == 'campus') {
+      await _playBuildingUnlockShowcase(_controller.chapterIndex);
+    } else {
+      _pendingUnlockShowcaseChapter = _controller.chapterIndex;
+    }
+    if (!mounted) return;
+    final briefing = _controller.currentBriefing;
+    _showToast(briefing.broadcastLine);
+    if (briefing.urgentShake) {
+      await _flameGame.shakeCamera(
+        intensity: 6.0,
+        duration: const Duration(milliseconds: 280),
+      );
+    }
+  }
+
+  Future<void> _playBuildingUnlockShowcase(int chapterIdx) async {
+    final unlockTarget =
+        OroquietaCampaignController.buildingUnlockTargetForChapter(chapterIdx);
+    if (unlockTarget == null ||
+        _controller.currentMapFolder != 'campus' ||
+        _controller.isCampaignCompleted) {
+      return;
+    }
+    _flameGame.inputLocked = true;
+    try {
+      await _flameGame.panCameraToGrid(
+        unlockTarget.$1,
+        unlockTarget.$2,
+        duration: const Duration(milliseconds: 520),
+      );
+      if (!mounted) return;
+      await _flameGame.shakeCamera(
+        intensity: 5.5,
+        duration: const Duration(milliseconds: 260),
+        restoreFollow: false,
+      );
+      if (!mounted) return;
+      _showToast('NEW WING UNLOCKED: ${unlockTarget.$3}');
+      await _flameGame.repositionNpcToGrid(
+        'ping',
+        unlockTarget.$1,
+        unlockTarget.$2 + 1.4,
+        emote: '!',
+        emoteColor: const Color(0xFF38BDF8),
+      );
+      if (!mounted) return;
+      final revealDialogue = CampaignStoryData.buildingUnlockDialogue(
+        chapterIdx,
+        playerName: NetTraceAppState.instance.nickname,
+      );
+      if (revealDialogue.isNotEmpty) {
+        await _showDialogue(revealDialogue, speakerId: 'ping');
+        if (!mounted) return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+    } finally {
+      if (mounted) {
+        _flameGame.resumeCameraFollowPlayer();
+        _flameGame.inputLocked = false;
+      }
+    }
+  }
+
   Future<void> _handleChapterCompletion(
     List<DialoguePage> completionPages,
   ) async {
+    GameSfx.reward.play();
     await _showDialogue(completionPages);
     if (!mounted) return;
     await _playTransitionCutsceneIfNeeded();
+    if (!mounted) return;
+    await _triggerPostChapterEffects();
     if (!mounted) return;
 
     if (!_controller.enforceNpcQuestLoop &&
@@ -962,6 +1425,12 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
     switch (choice) {
       case _PauseChoice.resume:
         break;
+      case _PauseChoice.tour:
+        if (_controller.currentMapFolder != 'campus') {
+          _controller.exitToCampus();
+        }
+        await _startPingCampusTour();
+        break;
       case _PauseChoice.brief:
         await _showDialogue(_controller.currentChapter.introDialogue);
         break;
@@ -1052,7 +1521,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                           if (_controller.inWhiteRoom && !_playingBusArrival)
                             Positioned(
                               left: 12,
-                              top: constraints.maxWidth < 470 ? 52 : 10,
+                              top: constraints.maxWidth < 640 ? 52 : 10,
                               child: GameEntrance(
                                 from: const Offset(-16, 0),
                                 child: _WhiteRoomStepPill(
@@ -1069,7 +1538,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                               !_playingBusArrival)
                             Positioned(
                               left: 12,
-                              top: constraints.maxWidth < 470 ? 52 : 10,
+                              top: constraints.maxWidth < 640 ? 52 : 10,
                               child: GameEntrance(
                                 from: const Offset(-16, 0),
                                 child: _CampaignObjectivePill(
@@ -1262,6 +1731,21 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                                 ),
                               ),
                             ),
+
+                          if (_tourStepIndex != null)
+                            Positioned.fill(
+                              child: _PingCampusTourOverlay(
+                                stepIndex: _tourStepIndex!,
+                                leftHandedControls: appState.leftHandedControls,
+                                narrowTopHud: constraints.maxWidth < 640,
+                                onNext: () =>
+                                    _goToTourStep(_tourStepIndex! + 1),
+                                onBack: _tourStepIndex! > 0
+                                    ? () => _goToTourStep(_tourStepIndex! - 1)
+                                    : null,
+                                onSkip: _endPingCampusTour,
+                              ),
+                            ),
                         ],
                       );
                     },
@@ -1304,6 +1788,395 @@ class _RoomCurtainPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RoomCurtainPainter oldDelegate) =>
       oldDelegate.progress != progress;
+}
+
+class _PingTourStop {
+  const _PingTourStop({
+    required this.badge,
+    required this.title,
+    required this.body,
+    this.gx,
+    this.gy,
+    this.highlight,
+  });
+
+  final String badge;
+  final String title;
+  final String body;
+  final double? gx;
+  final double? gy;
+  final String? highlight;
+}
+
+class _PingCampusTourOverlay extends StatelessWidget {
+  const _PingCampusTourOverlay({
+    required this.stepIndex,
+    required this.leftHandedControls,
+    required this.narrowTopHud,
+    required this.onNext,
+    required this.onSkip,
+    this.onBack,
+  });
+
+  final int stepIndex;
+  final bool leftHandedControls;
+  final bool narrowTopHud;
+  final VoidCallback onNext;
+  final VoidCallback onSkip;
+  final VoidCallback? onBack;
+
+  static const List<_PingTourStop> stops = [
+    _PingTourStop(
+      badge: 'CAMPUS & HUD TOUR · 1/13',
+      title: 'MEOW! WELCOME TO OROQUIETA CAMPUS',
+      body: 'Follow me! I will walk you across all 6 campus buildings and show you every HUD button on screen so you never feel lost!',
+    ),
+    _PingTourStop(
+      badge: 'BUILDING 1/6 · CH. 1–2',
+      title: 'BSIT (IT) BUILDING',
+      body: 'Your first stop! Learn network basics, straight-through cabling, static IPv4, OSI layers, and Cisco IOS CLI with Engr. Marco, Ate Bea, and Kuya Dodong.',
+      gx: 77.5,
+      gy: 41.0,
+    ),
+    _PingTourStop(
+      badge: 'BUILDING 2/6 · CH. 3–4',
+      title: 'BFPT BUILDING (COLD CHAIN)',
+      body: 'After BSIT, you will check cables, crimp T568B connectors, and use MAC addresses and ARP to troubleshoot sensor links.',
+      gx: 53.2,
+      gy: 62.0,
+    ),
+    _PingTourStop(
+      badge: 'BUILDING 3/6 · CH. 5–6',
+      title: 'BTLED BUILDING',
+      body: 'Covers binary numbers, IPv4 subnetting (/26 and /30), routing basics, TCP/UDP ports, DNS/DHCP, and SSH security.',
+      gx: 97.5,
+      gy: 41.0,
+    ),
+    _PingTourStop(
+      badge: 'BUILDING 4/6 · CH. 7–8',
+      title: 'REGISTRAR BUILDING',
+      body: 'Networking 2 begins here! Learn VLANs, 802.1Q trunking, Port Security, Inter-VLAN routing, Spanning Tree, and EtherChannel.',
+      gx: 106.0,
+      gy: 64.2,
+    ),
+    _PingTourStop(
+      badge: 'BUILDING 5/6 · CH. 9–10',
+      title: 'ADMIN BUILDING',
+      body: 'Covers DHCPv4 relay, SLAAC, 2.4 GHz Wi-Fi channels 1/6/11, static and floating routes, OSPF Area 0, ACLs, and NAT/PAT.',
+      gx: 79.0,
+      gy: 76.0,
+    ),
+    _PingTourStop(
+      badge: 'BUILDING 6/6 · CH. 11–12',
+      title: 'INSTRUCTOR (FACULTY) BUILDING',
+      body: 'Solve three network faults, trace the incident to its source, and verify the campus network in the Final Defense.',
+      gx: 53.2,
+      gy: 80.0,
+    ),
+    _PingTourStop(
+      badge: 'HUD FEATURE 1/6 · TOP LEFT',
+      title: 'OBJECTIVE & LESSON PILL',
+      body: 'Watch this top-left pill! It tells you which Lead (1/3 to 3/3) is next, or when a Wing Rack is unlocked. Inside a room, tap START LEAD here!',
+      highlight: 'objective',
+    ),
+    _PingTourStop(
+      badge: 'HUD FEATURE 2/6 · TOP RIGHT',
+      title: 'FIELD GUIDE (BOOK ICON)',
+      body: 'Tap FIELD GUIDE anytime to see chapter steps, hints, the beginner Glossary, collected Ghost Clues, and interactive Field Labs.',
+      highlight: 'fieldGuide',
+    ),
+    _PingTourStop(
+      badge: 'HUD FEATURE 3/6 · TOP RIGHT',
+      title: 'FIELD KIT (BAG ICON)',
+      body: 'Tap the Bag icon to check your Straight-Through, Cross-Over, and Console cables plus spare routers before opening any Rack.',
+      highlight: 'fieldKit',
+    ),
+    _PingTourStop(
+      badge: 'HUD FEATURE 4/6 · TOP RIGHT',
+      title: 'NOTES & MENU',
+      body: 'NOTES stores unlocked lesson summaries for quick review. MENU lets you manually Save/Load your 3 slots, replay the tutorial, or open Settings.',
+      highlight: 'notesMenu',
+    ),
+    _PingTourStop(
+      badge: 'HUD FEATURE 5/6 · MOVEMENT',
+      title: 'VIRTUAL D-PAD (OR WASD)',
+      body: 'Drag the thumbstick (or use WASD / Arrow keys on keyboard) to walk around campus and enter building doors.',
+      highlight: 'dpad',
+    ),
+    _PingTourStop(
+      badge: 'HUD FEATURE 6/6 · INTERACT',
+      title: 'CONTEXT ACTION BUTTON',
+      body: 'Whenever you stand near an NPC, door, supply shelf, PC, or Server Rack, this button lights up. Tap it (or press E) to interact!',
+      highlight: 'action',
+    ),
+  ];
+
+  Widget _spotlightRing(String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0x33FBBF24),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: HudPalette.amber, width: 2.2),
+        boxShadow: const [BoxShadow(color: Color(0x88FBBF24), blurRadius: 14)],
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontFamily: 'Silkscreen',
+          color: HudPalette.amber,
+          fontSize: 8,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stop = stops[stepIndex.clamp(0, stops.length - 1)];
+    final isLast = stepIndex >= stops.length - 1;
+    final h = stop.highlight;
+    final Alignment bubbleAlign = (h == 'dpad' || h == 'action')
+        ? Alignment.topCenter
+        : Alignment.bottomCenter;
+    final EdgeInsets bubbleMargin = (h == 'dpad' || h == 'action')
+        ? EdgeInsets.fromLTRB(16, narrowTopHud ? 88 : 52, 16, 10)
+        : const EdgeInsets.fromLTRB(16, 10, 16, 16);
+    final double maxBubbleH = (MediaQuery.of(context).size.height * 0.34).clamp(
+      130.0,
+      210.0,
+    );
+
+    return Stack(
+      key: const Key('ping_tour_overlay'),
+      children: [
+        // HUD Spotlights (campus remains crystal clear with zero backdrop dim)
+        if (h == 'objective')
+          Positioned(
+            left: 12,
+            top: narrowTopHud ? 90 : 46,
+            child: IgnorePointer(child: _spotlightRing('▲ OBJECTIVE PILL')),
+          ),
+        if (h == 'fieldGuide')
+          Positioned(
+            right: 120,
+            top: 48,
+            child: IgnorePointer(child: _spotlightRing('▲ FIELD GUIDE')),
+          ),
+        if (h == 'fieldKit')
+          Positioned(
+            right: 78,
+            top: 48,
+            child: IgnorePointer(child: _spotlightRing('▲ FIELD KIT')),
+          ),
+        if (h == 'notesMenu')
+          Positioned(
+            right: 12,
+            top: 48,
+            child: IgnorePointer(child: _spotlightRing('▲ NOTES & MENU')),
+          ),
+        if (h == 'dpad')
+          Positioned(
+            left: leftHandedControls ? null : 16,
+            right: leftHandedControls ? 16 : null,
+            bottom: 102,
+            child: IgnorePointer(child: _spotlightRing('▼ MOVE STICK')),
+          ),
+        if (h == 'action')
+          Positioned(
+            right: leftHandedControls ? null : 16,
+            left: leftHandedControls ? 16 : null,
+            bottom: 66,
+            child: IgnorePointer(child: _spotlightRing('▼ ACTION BUTTON')),
+          ),
+
+        // Floating RPG Dialogue Bubble (Ping explains while walking)
+        Align(
+          alignment: bubbleAlign,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 520, maxHeight: maxBubbleH),
+            child: Container(
+              margin: bubbleMargin,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xDC08101E),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: HudPalette.cyan.withValues(alpha: 0.75),
+                  width: 1.1,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x55000000),
+                    blurRadius: 12,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.asset(
+                            'assets/images/portraits/ping.png',
+                            width: 32,
+                            height: 32,
+                            filterQuality: FilterQuality.none,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 2,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  const Text(
+                                    'PING (CAMPUS CAT)',
+                                    style: TextStyle(
+                                      fontFamily: 'Silkscreen',
+                                      color: HudPalette.amber,
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    stop.badge,
+                                    style: const TextStyle(
+                                      fontFamily: 'Silkscreen',
+                                      color: HudPalette.cyan,
+                                      fontSize: 7,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${stop.title}: ${stop.body}',
+                                style: const TextStyle(
+                                  color: HudPalette.textPrimary,
+                                  fontSize: 12,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        GestureDetector(
+                          key: const Key('tour_skip_btn'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onSkip,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: HudPalette.bgSlotMuted,
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(
+                                color: HudPalette.borderSlate,
+                                width: 1.2,
+                              ),
+                            ),
+                            child: const Text(
+                              'SKIP TOUR',
+                              style: TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: HudPalette.textMuted,
+                                fontSize: 8,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (onBack != null) ...[
+                              GestureDetector(
+                                key: const Key('tour_back_btn'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: onBack,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: HudPalette.bgSlot,
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: Border.all(
+                                      color: HudPalette.borderSlate,
+                                      width: 1.2,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'BACK',
+                                    style: TextStyle(
+                                      fontFamily: 'Silkscreen',
+                                      color: HudPalette.textPrimary,
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            GestureDetector(
+                              key: const Key('tour_next_btn'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: onNext,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: HudPalette.amber,
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
+                                child: Text(
+                                  isLast ? 'FINISH TOUR' : 'NEXT',
+                                  style: const TextStyle(
+                                    fontFamily: 'Silkscreen',
+                                    color: Color(0xFF0B1220),
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _CampaignObjectivePill extends StatelessWidget {
@@ -1376,13 +2249,21 @@ class _CampaignObjectivePill extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'PING · CAMPUS TOUR',
-                          style: TextStyle(
-                            fontFamily: 'Silkscreen',
-                            color: HudPalette.amber,
-                            fontSize: 8,
-                          ),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text(
+                              'PING · CAMPUS TOUR',
+                              style: TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: HudPalette.amber,
+                                fontSize: 8,
+                              ),
+                            ),
+                            _DayPhaseBadge(phase: controller.currentDayPhase),
+                          ],
                         ),
                         Text(
                           tour.prompt,
@@ -1400,15 +2281,23 @@ class _CampaignObjectivePill extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'CH ${controller.currentChapter.number}/12 · ${controller.currentChapter.title}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Silkscreen',
-                            color: HudPalette.amber,
-                            fontSize: 7,
-                          ),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'CH ${controller.currentChapter.number}/12 · ${controller.currentChapter.title}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: HudPalette.amber,
+                                fontSize: 7,
+                              ),
+                            ),
+                            _DayPhaseBadge(phase: controller.currentDayPhase),
+                          ],
                         ),
                         Text(
                           '$destination${controller.currentObjectiveBannerLabel()}',
@@ -1442,16 +2331,24 @@ class _CampaignObjectivePill extends StatelessWidget {
                           ),
                       ],
                     )
-                  : Text(
-                      '$destination${controller.currentObjectiveBannerLabel()}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Silkscreen',
-                        color: accent,
-                        fontSize: 7.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  : Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '$destination${controller.currentObjectiveBannerLabel()}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: accent,
+                            fontSize: 7.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        _DayPhaseBadge(phase: controller.currentDayPhase),
+                      ],
                     ),
             ),
             if (canStartHere) ...[
@@ -1461,19 +2358,19 @@ class _CampaignObjectivePill extends StatelessWidget {
                 onTap: () => onStartLesson(roomSlug),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
+                    horizontal: 9,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: accent,
+                    color: HudPalette.amber,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Text(
-                    'START LESSON',
+                    'START LEAD',
                     style: TextStyle(
                       fontFamily: 'Silkscreen',
                       color: Color(0xFF0B1220),
-                      fontSize: 7,
+                      fontSize: 8,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1482,6 +2379,30 @@ class _CampaignObjectivePill extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DayPhaseBadge extends StatelessWidget {
+  const _DayPhaseBadge({required this.phase});
+
+  final CampusDayPhase phase;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Color(phase.badgeHex);
+    return Container(
+      key: const Key('hud_day_phase_badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withValues(alpha: 0.7), width: 0.8),
+      ),
+      child: Text(
+        phase.label,
+        style: TextStyle(fontFamily: 'Silkscreen', color: color, fontSize: 6.5),
       ),
     );
   }
@@ -1961,14 +2882,16 @@ class _CampaignPauseDialog extends StatelessWidget {
                   onTap: () => Navigator.of(context).pop(_PauseChoice.resume),
                 ),
                 const SizedBox(height: 8),
-                _PauseMenuOption(
-                  label: 'SETTINGS',
-                  onTap: onOpenSettings,
-                ),
+                _PauseMenuOption(label: 'SETTINGS', onTap: onOpenSettings),
                 const SizedBox(height: 8),
                 _PauseMenuOption(
                   label: 'STORY BRIEF',
                   onTap: () => Navigator.of(context).pop(_PauseChoice.brief),
+                ),
+                const SizedBox(height: 8),
+                _PauseMenuOption(
+                  label: 'CAMPUS & HUD TOUR',
+                  onTap: () => Navigator.of(context).pop(_PauseChoice.tour),
                 ),
                 const SizedBox(height: 8),
                 _PauseMenuOption(

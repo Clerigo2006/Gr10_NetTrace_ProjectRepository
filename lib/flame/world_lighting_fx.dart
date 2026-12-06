@@ -13,6 +13,7 @@ class CampusLightingUniforms {
     this.time = 0.0,
     this.mode = 0.0,
     this.online = 0.0,
+    this.dayPhase = 0.0,
     this.camOffset = Offset.zero,
     this.playerUv = const Offset(0.5, 0.5),
   });
@@ -20,6 +21,7 @@ class CampusLightingUniforms {
   final double time;
   final double mode; // 0.0 = campus, 1.0 = indoor, 2.0 = white room
   final double online; // 0.0 = offline/blackout, 1.0 = repaired/online
+  final double dayPhase; // 0 = dawn, 1 = morning, 2 = afternoon, 3 = night
   final Offset camOffset;
   final Offset playerUv;
 
@@ -30,11 +32,13 @@ class CampusLightingUniforms {
           time == other.time &&
           mode == other.mode &&
           online == other.online &&
+          dayPhase == other.dayPhase &&
           camOffset == other.camOffset &&
           playerUv == other.playerUv;
 
   @override
-  int get hashCode => Object.hash(time, mode, online, camOffset, playerUv);
+  int get hashCode =>
+      Object.hash(time, mode, online, dayPhase, camOffset, playerUv);
 }
 
 /// Camera-culled world-space ground shadows (grounded isometric footprint
@@ -543,6 +547,7 @@ class _CampusAtmospherePainter extends CustomPainter {
         ..setFloat(8, uniforms.playerUv.dy);
       _shaderPaint.shader = shader;
       canvas.drawRect(Offset.zero & size, _shaderPaint);
+      _paintDaytimeTint(canvas, size);
       return;
     }
 
@@ -589,6 +594,60 @@ class _CampusAtmospherePainter extends CustomPainter {
       stops: [0.58, 1.0],
     ).createShader(full);
     canvas.drawRect(full, _vigPaint);
+    _paintDaytimeTint(canvas, size);
+  }
+
+  void _paintDaytimeTint(Canvas canvas, Size size) {
+    if (uniforms.mode >= 1.5) return; // Keep White Room stark and clean.
+    final int phase = uniforms.dayPhase.round().clamp(0, 3);
+    final Rect full = Offset.zero & size;
+    final bool isOutdoor = uniforms.mode < 0.5;
+    switch (phase) {
+      case 0: // Dawn
+        _rayPaint.shader = LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [
+            Color(isOutdoor ? 0x36FFD480 : 0x16FFD480),
+            const Color(0x00000000),
+          ],
+        ).createShader(full);
+        canvas.drawRect(full, _rayPaint);
+        break;
+      case 1: // Morning
+        _rayPaint.shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(isOutdoor ? 0x2238BDF8 : 0x0C38BDF8),
+            const Color(0x00000000),
+          ],
+        ).createShader(full);
+        canvas.drawRect(full, _rayPaint);
+        break;
+      case 2: // Afternoon: warm amber-coral late sun
+        _rayPaint.shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(isOutdoor ? 0x3EFF8A4C : 0x18FF8A4C),
+            Color(isOutdoor ? 0x187C2D12 : 0x00000000),
+          ],
+        ).createShader(full);
+        canvas.drawRect(full, _rayPaint);
+        break;
+      case 3: // Night: deep indigo twilight with cool moonlight edge
+        _rayPaint.shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(isOutdoor ? 0x6409102A : 0x2E09102A),
+            Color(isOutdoor ? 0x421E1B4B : 0x1A1E1B4B),
+          ],
+        ).createShader(full);
+        canvas.drawRect(full, _rayPaint);
+        break;
+    }
   }
 
   @override

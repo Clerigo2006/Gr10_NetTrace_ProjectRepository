@@ -2,7 +2,9 @@
 
 ## 1. Storyline Summary
 
-**NetTrace** follows a BSIT Student Intern on day one at the **Oroquieta City Campus**, two hours before Enrollment Week opens. An overnight coastal squall off Iligan Bay pushed seawater into underground conduits, tripped circuit breakers across six campus buildings, and wiped unsaved switch configurations. The experience begins with an opening storm cutscene, followed by a minimalist **White Room Tutorial** where plain on-screen prompts teach first-time players controls, cables, IP numbers, and ping without assuming any prior networking knowledge. Once ready, a tricycle drops the intern off at the **Oroquieta Main Gate**, where Campus Security **Kuya Gil** greets them, points out the campus compass, and sends them to **Engr. Marco Dela Cruz** and **Ping** (the campus cat).
+**NetTrace** follows a BSIT intern on their first morning at **Oroquieta City Campus**. After a squall off Iligan Bay, six campus buildings lose network access. New players can practice movement, cabling, IP setup, and ping in the optional **White Room Tutorial**. At the **Main Gate**, **Kuya Gil** greets the intern and sends them to **Ping** and **Engr. Marco Dela Cruz**.
+
+The recovery runs from dawn to the 8:00 AM enrollment opening. Each building has two chapters. In each chapter, complete three leads, repair the rack, and check in with the mentor to claim your badge.
 
 The story weaves **BSIT Networking 1 (ITN)** and **Networking 2 (SRWE)** modules into one continuous recovery mission paired with a mystery B-plot called **The Ghost Hunt**. During **Acts 1 to 3 (Networking 1)**, the intern restores the BSIT core, saves perishable cold-storage telemetry in BFPT through T568A/B crimping and Layer 2 switching, and replaces a burnt gateway in BTLED while learning binary/hex math, `/26` and `/30` subnetting, TCP/UDP ports, DNS/DHCP, and SSH hardening. During **Acts 4 to 6 (Networking 2)**, the intern segments Registrar traffic with VLANs, 802.1Q trunks, Port Security, Router-on-a-Stick, and Rapid PVST, then brings Admin online with DHCP relay, WLC wireless security, OSPF Area 0 routing, Extended ACLs, and PAT. Across all five campus districts, the intern logs **five phantom network clues** (flapping MACs, rogue DHCP offers, wall-jack violations, a hidden SSID, and a poisoned static route), tracing every clue into Faculty Security Operations. The mystery resolves in **Act 6** when the team uncovers an unlabelled student Capstone test rig powered back on during storm cleanup, before the intern completes a clean-slate Final Campus Defense before the full IT faculty panel.
 
@@ -11,8 +13,8 @@ The story weaves **BSIT Networking 1 (ITN)** and **Networking 2 (SRWE)** modules
 | Phase | Setting | Player Goal | Knowledge Level Required |
 | :--- | :--- | :--- | :--- |
 | **Opening Cutscene** | Oroquieta Bay & Campus Quad | Watch storm strike campus conduits and breakers before dawn | None (Story setup) |
-| **Prologue Part A:** White Room Tutorial | Bright White Blueprint Room | Learn walking controls, HUD buttons, cable matching, IP typing, and PDU ping on 2 practice devices | Zero background (Everyday analogies) |
-| **Prologue Part B:** Main Gate Drop-Off | Campus Gate -> BSIT Entrance | Step off shuttle, meet Kuya Gil, follow amber compass arrow to Engr. Marco | Plain navigation + orientation |
+| **Prologue Part A:** Optional White Room Tutorial | Bright White Blueprint Room | Practice movement, cabling, IP setup, and ping on two devices | No networking experience required |
+| **Prologue Part B:** Main Gate Drop-Off | Campus Gate to BSIT Help Desk | Check in with Kuya Gil, follow Ping’s blue route to Engr. Marco, and start the first lead at the Help Desk | Campus navigation |
 | **Acts 1 to 3:** Networking 1 | BSIT, BFPT, BTLED (18 Rooms) | Repair cables, crimp RJ-45s, configure switches, `/26` & `/30` subnets, routers, DNS, SSH | Builds Networking 1 (ITN) skills |
 | **Acts 4 to 6:** Networking 2 | Registrar, Admin, Faculty (18 Rooms) | Configure VLANs, 802.1Q trunks, STP, DHCP relay, WLANs, OSPF, ACLs, PAT, Ghost Hunt | Builds Networking 2 (SRWE) skills |
 | **Ending Cutscene** | Defense Room & Campus Quad | Campus enrollment opens; intern receives Operations badge | Full ITN + SRWE capstone mastery |
@@ -21,7 +23,7 @@ The story weaves **BSIT Networking 1 (ITN)** and **Networking 2 (SRWE)** modules
 
 | Act & Building | Course Focus | Campus Crisis | Key Networking 1 & 2 Concepts | Ghost Hunt Mystery Beat |
 | :--- | :--- | :--- | :--- | :--- |
-| **Act 1:** BSIT Building | Networking 1 (Mods 1 to 3) | Main server down, student lab unplugged before opening gate | Host vs intermediary roles, Straight/Cross-Over/Console cables, OSI/TCP-IP encapsulation, CLI basics | **Clue #1:** Unknown MAC `000c.2999.bad1` flaps on `BSIT-SW1 Fa0/12` |
+| **Act 1:** BSIT Building | Networking 1 (Mods 1 to 3) | Main server down, student lab unplugged before opening gate | Host vs intermediary roles, Straight/Cross-Over/Console cables, OSI/TCP-IP encapsulation, CLI basics | **Clue #1:** Unknown MAC `000c.2999.bad1` flaps on `BSIT-SW1 Fa0/8` |
 | **Act 2:** BFPT Building | Networking 1 (Mods 4 to 7) | Corroded conduit threatens cold-storage samples | Bandwidth vs throughput, T568A/B crimping, duplex mismatch, Ethernet frames, ARP, switch MAC table | Cold-chain telemetry resumes; odd broadcast spikes drift from the west quad |
 | **Act 3:** BTLED Building | Networking 1 (Mods 8 to 17) | Lightning fried distribution router; labs offline | Binary/decimal/hex math, `/26` & `/30` subnetting, Cisco 2911 swap, IPv6 SLAAC, TCP/UDP, DNS/HTTP, SSH | **Clue #2:** Rogue `.99` DHCP offer flashes on `BTLED-PC1` |
 | **Act 4:** Registrar Building | Networking 2 (Mods 1 to 6) | Enrollment lines stall; shared LAN leaks records and loops | VLAN 10/20/30, 802.1Q trunks, Native VLAN, Port Security, Router-on-a-Stick, RSTP & EtherChannel | **Clue #3:** `000c.2999.bad1` triggers a Port Security restriction at Front Counter |
@@ -39,8 +41,8 @@ NetTrace displays illustrated pixel-art cutscenes with typewriter captions befor
 | Frame | Visual Scene & Camera Pan | Audio & SFX | On-Screen Narration / Caption |
 | :--- | :--- | :--- | :--- |
 | **Frame 1** | Wide pixel skyline of **Oroquieta City** along dark **Iligan Bay**. Lightning flashes over palm trees and campus rooftops as rain clears at 5:45 AM. | Distant thunder fade, coastal waves | *"Before sunrise over Iligan Bay, squall winds battered the Oroquieta City Campus power lines and flooded the underground network ducts."* |
-| **Frame 2** | Rapid 3-panel campus montage: `BSIT-Server` chassis amber fault light blinks out; rainwater drips across a `BFPT` wall conduit; lightning sparks above the `BTLED` roof antenna. | Server fan whine spinning down, breaker click | *"Within minutes, every campus server dropped offline. Enrollment databases, cold-storage alarms, and lab portals went silent."* |
-| **Frame 3** | Cut to **6:05 AM** at the campus front road. A blue-and-yellow tricycle slows to a stop as the **BSIT Student Intern** steps out adjusting a lanyard and laptop bag. Inside the IT Building window, **Engr. Marco** waves a flashlight while **Ping** hops onto a brick ledge. | Tricycle engine idle, morning bell chime | *"Two hours remain before Enrollment Week opens. Today marks your first morning as an IT Intern, and campus staff count on you to reconnect all six buildings from zero."* |
+| **Frame 2** | The BSIT rack goes offline and the switch logs show changes signed `NULL-0`. | Server fan spins down and a breaker clicks | Kenji Tanaka’s ID appears in the log. Enrollment opens at 8:00 AM. |
+| **Frame 3** | At **6:05 AM**, Engr. Marco briefs the new intern. | Shuttle engine and morning bell | Follow three leads and repair a rack in each chapter. Restore all six buildings and trace `NULL-0`. |
 | **Transition** | Screen flashes cyan-to-white into a clean isometric blueprint void (`#F8FAFC` floor tiles). | Crisp boot-up synth chime | `[ENTERING ORIENTATION: THE WHITE ROOM]` |
 
 ### Mid-Campaign & Ending Cutscenes
@@ -48,8 +50,8 @@ NetTrace displays illustrated pixel-art cutscenes with typewriter captions befor
 | Trigger Point | Cutscene Title | Scene Summary & Emotional Beat |
 | :--- | :--- | :--- |
 | **After Act 1 (NOC Clear)** | *Cold-Chain Alarm* | Wall alarms inside BFPT flash red across the NOC monitor. Prof. Liza radios Engr. Marco that chiller temperatures keep climbing, sending the intern east across the quad. |
-| **After Act 3 (BTLED Clear)** | *Halfway Sunrise (Gate Crowd)* | A wide camera pan shows morning crowds lining up outside the Registrar doors. Networking 1 physical infrastructure stands green; Act 4 shifts the pace into VLAN segmentation and enrollment security. |
-| **After Act 5 (Admin Clear)** | *Shadows on the Corkboard* | Five red pin strings snap together across Kuya Gil's tablet map, converging on OUI `000c.29` and subnet `192.168.99.0/24` behind Faculty Security Operations. |
+| **After Act 3 (BTLED Clear)** | *The Badge Records Disagree* | The BTLED access log shows Kenji’s badge at the same time Kuya Gil checked him in at the Registrar. Students gather outside the Registrar before enrollment opens. |
+| **After Act 5 (Admin Clear)** | *The Trail Leads to Security Ops* | Kuya Gil compares the logs and asks the intern to check the device and switch port in Security Operations. |
 | **After Act 6 (Defense Pass)** | *Oroquieta Campus Online* | Drone-view pan across all six glowing campus buildings (`BSIT`, `BFPT`, `BTLED`, `REGISTRAR`, `ADMIN`, `FACULTY`) as green status beacons pulse overhead. Ping curls up warm on `BSIT-Server` while Engr. Marco hands over the Operations badge. |
 
 ---
@@ -96,7 +98,7 @@ Stepping through the White Room doorway fades into the warm morning sunlight of 
 >
 > **Kuya Gil:** "Rough storm last night knocked out Wi-Fi and room computers across six buildings: **BSIT**, **BFPT**, **BTLED**, **Registrar**, **Admin**, and **Faculty**. No stress if this marks your first field job, everyone starts somewhere."
 >
-> **Kuya Gil:** "Keep an eye on that amber compass arrow up in your top-left tracker. Right now it points north toward **Engr. Marco** outside the **BSIT Building** (`52m`). Follow the paved sidewalk past the soccer field, and tap **FIELD GUIDE** anytime you want a plain reminder."
+> **Kuya Gil:** "Follow the blue route to **Ping** on the main walkway. Ping will point you toward **Engr. Marco** outside the **BSIT Building**."
 >
 > *(Player walks north along the campus road and approaches Engr. Marco at the BSIT entrance.)*
 >
@@ -203,10 +205,10 @@ Every Networking 1 and Networking 2 concept opens with a familiar campus compari
 #### Room 1.3: Server Room (`it_server_room`, 1F)
 - **NPC:** Engr. Marco Dela Cruz
 - **Networking 1 Lesson:** Racks, Servers, Console Rollover Access, Local LAN IPv4 Addressing
-- **Story Beat:** Cool air hums around `BSIT-Server` and `Core-R1`. Water tripped the UPS before dawn, dropping `BSIT-Server` offline. As power returns, an unfamiliar MAC flaps on `BSIT-SW1 Fa0/12`. **(Ghost Clue #1: Phantom MAC Flapping.)**
+- **Story Beat:** Water tripped the UPS before dawn and took `BSIT-Server` offline. As power returns, the switch log shows an unfamiliar MAC flapping on `BSIT-SW1 Fa0/8`.
 - **Sample Dialogue:**
   - **Engr. Marco:** "Servers need predictable addresses so every workstation finds them on `192.168.10.2`. Power up `BSIT-Server`, patch it into `BSIT-SW1 Fa0/1`, and attach your Console cord to port `Console0`."
-  - **Engr. Marco:** "Hang on... did you plug anything into `Fa0/12`? Unknown MAC `000c.2999.bad1` showed up twice on the port log and dropped. Log that as **Ghost Clue #1**."
+  - **Engr. Marco:** "The log shows an unknown MAC, `000c.2999.bad1`, on `Fa0/8`. Record it as your first clue."
 - **Workbench Lab Task:** Power on `BSIT-Server`, patch `BSIT-Server Fa0` to `BSIT-SW1 Fa0/1` (Straight-Through), attach a cyan Console cord to `BSIT-SW1 Console0`, and set `BSIT-Server` IPv4 to `192.168.10.2 / 255.255.255.0`.
 - **Unlocked Study Note:** Servers rely on static IPv4 configuration and clean Layer 2 switching before clients query services.
 
@@ -520,17 +522,14 @@ Every Networking 1 and Networking 2 concept opens with a familiar campus compari
 - **NPCs:** Kuya Gil & Prof. Isidro Navarro
 - **Capstone Twist:** The Ghost Hunt, Tracing Five Clues Layer by Layer
 - **Story Beat:** Kuya Gil pins all five anomaly logs onto the evidence glass:
-  1. **BSIT (`Fa0/12`):** Flapping MAC `000c.2999.bad1`.
+  1. **BSIT (`Fa0/8`):** Flapping MAC `000c.2999.bad1`.
   2. **BTLED:** Rogue `.99` DHCP offer pointing to `192.168.99.254`.
   3. **Registrar:** Port Security trip on `000c.2999.bad1`.
   4. **Admin Conf:** Open SSID `FREE_OROQUIETA_TEST` sharing OUI `000c.29`.
   5. **Mailroom:** Stray route aimed at `192.168.99.0/24`.
-  Tracing `show cdp neighbors` and `traceroute` through the back riser uncovers a locked **Capstone Prototype Bench** inside Security Operations: last semester's automated test-rig (a compact wireless router running DHCP + static route injection over a looped patch cable) powered back up during storm breaker resets! Ping bats the toggle switch down to `OFF`.
-- **Sample Dialogue:**
-  - **Kuya Gil:** "Five clues across five buildings, and every trace points back to one MAC vendor prefix: `000c.29`! Follow CDP neighbors right behind that storage door."
-  - **Prof. Navarro:** "Look there on the test bench! Last semester's Capstone chaos-tester booted up on backup power with its rogue SSID, DHCP daemon, and static route injector still enabled!"
-  - **Ping:** "Mrrrow! *(Paws the rogue power switch to OFF.)*"
-- **Workbench Lab Task:** Trace `show cdp neighbors` and `traceroute 192.168.99.254` to the hidden prototype node, unplug its patch cable, disable the rogue DHCP/SSID service, and confirm zero phantom alerts campus-wide.
+
+  Kuya Gil connects the five clues to Rogue-Rig, a Capstone test device. The device logs show that it copied Kenji’s ID before making the changes. That evidence clears Kenji.
+- **Workbench Lab Task:** Review the audit in the Defense Room, then return to Security Operations to isolate Rogue-Rig and verify campus connectivity.
 - **Unlocked Study Note:** Forensic network correlation links Layer 2 OUI/MAC logs, CDP topology traces, and Layer 3 routing tables to isolate rogue hardware fast.
 
 #### Room 6.6: Defense Room (`instr_defense_room`, 2F, Checkpoint 6 Finale)

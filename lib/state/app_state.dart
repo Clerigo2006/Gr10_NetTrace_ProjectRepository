@@ -152,6 +152,7 @@ class NetTraceAppState extends ChangeNotifier {
   bool _isGuest = true;
   String _scratchpadText = '';
   double _masterVolume = 0.80;
+  double _musicVolume = 0.45;
   double _sfxVolume = 0.90;
   bool _backgroundMotion = true;
   bool _highQualityShaders = true;
@@ -170,6 +171,7 @@ class NetTraceAppState extends ChangeNotifier {
   bool get isGuest => _isGuest;
   String get scratchpadText => _scratchpadText;
   double get masterVolume => _masterVolume;
+  double get musicVolume => _musicVolume;
   double get sfxVolume => _sfxVolume;
   bool get backgroundMotion => _backgroundMotion;
   bool get highQualityShaders => _highQualityShaders;
@@ -282,6 +284,12 @@ class NetTraceAppState extends ChangeNotifier {
     onPersistRequested?.call();
   }
 
+  void setMusicVolume(double value) {
+    _musicVolume = value.clamp(0.0, 1.0);
+    notifyListeners();
+    onPersistRequested?.call();
+  }
+
   void setBackgroundMotion(bool enabled) {
     if (_backgroundMotion == enabled) return;
     _backgroundMotion = enabled;
@@ -318,6 +326,7 @@ class NetTraceAppState extends ChangeNotifier {
       'isGuest': _isGuest,
       'scratchpadText': _scratchpadText,
       'masterVolume': _masterVolume,
+      'musicVolume': _musicVolume,
       'sfxVolume': _sfxVolume,
       'backgroundMotion': _backgroundMotion,
       'highQualityShaders': _highQualityShaders,
@@ -344,6 +353,7 @@ class NetTraceAppState extends ChangeNotifier {
     _isGuest = data['isGuest'] as bool? ?? (_nickname == 'GUEST');
     _scratchpadText = data['scratchpadText'] as String? ?? '';
     _masterVolume = (data['masterVolume'] as num?)?.toDouble() ?? 0.80;
+    _musicVolume = (data['musicVolume'] as num?)?.toDouble() ?? 0.45;
     _sfxVolume = (data['sfxVolume'] as num?)?.toDouble() ?? 0.90;
     _backgroundMotion = data['backgroundMotion'] as bool? ?? true;
     _highQualityShaders = data['highQualityShaders'] as bool? ?? true;

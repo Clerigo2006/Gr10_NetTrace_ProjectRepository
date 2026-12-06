@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nettrace_development/campaign/campaign_story_data.dart';
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
+import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
@@ -12,18 +14,25 @@ import 'package:nettrace_development/widget/game_pressable.dart';
 Future<void> showCampaignCutsceneModal({
   required BuildContext context,
   required CutsceneSpec cutscene,
-}) {
-  if (cutscene.frames.isEmpty) return Future.value();
-  return showGameOverlay<void>(
-    context: context,
-    barrierLabel: 'Cutscene',
-    barrierColor: Colors.black,
-    duration: const Duration(milliseconds: 240),
-    builder: (_) => Material(
-      color: Colors.black,
-      child: _FullScreenCutsceneView(cutscene: cutscene),
-    ),
-  );
+}) async {
+  if (cutscene.frames.isEmpty) return;
+  final audio = GameAudioService.instance;
+  final previousScene = audio.musicScene;
+  audio.setMusicScene(GameMusicScene.forCutscene(cutscene.id));
+  try {
+    await showGameOverlay<void>(
+      context: context,
+      barrierLabel: 'Cutscene',
+      barrierColor: Colors.black,
+      duration: const Duration(milliseconds: 240),
+      builder: (_) => Material(
+        color: Colors.black,
+        child: _FullScreenCutsceneView(cutscene: cutscene),
+      ),
+    );
+  } finally {
+    audio.setMusicScene(previousScene);
+  }
 }
 
 class _FullScreenCutsceneView extends StatefulWidget {
@@ -152,7 +161,10 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
   String _visibleCaption(String fullCaption, double sceneT) {
     if (_captionFull || sceneT >= 0.55) return fullCaption;
     final ratio = (sceneT / 0.55).clamp(0.0, 1.0);
-    final chars = (fullCaption.length * ratio).round().clamp(1, fullCaption.length);
+    final chars = (fullCaption.length * ratio).round().clamp(
+      1,
+      fullCaption.length,
+    );
     return fullCaption.substring(0, chars);
   }
 
@@ -183,15 +195,24 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
       case 'dark_racks':
         return (1.05 + 0.06 * ease, Offset(0.0, 10.0 * (0.5 - ease)));
       case 'morning_shuttle':
-        return (1.05 + 0.05 * ease, Offset(12.0 * (0.5 - ease), 3.0 * (ease - 0.5)));
+        return (
+          1.05 + 0.05 * ease,
+          Offset(12.0 * (0.5 - ease), 3.0 * (ease - 0.5)),
+        );
       case 'white_room_boot':
         return (1.03 + 0.06 * ease, Offset(0.0, -5.0 * ease));
       case 'bfpt_alarm':
-        return (1.05 + 0.05 * ease, Offset(-12.0 * ease + 6.0, 4.0 * (0.5 - ease)));
+        return (
+          1.05 + 0.05 * ease,
+          Offset(-12.0 * ease + 6.0, 4.0 * (0.5 - ease)),
+        );
       case 'gate_crowd':
         return (1.04 + 0.06 * ease, Offset(10.0 * (ease - 0.5), -4.0 * ease));
       case 'corkboard_threads':
-        return (1.04 + 0.05 * ease, Offset(-10.0 * ease + 5.0, 3.0 * (0.5 - ease)));
+        return (
+          1.04 + 0.05 * ease,
+          Offset(-10.0 * ease + 5.0, 3.0 * (0.5 - ease)),
+        );
       case 'campus_online':
         return (1.03 + 0.06 * ease, Offset(8.0 * (0.5 - ease), -6.0 * ease));
       default:
@@ -248,12 +269,7 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
                                   0.0,
                                   1.0,
                                 )
-                                ..scaleByDouble(
-                                  camScale,
-                                  camScale,
-                                  1.0,
-                                  1.0,
-                                ),
+                                ..scaleByDouble(camScale, camScale, 1.0, 1.0),
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
@@ -305,17 +321,17 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
             child: IgnorePointer(
               child: Column(
                 children: [
-                  Container(height: 6, color: Colors.black.withValues(alpha: 0.78)),
+                  Container(
+                    height: 6,
+                    color: Colors.black.withValues(alpha: 0.78),
+                  ),
                   Container(
                     height: 82,
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0xCC040812),
-                          Color(0x00040812),
-                        ],
+                        colors: [Color(0xCC040812), Color(0x00040812)],
                       ),
                     ),
                   ),
@@ -334,7 +350,10 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
                       ),
                     ),
                   ),
-                  Container(height: 4, color: Colors.black.withValues(alpha: 0.85)),
+                  Container(
+                    height: 4,
+                    color: Colors.black.withValues(alpha: 0.85),
+                  ),
                 ],
               ),
             ),
@@ -384,24 +403,27 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                ...List.generate(widget.cutscene.frames.length, (i) {
-                                  final active = i == _index;
-                                  return AnimatedContainer(
-                                    duration: gameMotionDuration(
-                                      context,
-                                      const Duration(milliseconds: 180),
-                                    ),
-                                    curve: Curves.easeOutCubic,
-                                    width: active ? 18 : 8,
-                                    height: 5,
-                                    margin: const EdgeInsets.only(right: 4),
-                                    color: active
-                                        ? HudPalette.cyan
-                                        : (i < _index
-                                            ? const Color(0xFF22C55E)
-                                            : const Color(0xAA283548)),
-                                  );
-                                }),
+                                ...List.generate(
+                                  widget.cutscene.frames.length,
+                                  (i) {
+                                    final active = i == _index;
+                                    return AnimatedContainer(
+                                      duration: gameMotionDuration(
+                                        context,
+                                        const Duration(milliseconds: 180),
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      width: active ? 18 : 8,
+                                      height: 5,
+                                      margin: const EdgeInsets.only(right: 4),
+                                      color: active
+                                          ? HudPalette.cyan
+                                          : (i < _index
+                                                ? const Color(0xFF22C55E)
+                                                : const Color(0xAA283548)),
+                                    );
+                                  },
+                                ),
                                 const SizedBox(width: 6),
                                 Text(
                                   'SCENE ${_index + 1} / ${widget.cutscene.frames.length}',
@@ -430,10 +452,12 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
                           _OverlayPillButton(
                             key: const Key('cutscene_pause_btn'),
                             label: _paused ? 'PLAY' : 'PAUSE',
-                            borderColor:
-                                _paused ? HudPalette.amber : HudPalette.cyan,
-                            textColor:
-                                _paused ? HudPalette.amber : HudPalette.cyan,
+                            borderColor: _paused
+                                ? HudPalette.amber
+                                : HudPalette.cyan,
+                            textColor: _paused
+                                ? HudPalette.amber
+                                : HudPalette.cyan,
                             onTap: _togglePause,
                           ),
                         ],
@@ -464,12 +488,12 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
                         height: 48,
                         decoration: BoxDecoration(
                           color: HudPalette.bgSlot,
-                          border: Border.all(color: HudPalette.cyan, width: 1.5),
+                          border: Border.all(
+                            color: HudPalette.cyan,
+                            width: 1.5,
+                          ),
                           boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x99000000),
-                              blurRadius: 8,
-                            ),
+                            BoxShadow(color: Color(0x99000000), blurRadius: 8),
                           ],
                         ),
                         child: Image.asset(
@@ -926,8 +950,10 @@ class _CutsceneStagePainter extends CustomPainter {
     return Rect.fromLTWH(left, top, drawW, drawH);
   }
 
-  static Offset _pt(Rect imgRect, double ix, double iy) =>
-      Offset(imgRect.left + ix * imgRect.width, imgRect.top + iy * imgRect.height);
+  static Offset _pt(Rect imgRect, double ix, double iy) => Offset(
+    imgRect.left + ix * imgRect.width,
+    imgRect.top + iy * imgRect.height,
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1190,7 +1216,10 @@ class _CutsceneStagePainter extends CustomPainter {
         }
         // Moving forensic target reticle stepping across clues onto Rogue Rig
         final stopList = [...pts, target];
-        final double stepPos = (sceneT * (stopList.length - 1)).clamp(0.0, stopList.length - 1.0);
+        final double stepPos = (sceneT * (stopList.length - 1)).clamp(
+          0.0,
+          stopList.length - 1.0,
+        );
         final int idxA = stepPos.floor().clamp(0, stopList.length - 2);
         final Offset scanCenter = Offset.lerp(
           stopList[idxA],
@@ -1260,7 +1289,8 @@ class _CutsceneStagePainter extends CustomPainter {
 
     final double baseUnit = imgRect.height / 420.0;
 
-    final resolved = <(_CutsceneActor actor, Offset normPos, double scale, bool moving)>[];
+    final resolved =
+        <(_CutsceneActor actor, Offset normPos, double scale, bool moving)>[];
     for (final actor in actors) {
       final bool moving;
       final Offset pos;
@@ -1271,11 +1301,13 @@ class _CutsceneStagePainter extends CustomPainter {
         charScale = actor.startScale;
       } else if (sceneT <= actor.moveEnd) {
         final localT =
-            ((sceneT - actor.moveStart) / math.max(0.01, actor.moveEnd - actor.moveStart))
+            ((sceneT - actor.moveStart) /
+                    math.max(0.01, actor.moveEnd - actor.moveStart))
                 .clamp(0.0, 1.0);
         final eased = Curves.easeInOutSine.transform(localT);
         pos = Offset.lerp(actor.startPos, actor.endPos, eased)!;
-        charScale = actor.startScale + (actor.endScale - actor.startScale) * eased;
+        charScale =
+            actor.startScale + (actor.endScale - actor.startScale) * eased;
         moving = (actor.endPos - actor.startPos).distance > 0.005;
       } else {
         moving = false;
@@ -1302,19 +1334,12 @@ class _CutsceneStagePainter extends CustomPainter {
           ..lineTo(foot.dx - 78 * pxScale + sweep, foot.dy - 68 * pxScale)
           ..lineTo(foot.dx - 24 * pxScale + sweep, foot.dy - 92 * pxScale)
           ..close();
-        canvas.drawPath(
-          beam,
-          Paint()..color = const Color(0x337DD3FC),
-        );
+        canvas.drawPath(beam, Paint()..color = const Color(0x337DD3FC));
       }
 
       // Ground contact shadow right beneath feet
       canvas.drawOval(
-        Rect.fromCenter(
-          center: foot,
-          width: 24 * pxScale,
-          height: 8 * pxScale,
-        ),
+        Rect.fromCenter(center: foot, width: 24 * pxScale, height: 8 * pxScale),
         Paint()..color = const Color(0x77000000),
       );
 
@@ -1360,10 +1385,7 @@ class _CutsceneStagePainter extends CustomPainter {
           Rect.fromCenter(center: bubbleCenter, width: 22, height: 14),
           const Radius.circular(3),
         );
-        canvas.drawRRect(
-          bubbleRect,
-          Paint()..color = const Color(0xEE0B1220),
-        );
+        canvas.drawRRect(bubbleRect, Paint()..color = const Color(0xEE0B1220));
         canvas.drawRRect(
           bubbleRect,
           Paint()
