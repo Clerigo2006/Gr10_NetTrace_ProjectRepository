@@ -240,8 +240,6 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
           final safe = _nearestWalkableSpot(mapComp, spawnGx, spawnGy);
           spawnGx = safe.$1;
           spawnGy = safe.$2;
-          sp.gx = spawnGx;
-          sp.gy = spawnGy;
         }
         final worldPos = mapComp.gridToWorld(spawnGx, spawnGy);
         final prio = mapComp.priorityFor(spawnGx, spawnGy);
@@ -279,8 +277,8 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
       // the active mentor stands by when the chapter's Boss Rack is ready.
       if (!endlessFloor && folder.startsWith('rooms/')) {
         final roomSlug = folder.replaceFirst('rooms/', '');
-        final bool isActiveLeadRoom =
-            controller.currentChapterLessonSlugs.contains(roomSlug);
+        final bool isActiveLeadRoom = controller.currentChapterLessonSlugs
+            .contains(roomSlug);
         final bool isTargetRackRoom =
             OroquietaCampaignController.targetRackRoomFoldersForChapter(
               controller.currentChapter.number,
@@ -332,11 +330,9 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
                   gx: obj.centerGx + 1.4,
                   gy: obj.centerGy + 1.0,
                 );
-                _findNpcComponent('kenji')?.triggerReaction(
-                  '?',
-                  const Color(0xFFFB923C),
-                  bounce: true,
-                );
+                _findNpcComponent(
+                  'kenji',
+                )?.triggerReaction('?', const Color(0xFFFB923C), bounce: true);
               }
               break;
             }
@@ -1006,9 +1002,7 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
 
     final start = (sx, sy);
     final goal = (tx, ty);
-    final open = <((int, int), int)>[
-      (start, heuristic(start, goal) * 10),
-    ];
+    final open = <((int, int), int)>[(start, heuristic(start, goal) * 10)];
     final gScore = <(int, int), int>{start: 0};
     final parent = <(int, int), (int, int)>{start: start};
     final closed = <(int, int)>{};
@@ -1312,10 +1306,8 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     if (mapComp == null || !isMounted || _switchingMap) return;
     final npc = _findNpcComponent(npcId);
     if (npc != null) {
-      final double targetGx =
-          (npc.homeGx + controller.playerCol) * 0.5;
-      final double targetGy =
-          (npc.homeGy + controller.playerRow) * 0.5;
+      final double targetGx = (npc.homeGx + controller.playerCol) * 0.5;
+      final double targetGy = (npc.homeGy + controller.playerRow) * 0.5;
       await repositionNpcToGrid(
         npcId,
         targetGx,
@@ -1434,7 +1426,13 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
       );
     }
     if (!isMounted || _switchingMap || _isoMap != mapComp) return;
-    _removeDepartingNpc(npc);
+    final marker = npc.marker;
+    _mapScopedEntities.remove(npc);
+    npc.removeFromParent();
+    if (marker != null) {
+      _mapScopedEntities.remove(marker);
+      marker.removeFromParent();
+    }
   }
 
   /// Walks `npcId` out through the room's exit door and removes them cleanly.
@@ -1457,19 +1455,13 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
       );
     }
     if (!isMounted || _switchingMap || _isoMap != mapComp) return;
-    _removeDepartingNpc(npc);
-  }
-
-  void _removeDepartingNpc(_NpcV3Component npc) {
     final marker = npc.marker;
-    _temporaryMentors.remove(npc.npcId);
     _mapScopedEntities.remove(npc);
     npc.removeFromParent();
     if (marker != null) {
       _mapScopedEntities.remove(marker);
       marker.removeFromParent();
     }
-    controller.unregisterNpcInteraction(npc.spawnRef);
   }
 
   /// Alerts `npcId`, walks them over to the player, and turns both face-to-face.
