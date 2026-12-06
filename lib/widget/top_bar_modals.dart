@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/security_report_service.dart';
@@ -46,6 +48,22 @@ Future<void> showTouchControlTestModal(BuildContext context) {
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.72),
     builder: (_) => const _TouchControlTestDialog(),
+  );
+}
+
+Future<void> showNotificationsModal(BuildContext context) {
+  return showGameDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.72),
+    builder: (_) => const _NotificationsDialog(),
+  );
+}
+
+Future<void> showBackupRestoreModal(BuildContext context) {
+  return showGameDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.72),
+    builder: (_) => const _BackupRestoreDialog(),
   );
 }
 
@@ -954,11 +972,71 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
                 : _submitReport,
             child: Text(
               _submitting
-                  ? 'Sending…'
+                  ? 'Sendingâ€¦'
                   : _submitted
                   ? 'Report sent'
                   : 'Send report',
             ),
+          ),
+          const SizedBox(height: 14),
+          const Divider(color: Color(0xFF2B3550)),
+          const SizedBox(height: 8),
+          const Text(
+            'RECENT ACTIVITY LOG',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: Color(0xFFF3A833),
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 6),
+          ListenableBuilder(
+            listenable: ActivityLogService.instance,
+            builder: (context, _) {
+              final logs = ActivityLogService.instance.auditLogs;
+              if (logs.isEmpty) {
+                return const Text(
+                  'No account security events recorded yet.',
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final entry in logs.take(8))
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF090E1A),
+                        border: Border.all(color: const Color(0xFF2B3B56)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.action.toUpperCase(),
+                            style: const TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: Color(0xFF38BDF8),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            entry.details,
+                            style: const TextStyle(
+                              color: Color(0xFFCBD5E1),
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -1420,6 +1498,153 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                                           : const SizedBox.shrink(),
                                     );
                                   },
+                                ),
+                                _McSettingRow(
+                                  title: 'BACKUP & RECOVERY',
+                                  subtitle:
+                                      'Export or restore progress as JSON',
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      GamePressable(
+                                        onTap: () async {
+                                          final backup = PlayerDatabaseService
+                                              .instance
+                                              .exportBackupJson();
+                                          await Clipboard.setData(
+                                            ClipboardData(text: backup),
+                                          );
+                                          if (!context.mounted) return;
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Backup JSON copied to clipboard.',
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF13203A),
+                                            border: Border.all(
+                                              color: const Color(0xFF38BDF8),
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            'EXPORT',
+                                            style: TextStyle(
+                                              fontFamily: 'Silkscreen',
+                                              color: Color(0xFF38BDF8),
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      GamePressable(
+                                        onTap: () => showGameDialog<void>(
+                                          context: context,
+                                          builder: (_) =>
+                                              const _BackupRestoreDialog(),
+                                        ),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF1A4D2E),
+                                            border: Border.all(
+                                              color: const Color(0xFF22C55E),
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            'RESTORE',
+                                            style: TextStyle(
+                                              fontFamily: 'Silkscreen',
+                                              color: Colors.white,
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                _McSettingRow(
+                                  title: 'NOTIFICATIONS',
+                                  subtitle:
+                                      'Review classroom, sync, and security alerts',
+                                  trailing: GamePressable(
+                                    onTap: () =>
+                                        showNotificationsModal(context),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF13203A),
+                                        border: Border.all(
+                                          color: const Color(0xFF38BDF8),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'OPEN',
+                                        style: TextStyle(
+                                          fontFamily: 'Silkscreen',
+                                          color: Color(0xFF38BDF8),
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                _McSettingRow(
+                                  title: 'SECURITY & PRIVACY',
+                                  subtitle:
+                                      'View audit logs, credentials, and report issues',
+                                  trailing: GamePressable(
+                                    onTap: () => showGameDialog<void>(
+                                      context: context,
+                                      builder: (_) =>
+                                          const _SecurityPrivacyDialog(),
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF13203A),
+                                        border: Border.all(
+                                          color: const Color(0xFFF3A833),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'VIEW',
+                                        style: TextStyle(
+                                          fontFamily: 'Silkscreen',
+                                          color: Color(0xFFF3A833),
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                                 _McSettingRow(
                                   title: 'SIGN OUT',
@@ -2106,6 +2331,265 @@ class _StepSquareButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _NotificationsDialog extends StatelessWidget {
+  const _NotificationsDialog();
+
+  String _formatTime(int timestampMs) {
+    if (timestampMs <= 0) return '';
+    final dt = DateTime.fromMillisecondsSinceEpoch(timestampMs);
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} $hh:$mm';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final service = ActivityLogService.instance;
+    return _PixelModalShell(
+      title: 'NOTIFICATIONS',
+      maxWidth: 520,
+      child: ListenableBuilder(
+        listenable: service,
+        builder: (context, _) {
+          final items = service.notifications;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'UNREAD: ${service.unreadNotificationCount}',
+                    style: const TextStyle(
+                      fontFamily: 'Silkscreen',
+                      color: Color(0xFF38BDF8),
+                      fontSize: 10,
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton(
+                        onPressed: service.unreadNotificationCount == 0
+                            ? null
+                            : service.markAllNotificationsRead,
+                        child: const Text('MARK ALL READ'),
+                      ),
+                      TextButton(
+                        onPressed:
+                            items.isEmpty ? null : service.clearNotifications,
+                        child: const Text('CLEAR'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Expanded(
+                child: items.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No notifications yet.',
+                          style: TextStyle(color: Color(0xFF94A3B8)),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const Divider(
+                          height: 1,
+                          color: Color(0xFF1E2C44),
+                        ),
+                        itemBuilder: (context, index) {
+                          final item = items[index];
+                          final accent = switch (item.category) {
+                            'security' => const Color(0xFFF3A833),
+                            'classroom' => const Color(0xFF38BDF8),
+                            'sync' => const Color(0xFF22C55E),
+                            _ => const Color(0xFF94A3B8),
+                          };
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  margin: const EdgeInsets.only(top: 5),
+                                  color: item.read
+                                      ? const Color(0xFF334155)
+                                      : accent,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.title,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.body,
+                                        style: const TextStyle(
+                                          color: Color(0xFFCBD5E1),
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _formatTime(item.timestampMs),
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    color: Color(0xFF64748B),
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _BackupRestoreDialog extends StatefulWidget {
+  const _BackupRestoreDialog();
+
+  @override
+  State<_BackupRestoreDialog> createState() => _BackupRestoreDialogState();
+}
+
+class _BackupRestoreDialogState extends State<_BackupRestoreDialog> {
+  final TextEditingController _controller = TextEditingController();
+  bool _busy = false;
+  String? _status;
+  bool _isError = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _export() async {
+    final json = PlayerDatabaseService.instance.exportBackupJson();
+    _controller.text = json;
+    await Clipboard.setData(ClipboardData(text: json));
+    if (!mounted) return;
+    setState(() {
+      _isError = false;
+      _status = 'Backup JSON copied to clipboard.';
+    });
+  }
+
+  Future<void> _restore() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _status = null;
+      _isError = false;
+    });
+    final error = await PlayerDatabaseService.instance.restoreBackupJson(
+      _controller.text,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _isError = error != null;
+      _status = error ?? 'Backup restored and synced.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _PixelModalShell(
+      title: 'BACKUP & RECOVERY',
+      maxWidth: 540,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Export your progress and settings as JSON, or paste a saved backup to recover progress.',
+            style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11.5),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: TextField(
+              controller: _controller,
+              enabled: !_busy,
+              maxLines: null,
+              expands: true,
+              textAlignVertical: TextAlignVertical.top,
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                color: Colors.white,
+                fontSize: 11,
+              ),
+              decoration: const InputDecoration(
+                hintText: 'Paste NetTrace backup JSON here',
+                filled: true,
+                fillColor: Color(0xFF090E1A),
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          if (_status != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _status!,
+              style: TextStyle(
+                color: _isError
+                    ? const Color(0xFFF87171)
+                    : const Color(0xFF4ADE80),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              CyberButton(
+                label: 'EXPORT JSON',
+                width: 155,
+                height: 36,
+                variant: PixelButtonVariant.secondary,
+                showChevron: false,
+                onTap: _busy ? null : _export,
+              ),
+              CyberButton(
+                label: _busy ? 'RESTORING...' : 'RESTORE',
+                width: 155,
+                height: 36,
+                variant: PixelButtonVariant.primary,
+                showChevron: false,
+                onTap: _busy ? null : _restore,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

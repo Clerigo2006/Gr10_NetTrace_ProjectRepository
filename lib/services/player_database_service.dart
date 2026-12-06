@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -100,6 +101,7 @@ class PlayerDatabaseService {
   );
 
   String? get activeUid => _activeUid;
+  String? get activeProvider => _activeProvider;
 
   @visibleForTesting
   void configureForTesting({CloudUserStore? cloudStore}) {
@@ -199,6 +201,13 @@ class PlayerDatabaseService {
       syncStatus.value = PlayerSyncStatus.cloudSynced;
     }
 
+    await ActivityLogService.instance.loadForAccount(uid);
+    ActivityLogService.instance.recordAudit(
+      action: 'sign_in',
+      actor: uid,
+      target: provider ?? 'account',
+      details: 'Signed in via ${provider ?? 'provider'}.',
+    );
     final app = NetTraceAppState.instance;
     return !app.isGuest &&
         app.nickname.trim().isNotEmpty &&
@@ -245,10 +254,71 @@ class PlayerDatabaseService {
   }
 
   void clearActiveSession() {
+    if (_activeUid != null) {
+      ActivityLogService.instance.recordAudit(
+        action: 'sign_out',
+        actor: _activeUid!,
+        target: _activeProvider ?? 'account',
+        details: 'Signed out of NetTrace session.',
+      );
+    }
     _activeUid = null;
     _activeEmail = null;
     _activeProvider = null;
     syncStatus.value = PlayerSyncStatus.idle;
+    ActivityLogService.instance.clearInMemory();
+  }
+
+  String exportBackupJson() {
+    final snapshot = NetTraceAppState.instance.toAccountSnapshotJson();
+    final payload = <String, dynamic>{
+      'nettraceBackup': 1,
+      'exportedAtMs': DateTime.now().millisecondsSinceEpoch,
+      'snapshot': snapshot,
+    };
+    ActivityLogService.instance.recordAudit(
+      action: 'backup_export',
+      actor: _activeUid ?? 'guest',
+      target: 'account_backup',
+      details: 'Exported JSON progress backup',
+    );
+    return jsonEncode(payload);
+  }
+
+  /// Validates and restores a JSON backup created by [exportBackupJson].
+  /// Returns `null` on success, or a user-facing validation error message.
+  Future<String?> restoreBackupJson(String rawJson) async {
+    final trimmed = rawJson.trim();
+    if (trimmed.isEmpty) {
+      return 'Paste a backup JSON payload first.';
+    }
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is! Map) {
+        return 'Backup format is invalid.';
+      }
+      if (decoded['nettraceBackup'] != 1 || decoded['snapshot'] is! Map) {
+        return 'Backup header is missing or unsupported.';
+      }
+      final snapshot = Map<String, dynamic>.from(decoded['snapshot'] as Map);
+      snapshot['isGuest'] = NetTraceAppState.instance.isGuest;
+      NetTraceAppState.instance.applyAccountSnapshotJson(snapshot);
+      await syncCurrentState();
+      ActivityLogService.instance.recordAudit(
+        action: 'backup_restore',
+        actor: _activeUid ?? 'guest',
+        target: 'account_backup',
+        details: 'Restored progress from JSON backup',
+      );
+      ActivityLogService.instance.pushNotification(
+        title: 'Backup restored',
+        body: 'Saved progress and settings were restored from backup.',
+        category: 'sync',
+      );
+      return null;
+    } catch (_) {
+      return 'Could not read backup JSON. Check the text and retry.';
+    }
   }
 
   Map<String, dynamic> _mergeSnapshots({

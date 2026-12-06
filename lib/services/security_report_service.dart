@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 
 abstract class SecurityReportStore {
@@ -86,6 +87,17 @@ class SecurityReportService {
       reporterUid: reporterUid,
       category: category,
       details: trimmedDetails,
+    );
+    ActivityLogService.instance.recordAudit(
+      action: 'security_report',
+      actor: reporterUid,
+      target: category,
+      details: 'Submitted security report ($category)',
+    );
+    ActivityLogService.instance.pushNotification(
+      title: 'Security report sent',
+      body: 'Your ${categories[category]} report was recorded.',
+      category: 'security',
     );
   }
 }

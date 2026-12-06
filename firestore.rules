@@ -80,8 +80,10 @@ service cloud.firestore {
 
       match /answerKeys/{taskId} {
         allow get: if instructor(code);
-        allow create: if instructor(code) && request.resource.data.keys().hasOnly(['answers']) &&
+        allow create, update: if instructor(code) &&
+          request.resource.data.keys().hasOnly(['answers']) &&
           validAnswers(request.resource.data.answers, getAfter(assignment(code, taskId)).data.questions.size());
+        allow delete: if instructor(code);
       }
 
       match /tasks/{taskId} {
@@ -95,6 +97,16 @@ service cloud.firestore {
             : !request.resource.data.keys().hasAny(['targetNpcId'])) &&
           request.resource.data.instructions.size() <= 600 && questionList(request.resource.data.questions) &&
           request.resource.data.publishedAt == request.time && existsAfter(answerKey(code, taskId));
+        allow update: if instructor(code) &&
+          request.resource.data.keys().hasOnly(['title', 'instructions', 'kind', 'targetNpcId', 'questions', 'publishedAt', 'updatedAt']) &&
+          text(request.resource.data.title, 80) && request.resource.data.instructions is string &&
+          request.resource.data.get('kind', 'quiz') in ['quiz', 'npcMission', 'ciscoLab'] &&
+          (request.resource.data.get('kind', 'quiz') == 'npcMission'
+            ? text(request.resource.data.targetNpcId, 48)
+            : !request.resource.data.keys().hasAny(['targetNpcId'])) &&
+          request.resource.data.instructions.size() <= 600 && questionList(request.resource.data.questions) &&
+          request.resource.data.updatedAt == request.time && existsAfter(answerKey(code, taskId));
+        allow delete: if instructor(code);
 
         match /attempts/{uid} {
           allow get: if instructor(code) || (ownAccount(uid) && student(code));
@@ -106,6 +118,7 @@ service cloud.firestore {
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'submittedAt']) &&
             request.resource.data.submittedAt == request.time &&
             validAnswers(request.resource.data.answers, get(assignment(code, taskId)).data.questions.size());
+          allow delete: if instructor(code);
         }
       }
     }

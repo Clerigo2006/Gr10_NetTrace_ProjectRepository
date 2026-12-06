@@ -14,6 +14,7 @@ import 'package:nettrace_development/main_menu.dart';
 import 'package:nettrace_development/sandbox/sandbox_screen.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
+import 'package:nettrace_development/services/offline_guard_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 
@@ -48,14 +49,55 @@ Future<void> main() async {
   });
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
+  static final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    OfflineGuardService.instance.start(
+      navigatorKey: MyApp.navigatorKey,
+      scaffoldMessengerKey: MyApp.scaffoldMessengerKey,
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(
+        OfflineGuardService.instance.checkAndEnforce(
+          navigatorKey: MyApp.navigatorKey,
+          scaffoldMessengerKey: MyApp.scaffoldMessengerKey,
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    OfflineGuardService.instance.stop();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     return MaterialApp(
+      navigatorKey: MyApp.navigatorKey,
+      scaffoldMessengerKey: MyApp.scaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
       title: 'NetTrace',
       theme: ThemeData(

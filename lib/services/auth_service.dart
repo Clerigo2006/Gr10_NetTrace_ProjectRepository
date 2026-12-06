@@ -212,6 +212,36 @@ class AuthService {
     );
   }
 
+  bool get isGoogleConnected {
+    if (NetTraceAppState.instance.isGuest) return false;
+    if (PlayerDatabaseService.instance.activeProvider == 'google.com') {
+      return true;
+    }
+    if (Firebase.apps.isEmpty) return false;
+    final user = FirebaseAuth.instance.currentUser;
+    return user != null &&
+        user.providerData.any((info) => info.providerId == 'google.com');
+  }
+
+  Future<void> signOutOfflineSafe() async {
+    if (_googleInitialized) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (error, stackTrace) {
+        debugPrint('Offline Google sign-out ignored: $error\n$stackTrace');
+      }
+    }
+    if (Firebase.apps.isEmpty == false) {
+      try {
+        await FirebaseAuth.instance.signOut();
+      } catch (error, stackTrace) {
+        debugPrint('Offline Firebase sign-out ignored: $error\n$stackTrace');
+      }
+    }
+    PlayerDatabaseService.instance.clearActiveSession();
+    NetTraceAppState.instance.signOut();
+  }
+
   Future<void> signOut() async {
     if (_googleInitialized) {
       try {

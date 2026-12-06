@@ -256,31 +256,60 @@ class _MainMenuState extends State<MainMenu> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        GamePressable(
-                          onTap: () => showProfileModal(context),
-                          child: CustomPaint(
-                            painter: const PixelChamferPainter(
-                              fillColor: Color(0xDD141C2E),
-                              borderColor: Color(0xFF546082),
-                              notchSize: 3,
-                              borderWidth: 2,
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              child: Text(
-                                state.nickname.toUpperCase(),
-                                style: const TextStyle(
-                                  fontFamily: 'Silkscreen',
-                                  color: Color(0xFFF3A833),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            GamePressable(
+                              onTap: () => showProfileModal(context),
+                              child: CustomPaint(
+                                painter: const PixelChamferPainter(
+                                  fillColor: Color(0xDD141C2E),
+                                  borderColor: Color(0xFF546082),
+                                  notchSize: 3,
+                                  borderWidth: 2,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  child: Text(
+                                    state.nickname.toUpperCase(),
+                                    style: const TextStyle(
+                                      fontFamily: 'Silkscreen',
+                                      color: Color(0xFFF3A833),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                            const SizedBox(width: 6),
+                            Semantics(
+                              button: true,
+                              label: 'Notifications',
+                              child: GamePressable(
+                                onTap: () => showNotificationsModal(context),
+                                child: CustomPaint(
+                                  painter: const PixelChamferPainter(
+                                    fillColor: Color(0xDD141C2E),
+                                    borderColor: Color(0xFF546082),
+                                    notchSize: 3,
+                                    borderWidth: 2,
+                                  ),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(6),
+                                    child: Icon(
+                                      Icons.notifications_outlined,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
 
                         const SizedBox(height: 8),

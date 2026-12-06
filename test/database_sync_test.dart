@@ -257,4 +257,38 @@ void main() {
       expect(app.saveSlots[2], isNotNull);
     },
   );
+
+  test('Backup export/restore validates JSON and logs activity', () async {
+    SharedPreferences.setMockInitialValues({});
+    final cloud = _InMemoryCloudUserStore();
+    final database = PlayerDatabaseService.instance
+      ..configureForTesting(cloudStore: cloud);
+    addTearDown(database.resetForTesting);
+
+    final app = NetTraceAppState.instance..signOut();
+    app.setProfile(fullName: 'Net Ace', nickname: 'NetAce');
+    final campaign = OroquietaCampaignController()..chapterIndex = 3;
+    addTearDown(campaign.dispose);
+    campaign.saveProgress(2);
+
+    final backupJson = database.exportBackupJson();
+    expect(backupJson, contains('"nettraceBackup":1'));
+
+    // Reject invalid JSON payloads cleanly without throwing.
+    expect(await database.restoreBackupJson('{bad json'), isNotNull);
+    expect(
+      await database.restoreBackupJson('{"nettraceBackup":99}'),
+      isNotNull,
+    );
+
+    // Clear state and restore from valid backup.
+    app.signOut();
+    app.setProfile(fullName: 'Reset User', nickname: 'ResetUser');
+    expect(app.saveSlots[2], isNull);
+
+    final restoreError = await database.restoreBackupJson(backupJson);
+    expect(restoreError, isNull);
+    expect(app.nickname, 'NetAce');
+    expect(app.saveSlots[2]?.chapterIndex, 3);
+  });
 }

@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/classroom/classroom_repository.dart';
 import 'package:nettrace_development/flame/flame_sprite_registry.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 
@@ -252,6 +253,7 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
   >?
   _board;
   _TaskFilter _filter = _TaskFilter.all;
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -293,15 +295,28 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
     if (changed == true && mounted) _refresh();
   }
 
-  Future<void> _publish(Classroom room) async {
+  Future<void> _publish(
+    Classroom room,
+    List<ClassroomTask> existingTasks,
+  ) async {
     final published = await showGameDialog<bool>(
       context: context,
-      builder: (_) => _TaskEditor(repository: _repository, room: room),
+      builder: (_) => _TaskEditor(
+        repository: _repository,
+        room: room,
+        existingTitles: {
+          for (final item in existingTasks) item.title.trim().toLowerCase(),
+        },
+      ),
     );
     if (published == true && mounted) _refresh();
   }
 
-  Future<void> _editTask(Classroom room, ClassroomTask task) async {
+  Future<void> _editTask(
+    Classroom room,
+    ClassroomTask task,
+    List<ClassroomTask> existingTasks,
+  ) async {
     try {
       final answerKey = await _repository.taskAnswerKey(room.code, task.id);
       if (!mounted) return;
@@ -312,6 +327,10 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
           room: room,
           initialTask: task,
           initialAnswerKey: answerKey,
+          existingTitles: {
+            for (final item in existingTasks)
+              if (item.id != task.id) item.title.trim().toLowerCase(),
+          },
         ),
       );
       if (updated == true && mounted) _refresh();
@@ -330,6 +349,21 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
       );
     }
   }
+
+  Future<void> _openReports(Classroom room, List<ClassroomTask> tasks) =>
+      showGameDialog<void>(
+        context: context,
+        builder: (_) => _InstructorReportDialog(
+          repository: _repository,
+          room: room,
+          tasks: tasks,
+        ),
+      );
+
+  Future<void> _openAuditLog() => showGameDialog<void>(
+        context: context,
+        builder: (_) => const _AuditLogDialog(),
+      );
 
   Future<void> _deleteTask(Classroom room, ClassroomTask task) async {
     final confirmed = await showGameDialog<bool>(
@@ -354,6 +388,12 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
     if (confirmed != true || !mounted) return;
     try {
       await _repository.deleteTask(room.code, task.id);
+      ActivityLogService.instance.recordAudit(
+        action: 'task_delete',
+        actor: 'instructor',
+        target: room.code,
+        details: 'Deleted task "${task.title}"',
+      );
       if (mounted) _refresh();
     } catch (error, stackTrace) {
       if (!mounted) return;
@@ -459,15 +499,21 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
         final activeTaskCount = attempts
             .where((attempt) => attempt != null && attempt.answers == null)
             .length;
+        final normalizedQuery = _searchQuery.trim().toLowerCase();
         final filteredIndices = <int>[
           for (var i = 0; i < tasks.length; i++)
-            if (_filter == _TaskFilter.all ||
-                (_filter == _TaskFilter.quiz &&
-                    tasks[i].kind == ClassroomTaskKind.quiz) ||
-                (_filter == _TaskFilter.npc &&
-                    tasks[i].kind == ClassroomTaskKind.npcMission) ||
-                (_filter == _TaskFilter.cisco &&
-                    tasks[i].kind == ClassroomTaskKind.ciscoLab))
+            if ((_filter == _TaskFilter.all ||
+                    (_filter == _TaskFilter.quiz &&
+                        tasks[i].kind == ClassroomTaskKind.quiz) ||
+                    (_filter == _TaskFilter.npc &&
+                        tasks[i].kind == ClassroomTaskKind.npcMission) ||
+                    (_filter == _TaskFilter.cisco &&
+                        tasks[i].kind == ClassroomTaskKind.ciscoLab)) &&
+                (normalizedQuery.isEmpty ||
+                    tasks[i].title.toLowerCase().contains(normalizedQuery) ||
+                    tasks[i].instructions.toLowerCase().contains(
+                      normalizedQuery,
+                    )))
               i,
         ];
         final accent = widget.instructor ? HudPalette.cyan : HudPalette.amber;
@@ -540,7 +586,7 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                                 SizedBox(
                                   width: double.infinity,
                                   child: FilledButton(
-                                    onPressed: () => _publish(room),
+                                    onPressed: () => _publish(room, tasks),
                                     child: const Text('New task'),
                                   ),
                                 ),
@@ -629,6 +675,16 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                           onTap: () => _manageMembers(room),
                         ),
                         _BoardRailAction(
+                          icon: Icons.assessment_outlined,
+                          label: 'Reports',
+                          onTap: () => _openReports(room, tasks),
+                        ),
+                        _BoardRailAction(
+                          icon: Icons.history,
+                          label: 'Activity log',
+                          onTap: _openAuditLog,
+                        ),
+                        _BoardRailAction(
                           icon: Icons.copy,
                           label: 'Copy code',
                           onTap: () async {
@@ -690,6 +746,20 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: 'Search tasks',
+                          prefixIcon: Icon(Icons.search, size: 18),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       if (filteredIndices.isEmpty)
                         Container(
@@ -714,7 +784,7 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                             attempt: attempts[index],
                             instructor: widget.instructor,
                             onEdit: widget.instructor
-                                ? () => _editTask(room, tasks[index])
+                                ? () => _editTask(room, tasks[index], tasks)
                                 : null,
                             onDelete: widget.instructor
                                 ? () => _deleteTask(room, tasks[index])
@@ -763,6 +833,7 @@ class _MemberList extends StatefulWidget {
 class _MemberListState extends State<_MemberList> {
   late Future<List<ClassroomMember>> _members;
   String? _error;
+  String _memberQuery = '';
 
   @override
   void initState() {
@@ -791,6 +862,12 @@ class _MemberListState extends State<_MemberList> {
     if (confirmed != true || !mounted) return;
     try {
       await widget.repository.removeMember(widget.room.code, member.uid);
+      ActivityLogService.instance.recordAudit(
+        action: 'member_remove',
+        actor: 'instructor',
+        target: widget.room.code,
+        details: 'Removed student access for ${member.nickname}',
+      );
       if (!mounted) return;
       setState(() {
         _error = null;
@@ -826,37 +903,65 @@ class _MemberListState extends State<_MemberList> {
       }
       final members = snapshot.data ?? const <ClassroomMember>[];
       if (members.isEmpty) return const Text('No students have joined yet.');
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                _error!,
-                style: const TextStyle(color: Color(0xFFFCA5A5)),
+      final query = _memberQuery.trim().toLowerCase();
+      final filteredMembers = query.isEmpty
+          ? members
+          : members
+              .where(
+                (member) =>
+                    member.nickname.toLowerCase().contains(query) ||
+                    member.uid.toLowerCase().contains(query),
+              )
+              .toList(growable: false);
+      return Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              onChanged: (value) => setState(() => _memberQuery = value),
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: 'Search students',
+                prefixIcon: Icon(Icons.search, size: 18),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
             ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: members.length,
-              itemBuilder: (context, index) {
-                final member = members[index];
-                final suffix = member.uid.length > 6
-                    ? member.uid.substring(member.uid.length - 6)
-                    : member.uid;
-                return ListTile(
-                  title: Text(member.nickname),
-                  subtitle: Text('Account …$suffix'),
-                  trailing: TextButton(
-                    onPressed: () => _remove(member),
-                    child: const Text('Remove'),
-                  ),
-                );
-              },
+            const SizedBox(height: 8),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: Color(0xFFFCA5A5)),
+                ),
+              ),
+            Expanded(
+              child: filteredMembers.isEmpty
+                  ? const Center(child: Text('No matching students.'))
+                  : ListView.builder(
+                      itemCount: filteredMembers.length,
+                      itemBuilder: (context, index) {
+                        final member = filteredMembers[index];
+                        final suffix = member.uid.length > 6
+                            ? member.uid.substring(member.uid.length - 6)
+                            : member.uid;
+                        return ListTile(
+                          title: Text(member.nickname),
+                          subtitle: Text('Account …$suffix'),
+                          trailing: TextButton(
+                            onPressed: () => _remove(member),
+                            child: const Text('Remove'),
+                          ),
+                        );
+                      },
+                    ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     },
   );
@@ -979,12 +1084,14 @@ class _TaskEditor extends StatefulWidget {
     required this.room,
     this.initialTask,
     this.initialAnswerKey,
+    this.existingTitles = const <String>{},
   });
 
   final ClassroomRepository repository;
   final Classroom room;
   final ClassroomTask? initialTask;
   final List<int>? initialAnswerKey;
+  final Set<String> existingTitles;
 
   @override
   State<_TaskEditor> createState() => _TaskEditorState();
@@ -1031,7 +1138,24 @@ class _TaskEditorState extends State<_TaskEditor> {
 
   Future<void> _publish() async {
     if (_busy) return;
-    if (_title.trim().isEmpty ||
+    final trimmedTitle = _title.trim();
+    if (trimmedTitle.isNotEmpty &&
+        widget.existingTitles.contains(trimmedTitle.toLowerCase())) {
+      setState(
+        () => _error = 'A task with this title already exists in this classroom.',
+      );
+      return;
+    }
+    final promptSet = _questions
+        .map((question) => question.prompt.trim().toLowerCase())
+        .where((prompt) => prompt.isNotEmpty)
+        .toSet();
+    if (promptSet.length != _questions.length &&
+        _questions.every((question) => question.prompt.trim().isNotEmpty)) {
+      setState(() => _error = 'Each question must have a unique prompt.');
+      return;
+    }
+    if (trimmedTitle.isEmpty ||
         !_questions.every((question) => question.complete) ||
         (_kind == ClassroomTaskKind.npcMission && _targetNpcId == null) ||
         (_kind == ClassroomTaskKind.ciscoLab && _instructions.trim().isEmpty)) {
@@ -1068,8 +1192,20 @@ class _TaskEditorState extends State<_TaskEditor> {
       final answerKey = _questions.map((question) => question.correct!).toList();
       if (_editing) {
         await widget.repository.updateTask(widget.room.code, task, answerKey);
+        ActivityLogService.instance.recordAudit(
+          action: 'task_update',
+          actor: 'instructor',
+          target: widget.room.code,
+          details: 'Updated task "${task.title}"',
+        );
       } else {
         await widget.repository.publishTask(widget.room.code, task, answerKey);
+        ActivityLogService.instance.recordAudit(
+          action: 'task_create',
+          actor: 'instructor',
+          target: widget.room.code,
+          details: 'Published task "${task.title}"',
+        );
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (error, stackTrace) {
@@ -1624,4 +1760,303 @@ class _LoadError extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _InstructorReportDialog extends StatefulWidget {
+  const _InstructorReportDialog({
+    required this.repository,
+    required this.room,
+    required this.tasks,
+  });
+
+  final ClassroomRepository repository;
+  final Classroom room;
+  final List<ClassroomTask> tasks;
+
+  @override
+  State<_InstructorReportDialog> createState() =>
+      _InstructorReportDialogState();
+}
+
+class _InstructorReportDialogState extends State<_InstructorReportDialog> {
+  late Future<List<TaskResults>> _reportFuture = _load();
+
+  Future<List<TaskResults>> _load() => Future.wait(
+    widget.tasks.map(
+      (task) => widget.repository.results(widget.room.code, task.id),
+    ),
+  );
+
+  void _refresh() => setState(() {
+    _reportFuture = _load();
+  });
+
+  String _buildCsv(List<TaskResults> allResults) {
+    final buffer = StringBuffer('Task,Format,Questions,Accepted,Submitted,AvgScore\n');
+    for (var i = 0; i < widget.tasks.length; i++) {
+      final task = widget.tasks[i];
+      final res = allResults[i];
+      final submitted = res.attempts.where((a) => a.answers != null).toList();
+      final totalCorrect = submitted.fold<int>(
+        0,
+        (sum, attempt) => sum + (attempt.scoreAgainst(res.answerKey) ?? 0),
+      );
+      final maxPossible = submitted.length * res.answerKey.length;
+      final avgPct = maxPossible == 0
+          ? '0%'
+          : '${((totalCorrect / maxPossible) * 100).round()}%';
+      final safeTitle = task.title.replaceAll('"', '""');
+      buffer.writeln(
+        '"$safeTitle",${task.kind.name},${task.questions.length},${res.attempts.length},${submitted.length},$avgPct',
+      );
+    }
+    return buffer.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) => _ClassroomDialog(
+    title: 'Classroom Report',
+    icon: PixelIconKind.monitor,
+    child: widget.tasks.isEmpty
+        ? const Center(child: Text('No tasks posted yet.'))
+        : FutureBuilder<List<TaskResults>>(
+            future: _reportFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const _Loading();
+              }
+              if (snapshot.hasError) return _LoadError(onRetry: _refresh);
+              final allResults = snapshot.data!;
+              var totalAttempts = 0;
+              var totalSubmissions = 0;
+              var totalEarned = 0;
+              var totalMax = 0;
+              for (final res in allResults) {
+                totalAttempts += res.attempts.length;
+                for (final attempt in res.attempts) {
+                  final score = attempt.scoreAgainst(res.answerKey);
+                  if (score != null) {
+                    totalSubmissions += 1;
+                    totalEarned += score;
+                    totalMax += res.answerKey.length;
+                  }
+                }
+              }
+              final overallAvg = totalMax == 0
+                  ? '0%'
+                  : '${((totalEarned / totalMax) * 100).round()}%';
+
+              return ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'SUMMARY · ${widget.room.name}',
+                        style: _pixelTitle.copyWith(
+                          fontSize: 12,
+                          color: HudPalette.cyan,
+                        ),
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: _buildCsv(allResults)),
+                              );
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('CSV report copied.'),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.copy, size: 15),
+                            label: const Text('Copy CSV'),
+                          ),
+                          TextButton(
+                            onPressed: _refresh,
+                            child: const Text('Refresh'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF111C30),
+                      border: Border.all(
+                        color: const Color(0xFF2B3B56),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Wrap(
+                      spacing: 16,
+                      runSpacing: 6,
+                      children: [
+                        Text('Tasks: ${widget.tasks.length}'),
+                        Text('Accepted: $totalAttempts'),
+                        Text('Submitted: $totalSubmissions'),
+                        Text(
+                          'Avg Score: $overallAvg',
+                          style: const TextStyle(
+                            color: HudPalette.green,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (var i = 0; i < widget.tasks.length; i++) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF111C30),
+                        border: Border.all(color: const Color(0xFF2B3B56)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.tasks[i].title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Accepted: ${allResults[i].attempts.length} · Submitted: ${allResults[i].attempts.where((a) => a.answers != null).length}',
+                                  style: const TextStyle(
+                                    color: HudPalette.textMuted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            () {
+                              final subs = allResults[i].attempts
+                                  .where((a) => a.answers != null)
+                                  .toList();
+                              final earned = subs.fold<int>(
+                                0,
+                                (s, a) =>
+                                    s +
+                                    (a.scoreAgainst(allResults[i].answerKey) ??
+                                        0),
+                              );
+                              final maxPts =
+                                  subs.length * allResults[i].answerKey.length;
+                              return maxPts == 0
+                                  ? '0%'
+                                  : '${((earned / maxPts) * 100).round()}%';
+                            }(),
+                            style: _pixelTitle.copyWith(
+                              fontSize: 13,
+                              color: HudPalette.amber,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+  );
+}
+
+class _AuditLogDialog extends StatelessWidget {
+  const _AuditLogDialog();
+
+  String _formatTime(int timestampMs) {
+    if (timestampMs <= 0) return '';
+    final dt = DateTime.fromMillisecondsSinceEpoch(timestampMs);
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} $hh:$mm';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final service = ActivityLogService.instance;
+    return _ClassroomDialog(
+      title: 'Activity Log',
+      icon: PixelIconKind.notebook,
+      child: ListenableBuilder(
+        listenable: service,
+        builder: (context, _) {
+          final logs = service.auditLogs;
+          if (logs.isEmpty) {
+            return const Center(child: Text('No activity recorded yet.'));
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(12),
+            itemCount: logs.length,
+            separatorBuilder: (_, _) =>
+                const Divider(height: 1, color: Color(0xFF1E2C44)),
+            itemBuilder: (context, index) {
+              final entry = logs[index];
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      color: const Color(0xFF16283A),
+                      child: Text(
+                        entry.action.toUpperCase(),
+                        style: const TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: HudPalette.cyan,
+                          fontSize: 8.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        entry.details,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _formatTime(entry.timestampMs),
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        color: HudPalette.textMuted,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
 }

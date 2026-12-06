@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nettrace_development/login_page.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/auth_service.dart';
+import 'package:nettrace_development/services/offline_guard_service.dart';
+import 'package:nettrace_development/state/app_state.dart';
 
 void main() {
   for (final provider in ['Google', 'GitHub']) {
@@ -70,4 +73,67 @@ void main() {
       },
     );
   }
+
+  testWidgets('Offline Google account auto-logs out and notifies the user', (
+    tester,
+  ) async {
+    final navKey = GlobalKey<NavigatorState>();
+    final messengerKey = GlobalKey<ScaffoldMessengerState>();
+    var signedOut = false;
+
+    NetTraceAppState.instance.setProfile(
+      fullName: 'Google User',
+      nickname: 'GUser',
+    );
+    ActivityLogService.instance.clearInMemory();
+    addTearDown(() {
+      OfflineGuardService.instance.resetForTesting();
+      NetTraceAppState.instance.signOut();
+      ActivityLogService.instance.clearInMemory();
+    });
+
+    OfflineGuardService.instance.configureForTesting(
+      isGoogleConnected: () => !NetTraceAppState.instance.isGuest,
+      connectivityProbe: () async => false,
+      signOutHandler: () async {
+        signedOut = true;
+        NetTraceAppState.instance.signOut();
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navKey,
+        scaffoldMessengerKey: messengerKey,
+        initialRoute: '/home',
+        routes: {
+          '/home': (_) => const Scaffold(body: Text('Main Menu Home')),
+          '/login': (_) => const Scaffold(body: Text('Login Screen')),
+        },
+      ),
+    );
+
+    final loggedOut = await OfflineGuardService.instance.checkAndEnforce(
+      navigatorKey: navKey,
+      scaffoldMessengerKey: messengerKey,
+    );
+    await tester.pumpAndSettle();
+
+    expect(loggedOut, isTrue);
+    expect(signedOut, isTrue);
+    expect(NetTraceAppState.instance.isGuest, isTrue);
+    expect(find.text('Login Screen'), findsOneWidget);
+    expect(
+      find.text(
+        'You are not connected to the internet. Signed out of your Google account.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      ActivityLogService.instance.notifications.any(
+        (note) => note.title == 'No internet connection',
+      ),
+      isTrue,
+    );
+  });
 }

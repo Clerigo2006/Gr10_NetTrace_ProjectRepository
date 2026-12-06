@@ -754,4 +754,79 @@ void main() {
     expect(store.postedTasks, isEmpty);
     expect(find.text('No tasks posted.'), findsOneWidget);
   });
+
+  testWidgets('Instructor Mode supports task search, duplicate check, and reports', (
+    tester,
+  ) async {
+    final store = _ClassroomStore()
+      ..room = const Classroom(_ClassroomStore.code, 'BSIT 1A')
+      ..postedTasks.addAll([
+        const ClassroomTask(
+          'task-1',
+          'VLAN Trunking',
+          'Configure 802.1Q.',
+          [
+            TaskQuestion('Which tag is native?', [
+              'VLAN 1',
+              'VLAN 10',
+              'VLAN 20',
+              'VLAN 99',
+            ]),
+          ],
+        ),
+        const ClassroomTask(
+          'task-2',
+          'OSPF Area 0',
+          'Verify neighbor adjacency.',
+          [
+            TaskQuestion('What is backbone area?', [
+              'Area 0',
+              'Area 1',
+              'Area 2',
+              'Area 51',
+            ]),
+          ],
+        ),
+      ])
+      ..answerKeys['task-1'] = [0]
+      ..answerKeys['task-2'] = [0];
+
+    await tester.pumpWidget(MaterialApp(home: InstructorScreen(repository: store)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('VLAN Trunking'), findsOneWidget);
+    expect(find.text('OSPF Area 0'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search tasks'),
+      'OSPF',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('OSPF Area 0'), findsOneWidget);
+    expect(find.text('VLAN Trunking'), findsNothing);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Search tasks'), '');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+    expect(find.text('Classroom Report'), findsOneWidget);
+    expect(find.text('Copy CSV'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New task'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Task title'),
+      'VLAN Trunking',
+    );
+    await tester.ensureVisible(find.text('Publish task'));
+    await tester.tap(find.text('Publish task'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('A task with this title already exists in this classroom.'),
+      findsOneWidget,
+    );
+  });
 }

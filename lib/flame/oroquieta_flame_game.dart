@@ -1428,11 +1428,13 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     if (!isMounted || _switchingMap || _isoMap != mapComp) return;
     final marker = npc.marker;
     _mapScopedEntities.remove(npc);
+    mapComp.npcSpawns.remove(npc.spawnRef);
     npc.removeFromParent();
     if (marker != null) {
       _mapScopedEntities.remove(marker);
       marker.removeFromParent();
     }
+    controller.movePlayerStep(0, 0);
   }
 
   /// Walks `npcId` out through the room's exit door and removes them cleanly.
@@ -1457,11 +1459,13 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
     if (!isMounted || _switchingMap || _isoMap != mapComp) return;
     final marker = npc.marker;
     _mapScopedEntities.remove(npc);
+    mapComp.npcSpawns.remove(npc.spawnRef);
     npc.removeFromParent();
     if (marker != null) {
       _mapScopedEntities.remove(marker);
       marker.removeFromParent();
     }
+    controller.movePlayerStep(0, 0);
   }
 
   /// Alerts `npcId`, walks them over to the player, and turns both face-to-face.
