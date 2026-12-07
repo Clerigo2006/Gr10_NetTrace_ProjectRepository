@@ -8,11 +8,25 @@ import 'package:nettrace_development/widget/input_field.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 
+class DeviceTaskStepHint {
+  const DeviceTaskStepHint({
+    required this.description,
+    required this.hint,
+    required this.completed,
+  });
+
+  final String description;
+  final String hint;
+  final bool completed;
+}
+
 Future<void> showDeviceInspectorModal({
   required BuildContext context,
   required SandboxTopology topology,
   required NetworkDevice device,
   void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing,
+  List<DeviceTaskStepHint> taskSteps = const [],
+  String? conceptClue,
 }) {
   return showGameDialog<void>(
     context: context,
@@ -21,6 +35,8 @@ Future<void> showDeviceInspectorModal({
       topology: topology,
       device: device,
       onSuccessfulPing: onSuccessfulPing,
+      taskSteps: taskSteps,
+      conceptClue: conceptClue,
     ),
   );
 }
@@ -30,11 +46,15 @@ class _DeviceInspectorDialog extends StatefulWidget {
     required this.topology,
     required this.device,
     this.onSuccessfulPing,
+    this.taskSteps = const [],
+    this.conceptClue,
   });
 
   final SandboxTopology topology;
   final NetworkDevice device;
   final void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing;
+  final List<DeviceTaskStepHint> taskSteps;
+  final String? conceptClue;
 
   @override
   State<_DeviceInspectorDialog> createState() => _DeviceInspectorDialogState();
@@ -161,6 +181,48 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                             ),
                           ),
                         ),
+                        if (widget.taskSteps.isNotEmpty ||
+                            widget.conceptClue != null) ...[
+                          const SizedBox(width: 6),
+                          GamePressable(
+                            key: const Key('inspector_hint_btn'),
+                            onTap: _showTaskHintsDialog,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF13203A),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: const Color(0xFFF3A833),
+                                  width: 1.3,
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.lightbulb_outline,
+                                    color: Color(0xFFF3A833),
+                                    size: 12,
+                                  ),
+                                  SizedBox(width: 3),
+                                  Text(
+                                    'HINT',
+                                    style: TextStyle(
+                                      fontFamily: 'Silkscreen',
+                                      color: Color(0xFFF3A833),
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                         const SizedBox(width: 8),
                         GamePressable(
                           onTap: () => Navigator.of(context).pop(),
@@ -258,6 +320,171 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
     );
   }
 
+  Future<void> _showTaskHintsDialog() {
+    return showGameDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.72),
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 460,
+            maxHeight: MediaQuery.of(dialogContext).size.height - 28,
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF0D1526),
+              border: Border.all(color: const Color(0xFF3B4D6B), width: 2),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF13203A),
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFF2B3B56), width: 2),
+                    ),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.lightbulb_outline,
+                        color: Color(0xFFF3A833),
+                        size: 18,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'TASK HINT',
+                          style: TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: Color(0xFFF3A833),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (int i = 0; i < widget.taskSteps.length; i++) ...[
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF131D33),
+                              border: Border.all(
+                                color: widget.taskSteps[i].completed
+                                    ? const Color(0xFF22C55E)
+                                    : const Color(0xFF2B3B56),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${widget.taskSteps[i].completed ? "[OK]" : "[STEP ${i + 1}]"} ${widget.taskSteps[i].description}',
+                                  style: TextStyle(
+                                    color: widget.taskSteps[i].completed
+                                        ? const Color(0xFF4ADE80)
+                                        : Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (!widget.taskSteps[i].completed) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    widget.taskSteps[i].hint,
+                                    style: const TextStyle(
+                                      color: Color(0xFFCBD5E1),
+                                      fontSize: 11,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (widget.conceptClue != null &&
+                            widget.conceptClue!.trim().isNotEmpty) ...[
+                          const Text(
+                            'CONCEPT CLUE',
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: Color(0xFF38E8FF),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.conceptClue!,
+                            style: const TextStyle(
+                              color: Color(0xFFCBD5E1),
+                              fontSize: 11.5,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: GamePressable(
+                      onTap: () => Navigator.of(dialogContext).pop(),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF13203A),
+                          border: Border.all(
+                            color: const Color(0xFFF3A833),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: const Text(
+                          'GOT IT',
+                          style: TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: Color(0xFFF3A833),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildActiveTab() {
     final dev = widget.device;
     if (dev.type.isRepeatingDevice || (dev.type == DeviceType.printer && _tabIndex == 2)) {
@@ -275,6 +502,10 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
       return _IosTerminalTab(
         topology: widget.topology,
         targetDevice: dev,
+        taskSteps: widget.taskSteps,
+        onOpenHints: (widget.taskSteps.isNotEmpty || widget.conceptClue != null)
+            ? _showTaskHintsDialog
+            : null,
       );
     }
 
@@ -289,6 +520,11 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
             topology: widget.topology,
             host: dev,
             onSuccessfulPing: widget.onSuccessfulPing,
+            taskSteps: widget.taskSteps,
+            onOpenHints:
+                (widget.taskSteps.isNotEmpty || widget.conceptClue != null)
+                ? _showTaskHintsDialog
+                : null,
           );
         default:
           return _PhysicalAndPortsTab(topology: widget.topology, device: dev);
@@ -304,6 +540,11 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
           topology: widget.topology,
           host: dev,
           onSuccessfulPing: widget.onSuccessfulPing,
+          taskSteps: widget.taskSteps,
+          onOpenHints:
+              (widget.taskSteps.isNotEmpty || widget.conceptClue != null)
+              ? _showTaskHintsDialog
+              : null,
         );
       case 2:
         final consolePeer = widget.topology.getConsoleTarget(dev.id);
@@ -333,6 +574,11 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
           topology: widget.topology,
           targetDevice: consolePeer,
           bannerNote: 'RS232 CONSOLE CONNECTED TO ${consolePeer.hostname} (9600 8N1)',
+          taskSteps: widget.taskSteps,
+          onOpenHints:
+              (widget.taskSteps.isNotEmpty || widget.conceptClue != null)
+              ? _showTaskHintsDialog
+              : null,
         );
       default:
         return _PhysicalAndPortsTab(topology: widget.topology, device: dev);
@@ -391,59 +637,64 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: const Color(0xFF233047), width: 1.3),
             ),
-            child: Row(
-              children: [
-                Image.asset(
-                  dev.type.assetPath,
-                  width: 96,
-                  height: 72,
-                  filterQuality: FilterQuality.none,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'DISPLAY / HOSTNAME',
-                        style: TextStyle(
-                          fontFamily: 'Silkscreen',
-                          color: Color(0xFF94A3B8),
-                          fontSize: 9,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 340;
+                return Row(
+                  children: [
+                    Image.asset(
+                      dev.type.assetPath,
+                      width: narrow ? 52 : 96,
+                      height: narrow ? 40 : 72,
+                      filterQuality: FilterQuality.none,
+                    ),
+                    SizedBox(width: narrow ? 8 : 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: NetTraceInputField(
-                              controller: _hostnameController,
-                              hintText: 'Hostname',
-                              height: 36,
+                          const Text(
+                            'DISPLAY / HOSTNAME',
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: Color(0xFF94A3B8),
+                              fontSize: 9,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          CyberButton(
-                            label: 'APPLY',
-                            width: 96,
-                            height: 36,
-                            variant: PixelButtonVariant.primary,
-                            showChevron: false,
-                            onTap: () {
-                              final next = _hostnameController.text.trim();
-                              if (next.isNotEmpty) {
-                                dev.hostname = next;
-                                dev.draftHostname = null;
-                                widget.topology.notifyConfigChanged();
-                              }
-                            },
+                          const SizedBox(height: 5),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: NetTraceInputField(
+                                  controller: _hostnameController,
+                                  hintText: 'Hostname',
+                                  height: 36,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              CyberButton(
+                                label: 'APPLY',
+                                width: narrow ? 72 : 96,
+                                height: 36,
+                                variant: PixelButtonVariant.primary,
+                                showChevron: false,
+                                onTap: () {
+                                  final next = _hostnameController.text.trim();
+                                  if (next.isNotEmpty) {
+                                    dev.hostname = next;
+                                    dev.draftHostname = null;
+                                    widget.topology.notifyConfigChanged();
+                                  }
+                                },
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-              ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 10),
@@ -470,10 +721,12 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
               ),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 145,
+                  Expanded(
+                    flex: 2,
                     child: Text(
                       port.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -481,7 +734,9 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 6),
                   Expanded(
+                    flex: 2,
                     child: Text(
                       port.isConsole
                           ? 'RS-232 Serial'
@@ -492,6 +747,8 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
                               : (port.hasIp
                                   ? '${port.ipAddress}/${Ipv4Utils.prefixLength(port.subnetMask)}'
                                   : 'No IPv4')),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Color(0xFFCBD5E1),
                         fontSize: 11,
@@ -556,16 +813,164 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
 // ---------------------------------------------------------------------------
 // TAB B: Cisco IOS CLI Terminal with Mobile Quick-Key Bar
 // ---------------------------------------------------------------------------
+class _CliStepHintStrip extends StatelessWidget {
+  const _CliStepHintStrip({
+    required this.taskSteps,
+    this.onOpenHints,
+  });
+
+  final List<DeviceTaskStepHint> taskSteps;
+  final VoidCallback? onOpenHints;
+
+  @override
+  Widget build(BuildContext context) {
+    if (taskSteps.isEmpty) return const SizedBox.shrink();
+    final doneCount = taskSteps.where((s) => s.completed).length;
+    final nextIdx = taskSteps.indexWhere((s) => !s.completed);
+    final nextStep = nextIdx >= 0 ? taskSteps[nextIdx] : null;
+    final text = nextStep != null
+        ? 'STEP ${nextIdx + 1}/${taskSteps.length}: ${nextStep.description} — ${nextStep.hint}'
+        : 'ALL ${taskSteps.length} STEPS COMPLETE ($doneCount/${taskSteps.length})';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFF101B30),
+        border: Border.all(
+          color: nextStep != null
+              ? const Color(0xFF2B3B56)
+              : const Color(0xFF22C55E),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            nextStep != null ? Icons.lightbulb_outline : Icons.check_circle_outline,
+            size: 13,
+            color: nextStep != null
+                ? const Color(0xFFF3A833)
+                : const Color(0xFF4ADE80),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFFCBD5E1),
+                fontSize: 10.5,
+                height: 1.25,
+              ),
+            ),
+          ),
+          if (onOpenHints != null) ...[
+            const SizedBox(width: 6),
+            GamePressable(
+              onTap: onOpenHints,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF13203A),
+                  border: Border.all(color: const Color(0xFFF3A833)),
+                ),
+                child: const Text(
+                  'ALL HINTS',
+                  style: TextStyle(
+                    fontFamily: 'Silkscreen',
+                    color: Color(0xFFF3A833),
+                    fontSize: 8,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CliShortcutChipBar extends StatelessWidget {
+  const _CliShortcutChipBar({
+    required this.chips,
+    required this.onInsert,
+    this.onTabComplete,
+    this.onHelp,
+  });
+
+  final List<String> chips;
+  final ValueChanged<String> onInsert;
+  final VoidCallback? onTabComplete;
+  final VoidCallback? onHelp;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 28,
+      margin: const EdgeInsets.only(bottom: 5),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          if (onTabComplete != null)
+            _buildChip('TAB', accent: const Color(0xFF38E8FF), onTap: onTabComplete!),
+          if (onHelp != null)
+            _buildChip('?', accent: const Color(0xFFF3A833), onTap: onHelp!),
+          for (final cmd in chips)
+            _buildChip(cmd.trimRight(), onTap: () => onInsert(cmd)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChip(
+    String label, {
+    required VoidCallback onTap,
+    Color accent = const Color(0xFF94A3B8),
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: GamePressable(
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0F182B),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: accent.withValues(alpha: 0.7), width: 1.1),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              color: accent == const Color(0xFF94A3B8) ? Colors.white : accent,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _IosTerminalTab extends StatefulWidget {
   const _IosTerminalTab({
     required this.topology,
     required this.targetDevice,
     this.bannerNote,
+    this.taskSteps = const [],
+    this.onOpenHints,
   });
 
   final SandboxTopology topology;
   final NetworkDevice targetDevice;
   final String? bannerNote;
+  final List<DeviceTaskStepHint> taskSteps;
+  final VoidCallback? onOpenHints;
 
   @override
   State<_IosTerminalTab> createState() => _IosTerminalTabState();
@@ -614,6 +1019,73 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
     _inputFocus.requestFocus();
   }
 
+  List<String> _iosShortcuts(IosCliMode mode) {
+    switch (mode) {
+      case IosCliMode.userExec:
+        return const ['en', 'show ', 'ping '];
+      case IosCliMode.privExec:
+        return const [
+          'conf t',
+          'show ip int br',
+          'show run',
+          'show vlan br',
+          'ping ',
+        ];
+      case IosCliMode.globalConfig:
+        return const [
+          'int ',
+          'hostname ',
+          'ip route ',
+          'ip dhcp pool ',
+          'vlan ',
+          'router ospf ',
+          'exit',
+        ];
+      case IosCliMode.interfaceConfig:
+        return const [
+          'ip addr ',
+          'no shut',
+          'switchport ',
+          'encap dot1q ',
+          'ip nat ',
+          'exit',
+          'end',
+        ];
+      case IosCliMode.dhcpConfig:
+        return const ['network ', 'default-router ', 'dns-server ', 'exit'];
+      case IosCliMode.vlanConfig:
+        return const ['name ', 'exit'];
+      case IosCliMode.ospfConfig:
+        return const ['network ', 'exit'];
+    }
+  }
+
+  void _insertShortcut(String prefix) {
+    _cmdController.text = prefix;
+    _cmdController.selection = TextSelection.fromPosition(
+      TextPosition(offset: _cmdController.text.length),
+    );
+    _inputFocus.requestFocus();
+  }
+
+  void _tabComplete() {
+    final completed = IosCliEngine.tabComplete(
+      widget.targetDevice,
+      _cmdController.text,
+    );
+    _cmdController.text = completed;
+    _cmdController.selection = TextSelection.fromPosition(
+      TextPosition(offset: _cmdController.text.length),
+    );
+    _inputFocus.requestFocus();
+  }
+
+  void _runQuestionHelp() {
+    IosCliEngine.executeIos(widget.topology, widget.targetDevice, '?');
+    _scrollToBottom();
+    _inputFocus.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final dev = widget.targetDevice;
@@ -621,6 +1093,8 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
       builder: (context, constraints) {
         final double availH = constraints.maxHeight;
         final bool showBanner = widget.bannerNote != null && availH >= 152;
+        final bool showHintStrip = widget.taskSteps.isNotEmpty && availH >= 170;
+        final bool showShortcuts = availH >= 115;
         final bool showLog = availH >= 64;
 
         return Column(
@@ -638,6 +1112,11 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
                     fontSize: 9,
                   ),
                 ),
+              ),
+            if (showHintStrip)
+              _CliStepHintStrip(
+                taskSteps: widget.taskSteps,
+                onOpenHints: widget.onOpenHints,
               ),
 
             // Terminal Scroll View (shrinks dynamically under soft keyboard)
@@ -670,6 +1149,14 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
             else
               const Spacer(),
             const SizedBox(height: 5),
+
+            if (showShortcuts)
+              _CliShortcutChipBar(
+                chips: _iosShortcuts(dev.cliMode),
+                onInsert: _insertShortcut,
+                onTabComplete: _tabComplete,
+                onHelp: _runQuestionHelp,
+              ),
 
             // Command Input Row (always pinned visible above mobile keyboard)
             Container(
@@ -977,11 +1464,15 @@ class _HostCommandPromptTab extends StatefulWidget {
     required this.topology,
     required this.host,
     this.onSuccessfulPing,
+    this.taskSteps = const [],
+    this.onOpenHints,
   });
 
   final SandboxTopology topology;
   final NetworkDevice host;
   final void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing;
+  final List<DeviceTaskStepHint> taskSteps;
+  final VoidCallback? onOpenHints;
 
   @override
   State<_HostCommandPromptTab> createState() => _HostCommandPromptTabState();
@@ -1030,6 +1521,14 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
     _focusNode.requestFocus();
   }
 
+  void _insertShortcut(String prefix) {
+    _cmdCtrl.text = prefix;
+    _cmdCtrl.selection = TextSelection.fromPosition(
+      TextPosition(offset: _cmdCtrl.text.length),
+    );
+    _focusNode.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final lines = widget.host.consoleOutput;
@@ -1037,11 +1536,18 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final double availH = constraints.maxHeight;
+        final bool showHintStrip = widget.taskSteps.isNotEmpty && availH >= 170;
+        final bool showShortcuts = availH >= 115;
         final bool showLog = availH >= 64;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (showHintStrip)
+              _CliStepHintStrip(
+                taskSteps: widget.taskSteps,
+                onOpenHints: widget.onOpenHints,
+              ),
             if (showLog)
               Expanded(
                 child: Container(
@@ -1079,6 +1585,19 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
             else
               const Spacer(),
             const SizedBox(height: 5),
+            if (showShortcuts)
+              _CliShortcutChipBar(
+                chips: const [
+                  'ipconfig',
+                  'ping ',
+                  'tracert ',
+                  'nslookup ',
+                  'arp -a',
+                  'print ',
+                  'help',
+                ],
+                onInsert: _insertShortcut,
+              ),
             Container(
               height: 36,
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1297,20 +1816,24 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'SERVER DHCP DAEMON',
-              style: TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
+            const Expanded(
+              child: Text(
+                'SERVER DHCP DAEMON',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             CyberButton(
               label: srv.dhcpServiceEnabled ? 'SERVICE: ON' : 'SERVICE: OFF',
-              width: 145,
+              width: 132,
               height: 32,
               variant: srv.dhcpServiceEnabled
                   ? PixelButtonVariant.primary

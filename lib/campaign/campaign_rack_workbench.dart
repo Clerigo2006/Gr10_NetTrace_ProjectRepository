@@ -499,11 +499,28 @@ class _CampaignRackWorkbenchScreenState
     final topo = _activeTopology;
     switch (_mode) {
       case _WorkbenchMode.select:
+        final steps = _isTutorial
+            ? _tutorialSteps(c)
+            : c.currentChapterSteps();
+        final taskSteps = steps
+            .map(
+              (s) => DeviceTaskStepHint(
+                description: s.description,
+                hint: s.effectiveHint,
+                completed: s.completed,
+              ),
+            )
+            .toList();
+        final conceptClue = _isTutorial
+            ? 'Power on Server, wire Computer -> Switch -> Server with Copper Straight cables, and assign matching /24 IPs.'
+            : c.currentBriefing.beginnerAnalogy;
         await showDeviceInspectorModal(
           context: context,
           topology: topo,
           device: device,
           onSuccessfulPing: c.recordSuccessfulPing,
+          taskSteps: taskSteps,
+          conceptClue: conceptClue,
         );
         if (!mounted) return;
         setState(() {});
@@ -972,9 +989,12 @@ class _CampaignRackWorkbenchScreenState
           ),
           const SizedBox(width: 4),
           Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
                 _ToolbarIconButton(
                   key: const Key('workbench_select_btn'),
                   tooltip: 'SELECT',
@@ -1055,7 +1075,9 @@ class _CampaignRackWorkbenchScreenState
                   active: _showTray,
                   onTap: () => setState(() => _showTray = !_showTray),
                 ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
           if (!c.isCampaignCompleted) ...[
@@ -1356,9 +1378,8 @@ class _CampaignRackWorkbenchScreenState
 
   Future<void> _showTaskHintDialog(List<ChapterStepCheck> steps) {
     final c = widget.controller;
-    final nextStep = steps.where((s) => !s.completed).firstOrNull;
     final conceptHint = _isTutorial
-        ? 'Power on Server, wire Computer -> Switch -> Server with Copper Straight cables, and assign matching 192.168.10.x /24 IPs.'
+        ? 'Power on Server, wire Computer -> Switch -> Server with Copper Straight cables, and assign matching /24 IPs.'
         : c.currentBriefing.beginnerAnalogy;
 
     return showGameDialog<void>(
@@ -1368,7 +1389,10 @@ class _CampaignRackWorkbenchScreenState
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
+          constraints: BoxConstraints(
+            maxWidth: 480,
+            maxHeight: MediaQuery.of(dialogContext).size.height - 32,
+          ),
           child: Container(
             decoration: BoxDecoration(
               color: const Color(0xFF0D1526),
@@ -1411,88 +1435,123 @@ class _CampaignRackWorkbenchScreenState
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        nextStep != null ? 'NEXT STEP' : 'STATUS',
-                        style: const TextStyle(
-                          fontFamily: 'Silkscreen',
-                          color: HudPalette.cyan,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'STEP HINTS',
+                          style: TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: HudPalette.cyan,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        nextStep?.description ??
-                            'All checklist steps are complete.',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          height: 1.35,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'CONCEPT CLUE',
-                        style: TextStyle(
-                          fontFamily: 'Silkscreen',
-                          color: HudPalette.cyan,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        conceptHint,
-                        style: const TextStyle(
-                          color: Color(0xFFCBD5E1),
-                          fontSize: 12,
-                          height: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'CLI tip: type "?" or "show ip interface brief" inside a device terminal to inspect ports.',
-                        style: TextStyle(
-                          color: HudPalette.textMuted,
-                          fontSize: 11,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: GamePressable(
-                          onTap: () => Navigator.of(dialogContext).pop(),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
+                        const SizedBox(height: 8),
+                        for (int i = 0; i < steps.length; i++) ...[
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(9),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF13203A),
+                              color: const Color(0xFF131D33),
                               border: Border.all(
-                                color: HudPalette.amber,
-                                width: 1.5,
+                                color: steps[i].completed
+                                    ? const Color(0xFF22C55E)
+                                    : const Color(0xFF2B3B56),
                               ),
                             ),
-                            child: const Text(
-                              'GOT IT',
-                              style: TextStyle(
-                                fontFamily: 'Silkscreen',
-                                color: HudPalette.amber,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${steps[i].completed ? "[OK]" : "[STEP ${i + 1}]"} ${steps[i].description}',
+                                  style: TextStyle(
+                                    color: steps[i].completed
+                                        ? const Color(0xFF4ADE80)
+                                        : Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (!steps[i].completed) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    steps[i].effectiveHint,
+                                    style: const TextStyle(
+                                      color: Color(0xFFCBD5E1),
+                                      fontSize: 11,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
+                          ),
+                        ],
+                        const SizedBox(height: 4),
+                        const Text(
+                          'CONCEPT CLUE',
+                          style: TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: HudPalette.cyan,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          conceptHint,
+                          style: const TextStyle(
+                            color: Color(0xFFCBD5E1),
+                            fontSize: 11.5,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'CLI tip: type "?" or use the partial shortcut chips above the prompt.',
+                          style: TextStyle(
+                            color: HudPalette.textMuted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: GamePressable(
+                      onTap: () => Navigator.of(dialogContext).pop(),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF13203A),
+                          border: Border.all(
+                            color: HudPalette.amber,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: const Text(
+                          'GOT IT',
+                          style: TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: HudPalette.amber,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ],

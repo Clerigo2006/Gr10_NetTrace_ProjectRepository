@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nettrace_development/account_setup.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
 import 'package:nettrace_development/campaign/campaign_modals.dart';
-import 'package:nettrace_development/campaign/campaign_story_data.dart';
 import 'package:nettrace_development/campaign/isometric_campus_screen.dart';
 import 'package:nettrace_development/classroom/classroom_screen.dart';
 import 'package:nettrace_development/load_assets_screen.dart';
@@ -61,7 +60,7 @@ void main() {
     FlutterError.onError = previousOnError;
     final overflows = errors
         .where((e) => e.toString().contains('overflowed'))
-        .map((e) => e.exceptionAsString())
+        .map((e) => e.toString())
         .toList();
     expect(overflows, isEmpty, reason: 'Overflows at $size:\n${overflows.join('\n')}');
   }
@@ -204,7 +203,8 @@ void main() {
           for (final tab in ['FIELD LABS', 'GHOST CLUES', 'GLOSSARY']) {
             final finder = find.textContaining(tab);
             if (finder.evaluate().isNotEmpty) {
-              await t.tap(finder.first);
+              await t.ensureVisible(finder.first);
+              await t.tap(finder.first, warnIfMissed: false);
               await t.pump(const Duration(milliseconds: 150));
             }
           }

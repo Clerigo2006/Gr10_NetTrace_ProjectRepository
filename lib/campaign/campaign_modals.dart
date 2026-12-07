@@ -1717,17 +1717,21 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    g.term.toUpperCase(),
-                    style: const TextStyle(
-                      fontFamily: 'Silkscreen',
-                      color: HudPalette.cyan,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      g.term.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: HudPalette.cyan,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     g.actTag,
                     style: const TextStyle(
@@ -2603,7 +2607,11 @@ class _SaveSlotsDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildSlotThumbnail(CampaignSaveSlot? slot) {
+  Widget _buildSlotThumbnail(
+    CampaignSaveSlot? slot, {
+    double width = 112,
+    double height = 64,
+  }) {
     Uint8List? bytes;
     final encoded = slot?.previewImageBase64;
     if (encoded != null && encoded.isNotEmpty) {
@@ -2620,8 +2628,8 @@ class _SaveSlotsDialog extends StatelessWidget {
         : 'assets/background_assets/NetTrace_lab_still.png';
 
     return Container(
-      width: 112,
-      height: 64,
+      width: width,
+      height: height,
       decoration: BoxDecoration(
         color: const Color(0xFF090E1A),
         border: Border.all(color: const Color(0xFF3B4D6B), width: 1.5),
@@ -2659,6 +2667,8 @@ class _SaveSlotsDialog extends StatelessWidget {
     final isAutoSlot = slotId == CampaignSaveSlot.autoSaveSlotId;
     final slotLabel = isAutoSlot ? 'AUTO SAVE' : 'SLOT $slotId';
 
+    final compact = MediaQuery.of(context).size.width < 460;
+
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFF111C30),
@@ -2675,7 +2685,11 @@ class _SaveSlotsDialog extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.all(8),
-              child: _buildSlotThumbnail(slot),
+              child: _buildSlotThumbnail(
+                slot,
+                width: compact ? 68 : 112,
+                height: compact ? 48 : 64,
+              ),
             ),
             Expanded(
               child: Padding(
@@ -2686,30 +2700,35 @@ class _SaveSlotsDialog extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isAutoSlot
-                                ? const Color(0xFF1A4D2E)
-                                : const Color(0xFF16283A),
-                            border: Border.all(
-                              color: isAutoSlot
-                                  ? const Color(0xFF22C55E)
-                                  : const Color(0xFF38BDF8),
+                        Flexible(
+                          flex: 0,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
                             ),
-                          ),
-                          child: Text(
-                            slotLabel,
-                            style: TextStyle(
-                              fontFamily: 'Silkscreen',
+                            decoration: BoxDecoration(
                               color: isAutoSlot
-                                  ? const Color(0xFF4ADE80)
-                                  : const Color(0xFF38BDF8),
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w700,
+                                  ? const Color(0xFF1A4D2E)
+                                  : const Color(0xFF16283A),
+                              border: Border.all(
+                                color: isAutoSlot
+                                    ? const Color(0xFF22C55E)
+                                    : const Color(0xFF38BDF8),
+                              ),
+                            ),
+                            child: Text(
+                              slotLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: isAutoSlot
+                                    ? const Color(0xFF4ADE80)
+                                    : const Color(0xFF38BDF8),
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
@@ -2778,8 +2797,8 @@ class _SaveSlotsDialog extends StatelessWidget {
               ),
             ),
             Container(
-              width: 112,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              width: compact ? 84 : 112,
+              padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 8),
               decoration: const BoxDecoration(
                 color: Color(0xFF0E1729),
                 border: Border(
@@ -2814,7 +2833,7 @@ class _SaveSlotsDialog extends StatelessWidget {
                   else ...[
                     CyberButton(
                       label: isSaveMode ? 'SAVE' : 'LOAD',
-                      width: 96,
+                      width: compact ? 70 : 96,
                       height: 30,
                       variant: PixelButtonVariant.primary,
                       showChevron: false,

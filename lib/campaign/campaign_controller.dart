@@ -99,10 +99,64 @@ class ChapterStepCheck {
   const ChapterStepCheck({
     required this.description,
     required this.completed,
+    this.hint,
   });
 
   final String description;
   final bool completed;
+  final String? hint;
+
+  /// Returns a non-spoilery per-step clue for the task checklist and CLI.
+  String get effectiveHint {
+    if (hint != null && hint!.trim().isNotEmpty) return hint!.trim();
+    final lower = description.toLowerCase();
+    if (lower.contains('power on')) {
+      return 'Tap the device to inspect it, then toggle its PWR pill ON.';
+    }
+    if (lower.contains('console')) {
+      return 'Use the cyan Console cable from a PC RS-232 port to the device Console0 port.';
+    }
+    if (lower.contains('cable') ||
+        lower.contains('wire') ||
+        lower.contains('connect') ||
+        lower.contains('link')) {
+      return 'Select the matching copper/fiber cable in the tray, then tap both devices and choose their ports.';
+    }
+    if (lower.contains('vlan') && lower.contains('trunk')) {
+      return 'In Switch CLI: enter interface config (conf t -> int <port>) and set switchport mode trunk.';
+    }
+    if (lower.contains('vlan')) {
+      return 'In Switch CLI: create the VLAN in global config (vlan <id>) or assign a port (switchport access vlan <id>).';
+    }
+    if (lower.contains('dhcp')) {
+      return 'Configure the DHCP pool on the Router (ip dhcp pool -> network -> default-router) or enable DHCP in Server Services.';
+    }
+    if (lower.contains('dns')) {
+      return 'Open the Server Services tab and add the hostname-to-IP record in DNS.';
+    }
+    if (lower.contains('ospf')) {
+      return 'In Router CLI: enter router ospf <process-id> and advertise connected networks with wildcard masks.';
+    }
+    if (lower.contains('nat')) {
+      return 'Mark inside/outside interfaces (ip nat inside / outside) and bind your ACL to the NAT overload rule.';
+    }
+    if (lower.contains('acl') || lower.contains('access-list')) {
+      return 'Define an access-list in global config and apply it to the interface with ip access-group.';
+    }
+    if (lower.contains('static route') || lower.contains('default route')) {
+      return 'In Router CLI global config: use ip route <dest-network> <mask> <next-hop>.';
+    }
+    if (lower.contains('no shut') ||
+        lower.contains('interface') ||
+        lower.contains('gateway') ||
+        lower.contains('ip')) {
+      return 'Enter interface config (conf t -> int <port>), set ip address <ip> <mask>, and run no shut.';
+    }
+    if (lower.contains('ping') || lower.contains('pdu')) {
+      return 'Use the PDU Ping tool on the toolbar or run ping <target> from a host Command Prompt.';
+    }
+    return 'Inspect the target device and verify its ports, CLI config, or services.';
+  }
 }
 
 class ChapterSpec {

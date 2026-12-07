@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/sandbox/ios_cli_engine.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
 import 'package:nettrace_development/sandbox/sandbox_screen.dart';
@@ -228,5 +229,63 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  testWidgets('DeviceInspectorModal shows per-step hints and partial CLI shortcut chips',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 420);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final topo = SandboxTopology();
+    addTearDown(topo.dispose);
+    final router = topo.devices.firstWhere((d) => d.type == DeviceType.router2911);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () => showDeviceInspectorModal(
+                context: context,
+                topology: topo,
+                device: router,
+                conceptClue: 'Assign gateway IPs on router interfaces.',
+                taskSteps: const [
+                  DeviceTaskStepHint(
+                    description: 'Configure G0/0 IP address',
+                    hint: 'Use int <port>, ip address <ip> <mask>, and no shut.',
+                    completed: false,
+                  ),
+                ],
+              ),
+              child: const Text('INSPECT'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('INSPECT'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('IOS CLI'));
+    await tester.pump();
+
+    expect(find.textContaining('STEP 1/1: Configure G0/0 IP address'), findsOneWidget);
+    expect(find.text('TAB'), findsOneWidget);
+    expect(find.text('en'), findsOneWidget);
+    expect(find.text('show'), findsOneWidget);
+
+    await tester.tap(find.text('en'));
+    await tester.pump();
+    expect(router.draftIosCommand, 'en');
+
+    await tester.tap(find.byKey(const Key('inspector_hint_btn')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('TASK HINT'), findsOneWidget);
+    expect(find.text('Use int <port>, ip address <ip> <mask>, and no shut.'), findsOneWidget);
   });
 }

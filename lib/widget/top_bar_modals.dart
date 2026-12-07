@@ -114,18 +114,22 @@ class _PixelModalShell extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontFamily: 'Silkscreen',
-                        color: Color(0xFFF3A833),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: Color(0xFFF3A833),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     GamePressable(
                       onTap: () => Navigator.of(context).pop(),
                       child: const CustomPaint(
@@ -759,7 +763,9 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                   onTap: _linkingGitHub ? null : _linkGitHub,
                 ),
               if (_gitHubStatus != null || AuthService.instance.hasLinkedGitHub)
-                Text(_gitHubStatus ?? 'GitHub is linked to your NetTrace account.'),
+                Text(
+                  _gitHubStatus ?? 'GitHub is linked to your NetTrace account.',
+                ),
               const SizedBox(height: 12),
             ],
             CyberButton(
@@ -775,23 +781,27 @@ class _ProfileDialogState extends State<_ProfileDialog> {
             ],
             const SizedBox(height: 12),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                CyberButton(
-                  label: 'SIGN OUT',
-                  width: 140,
-                  height: 38,
-                  variant: PixelButtonVariant.secondary,
-                  showChevron: false,
-                  onTap: _linkingGitHub || _signingOut ? null : _signOut,
+                Expanded(
+                  child: CyberButton(
+                    label: 'SIGN OUT',
+                    width: double.infinity,
+                    height: 38,
+                    variant: PixelButtonVariant.secondary,
+                    showChevron: false,
+                    onTap: _linkingGitHub || _signingOut ? null : _signOut,
+                  ),
                 ),
-                CyberButton(
-                  label: 'SAVE PROFILE',
-                  width: 175,
-                  height: 38,
-                  variant: PixelButtonVariant.primary,
-                  showChevron: false,
-                  onTap: _saveProfile,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: CyberButton(
+                    label: 'SAVE PROFILE',
+                    width: double.infinity,
+                    height: 38,
+                    variant: PixelButtonVariant.primary,
+                    showChevron: false,
+                    onTap: _saveProfile,
+                  ),
                 ),
               ],
             ),
@@ -822,11 +832,15 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
         throw StateError('No browser opened the provider settings.');
       }
     } catch (error, stackTrace) {
-      debugPrint('Could not open provider security settings: $error\n$stackTrace');
+      debugPrint(
+        'Could not open provider security settings: $error\n$stackTrace',
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Open your provider account security settings in a browser.'),
+          content: Text(
+            'Open your provider account security settings in a browser.',
+          ),
         ),
       );
     }
@@ -1069,22 +1083,30 @@ class _StatBox extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontFamily: 'Silkscreen',
-              color: Color(0xFF94A3B8),
-              fontSize: 9,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: Color(0xFF94A3B8),
+                fontSize: 9,
+              ),
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontFamily: 'Silkscreen',
-              color: Color(0xFF38E8FF),
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: Color(0xFF38E8FF),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -1094,15 +1116,35 @@ class _StatBox extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// 3. SETTINGS MODAL (Master Volume, SFX Volume, Motion Toggle, Log Out)
+// 3. SETTINGS MODAL (Controls, Audio, Video, Account)
 // ---------------------------------------------------------------------------
 enum _SettingsCategory { all, controls, audio, video, account }
 
+/// Colors shared with the main menu, the modal shell, and the pixel buttons.
+abstract final class _SettingsColors {
+  static const Color backdropTop = Color(0xFF0B1424);
+  static const Color backdrop = Color(0xFF070D18);
+  static const Color panel = Color(0xFF101726);
+  static const Color panelDeep = Color(0xFF0E1422);
+  static const Color navy = Color(0xFF141C2E);
+  static const Color navyRaised = Color(0xFF1B2744);
+  static const Color slate = Color(0xFF546082);
+  static const Color slateSoft = Color(0xFF3E4E6E);
+  static const Color rule = Color(0xFF2B3550);
+  static const Color divider = Color(0xFF1E2C44);
+  static const Color gold = Color(0xFFF3A833);
+  static const Color amberFill = Color(0xFF2A2110);
+  static const Color cyan = Color(0xFF38BDF8);
+  static const Color cyanSoft = Color(0xFF7DD3FC);
+  static const Color muted = Color(0xFF94A3B8);
+  static const Color mutedDeep = Color(0xFF64748B);
+  static const Color danger = Color(0xFFF87171);
+  static const Color dangerFill = Color(0xFF28121B);
+  static const Color success = Color(0xFF22C55E);
+}
+
 class _SettingsDialog extends StatefulWidget {
-  const _SettingsDialog({
-    this.guidedRouteEnabled,
-    this.onGuidedRouteChanged,
-  });
+  const _SettingsDialog({this.guidedRouteEnabled, this.onGuidedRouteChanged});
 
   final bool? guidedRouteEnabled;
   final ValueChanged<bool>? onGuidedRouteChanged;
@@ -1117,625 +1159,305 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   bool _showSection(_SettingsCategory section) =>
       _category == _SettingsCategory.all || _category == section;
 
+  void _select(_SettingsCategory category) {
+    setState(() => _category = category);
+  }
+
+  Widget _controlsSection(BuildContext context, NetTraceAppState state) {
+    return _SettingsSection(
+      icon: Icons.gamepad_outlined,
+      title: 'CONTROLS',
+      subtitle: 'Configure touch input and route guides',
+      children: [
+        _SettingRow(
+          title: 'LEFT-HANDED CONTROLS',
+          subtitle: 'Place the thumbstick on the right',
+          trailing: _SettingsToggle(
+            value: state.leftHandedControls,
+            onTap: () => state.setLeftHandedControls(!state.leftHandedControls),
+          ),
+        ),
+        _TouchSizeRow(
+          value: state.touchControlScale,
+          onChanged: state.setTouchControlScale,
+        ),
+        _SettingRow(
+          title: 'TOUCH INPUT CHECK',
+          subtitle: 'Test movement and action buttons',
+          stackBelow: 380,
+          trailing: _SettingsChip(
+            label: 'TEST TOUCH CONTROLS',
+            tone: _ChipTone.cyan,
+            onTap: () => showTouchControlTestModal(context),
+          ),
+        ),
+        if (widget.guidedRouteEnabled != null &&
+            widget.onGuidedRouteChanged != null)
+          _GuidedRouteSetting(
+            enabled: widget.guidedRouteEnabled!,
+            onChanged: widget.onGuidedRouteChanged!,
+          ),
+      ],
+    );
+  }
+
+  Widget _audioSection(NetTraceAppState state) {
+    return _SettingsSection(
+      icon: Icons.volume_up_outlined,
+      title: 'AUDIO',
+      subtitle: 'Adjust game volume levels',
+      children: [
+        _VolumeRow(
+          label: 'MASTER VOLUME',
+          value: state.masterVolume,
+          onChanged: state.setMasterVolume,
+        ),
+        _VolumeRow(
+          label: 'MUSIC VOLUME',
+          value: state.musicVolume,
+          onChanged: state.setMusicVolume,
+        ),
+        _SettingRow(
+          title: 'IN-GAME MUSIC',
+          subtitle: 'Music for gameplay and cutscenes',
+          trailing: _SettingsToggle(
+            value: state.inGameMusicEnabled,
+            onTap: () => state.setInGameMusicEnabled(!state.inGameMusicEnabled),
+          ),
+        ),
+        _VolumeRow(
+          label: 'SFX VOLUME',
+          value: state.sfxVolume,
+          onChanged: state.setSfxVolume,
+        ),
+      ],
+    );
+  }
+
+  Widget _videoSection(NetTraceAppState state) {
+    return _SettingsSection(
+      icon: Icons.display_settings_outlined,
+      title: 'VIDEO',
+      subtitle: 'Tune menu motion and shader effects',
+      children: [
+        _SettingRow(
+          title: 'BACKGROUND MOTION',
+          subtitle: 'Animate menu backgrounds',
+          trailing: _SettingsToggle(
+            value: state.backgroundMotion,
+            onTap: () => state.setBackgroundMotion(!state.backgroundMotion),
+          ),
+        ),
+        _SettingRow(
+          title: 'SHADERS & BLOOM',
+          subtitle: 'Render glow and lighting passes',
+          trailing: _SettingsToggle(
+            value: state.highQualityShaders,
+            onTap: () => state.setHighQualityShaders(!state.highQualityShaders),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _accountSection(BuildContext context) {
+    return _SettingsSection(
+      icon: Icons.person_outline,
+      title: 'ACCOUNT',
+      subtitle: 'Manage cloud sync and session',
+      children: [
+        ValueListenableBuilder<PlayerSyncStatus>(
+          valueListenable: PlayerDatabaseService.instance.syncStatus,
+          builder: (context, status, _) {
+            final (label, color) = switch (status) {
+              PlayerSyncStatus.idle => (
+                'WAITING FOR SAVE',
+                _SettingsColors.muted,
+              ),
+              PlayerSyncStatus.syncing => (
+                'SYNCING PROGRESS',
+                _SettingsColors.cyan,
+              ),
+              PlayerSyncStatus.cloudSynced => (
+                'CLOUD SAVE COMPLETE',
+                _SettingsColors.success,
+              ),
+              PlayerSyncStatus.localOnly => (
+                'SAVED ON THIS DEVICE',
+                _SettingsColors.gold,
+              ),
+              PlayerSyncStatus.error => ('SAVE FAILED', _SettingsColors.danger),
+            };
+            final canRetry =
+                (status == PlayerSyncStatus.localOnly &&
+                    PlayerDatabaseService.instance.activeUid != null) ||
+                status == PlayerSyncStatus.error;
+            return _SettingRow(
+              title: 'SAVE STATUS',
+              subtitle: label,
+              subtitleColor: color,
+              trailing: canRetry
+                  ? _SettingsChip(
+                      label: 'RETRY',
+                      tone: _ChipTone.gold,
+                      onTap: () =>
+                          PlayerDatabaseService.instance.syncCurrentState(),
+                    )
+                  : const SizedBox.shrink(),
+            );
+          },
+        ),
+        _SettingRow(
+          title: 'BACKUP & RECOVERY',
+          subtitle: 'Export or restore progress as JSON',
+          stackBelow: 380,
+          trailing: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _SettingsChip(
+                label: 'EXPORT',
+                tone: _ChipTone.cyan,
+                onTap: () async {
+                  final backup = PlayerDatabaseService.instance
+                      .exportBackupJson();
+                  await Clipboard.setData(ClipboardData(text: backup));
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Backup JSON copied to clipboard.'),
+                    ),
+                  );
+                },
+              ),
+              _SettingsChip(
+                label: 'RESTORE',
+                tone: _ChipTone.primary,
+                onTap: () => showGameDialog<void>(
+                  context: context,
+                  builder: (_) => const _BackupRestoreDialog(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _SettingRow(
+          title: 'NOTIFICATIONS',
+          subtitle: 'Review classroom, sync, and security alerts',
+          stackBelow: 380,
+          trailing: _SettingsChip(
+            label: 'OPEN',
+            tone: _ChipTone.cyan,
+            onTap: () => showNotificationsModal(context),
+          ),
+        ),
+        _SettingRow(
+          title: 'SECURITY & PRIVACY',
+          subtitle: 'View audit logs, credentials, and report issues',
+          stackBelow: 380,
+          trailing: _SettingsChip(
+            label: 'VIEW',
+            tone: _ChipTone.gold,
+            onTap: () => showGameDialog<void>(
+              context: context,
+              builder: (_) => const _SecurityPrivacyDialog(),
+            ),
+          ),
+        ),
+        _SettingRow(
+          title: 'TERMS & CONDITIONS',
+          subtitle: 'Read app rules and data policy',
+          stackBelow: 380,
+          trailing: _SettingsChip(
+            label: 'READ',
+            tone: _ChipTone.cyan,
+            onTap: () => showTermsAndConditionsModal(context),
+          ),
+        ),
+        _SettingRow(
+          title: 'SIGN OUT',
+          subtitle: 'Return to the login screen',
+          stackBelow: 380,
+          trailing: _SettingsChip(
+            label: 'LOG OUT',
+            tone: _ChipTone.danger,
+            onTap: () async {
+              await AuthService.instance.signOut();
+              if (!context.mounted) return;
+              Navigator.of(context)
+                  .pushNamedAndRemoveUntil('/login', (route) => false);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = NetTraceAppState.instance;
-    final screen = MediaQuery.of(context).size;
-    final railWidth = screen.width < 520 ? 124.0 : 164.0;
+    final double width = MediaQuery.of(context).size.width;
+    final bool iconRail = width < 420;
+    final double railWidth = iconRail ? 64.0 : (width < 520 ? 124.0 : 164.0);
 
     return Dialog.fullscreen(
-      backgroundColor: const Color(0xFF0D1526),
+      backgroundColor: _SettingsColors.backdrop,
       child: SafeArea(
         maintainBottomViewPadding: true,
-        child: Container(
-          decoration: const BoxDecoration(color: Color(0xFF0D1526)),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [_SettingsColors.backdropTop, _SettingsColors.backdrop],
+            ),
+          ),
           child: Column(
             children: [
-              // Top header bar (Minecraft Bedrock style)
-              Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: const BoxDecoration(
-                  color: Color(0xFF13203A),
-                  border: Border(
-                    bottom: BorderSide(color: Color(0xFF2B3B56), width: 2),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    GamePressable(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        width: 32,
-                        height: 30,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0B1220),
-                          border: Border.all(
-                            color: const Color(0xFF3B4D6B),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.chevron_left,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                    const Expanded(
-                      child: Center(
-                        child: Text(
-                          'SETTINGS',
-                          style: TextStyle(
-                            fontFamily: 'Silkscreen',
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                      ),
-                    ),
-                    GamePressable(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1A4D2E),
-                          border: Border.all(
-                            color: const Color(0xFF22C55E),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: const Text(
-                          'DONE',
-                          style: TextStyle(
-                            fontFamily: 'Silkscreen',
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Two-column Minecraft Bedrock layout (Flex keeps Row ancestor queries scoped to setting rows)
+              _SettingsHeader(onClose: () => Navigator.of(context).pop()),
+              // Flex keeps Row ancestor queries scoped to setting rows.
               Expanded(
                 child: Flex(
                   direction: Axis.horizontal,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      width: railWidth,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF090E1A),
-                        border: Border(
-                          right: BorderSide(color: Color(0xFF2B3B56), width: 2),
+                    SizedBox(
+                      width: railWidth + 12,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+                        child: _SettingsRail(
+                          selected: _category,
+                          iconOnly: iconRail,
+                          onSelect: _select,
                         ),
-                      ),
-                      child: ListView(
-                        padding: EdgeInsets.zero,
-                        children: [
-                          _McNavTab(
-                            icon: Icons.tune,
-                            label: 'All',
-                            selected: _category == _SettingsCategory.all,
-                            onTap: () => setState(
-                              () => _category = _SettingsCategory.all,
-                            ),
-                          ),
-                          const _McNavGroupHeader(label: 'Controls'),
-                          _McNavTab(
-                            icon: Icons.gamepad_outlined,
-                            label: 'Touch',
-                            selected: _category == _SettingsCategory.controls,
-                            onTap: () => setState(
-                              () => _category = _SettingsCategory.controls,
-                            ),
-                          ),
-                          const _McNavGroupHeader(label: 'General'),
-                          _McNavTab(
-                            icon: Icons.volume_up_outlined,
-                            label: 'Audio',
-                            selected: _category == _SettingsCategory.audio,
-                            onTap: () => setState(
-                              () => _category = _SettingsCategory.audio,
-                            ),
-                          ),
-                          _McNavTab(
-                            icon: Icons.display_settings_outlined,
-                            label: 'Video',
-                            selected: _category == _SettingsCategory.video,
-                            onTap: () => setState(
-                              () => _category = _SettingsCategory.video,
-                            ),
-                          ),
-                          _McNavTab(
-                            icon: Icons.person_outline,
-                            label: 'Account',
-                            selected: _category == _SettingsCategory.account,
-                            onTap: () => setState(
-                              () => _category = _SettingsCategory.account,
-                            ),
-                          ),
-                        ],
                       ),
                     ),
                     Expanded(
                       child: ListenableBuilder(
                         listenable: state,
                         builder: (context, _) {
+                          final sections = <Widget>[
+                            if (_showSection(_SettingsCategory.controls))
+                              _controlsSection(context, state),
+                            if (_showSection(_SettingsCategory.audio))
+                              _audioSection(state),
+                            if (_showSection(_SettingsCategory.video))
+                              _videoSection(state),
+                            if (_showSection(_SettingsCategory.account))
+                              _accountSection(context),
+                          ];
                           return SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                              if (_showSection(_SettingsCategory.controls)) ...[
-                                const _McSectionHeading(
-                                  title: 'CONTROLS',
-                                  subtitle: 'Configure touch input and route guides',
-                                ),
-                                _McSettingRow(
-                                  title: 'LEFT-HANDED CONTROLS',
-                                  subtitle: 'Place the thumbstick on the right',
-                                  trailing: _McBlockyToggle(
-                                    value: state.leftHandedControls,
-                                    onTap: () => state.setLeftHandedControls(
-                                      !state.leftHandedControls,
-                                    ),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                  ),
-                                  child: _TouchControlSizeRow(
-                                    value: state.touchControlScale,
-                                    onChanged: state.setTouchControlScale,
-                                  ),
-                                ),
-                                const Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: Color(0xFF1E2C44),
-                                ),
-                                _McSettingRow(
-                                  title: 'TOUCH INPUT CHECK',
-                                  subtitle: 'Test movement and action buttons',
-                                  trailing: GamePressable(
-                                    onTap: () =>
-                                        showTouchControlTestModal(context),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 7,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF13203A),
-                                        border: Border.all(
-                                          color: const Color(0xFF38BDF8),
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        'TEST TOUCH CONTROLS',
-                                        style: TextStyle(
-                                          fontFamily: 'Silkscreen',
-                                          color: Color(0xFF38BDF8),
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                if (widget.guidedRouteEnabled != null &&
-                                    widget.onGuidedRouteChanged != null)
-                                  _GuidedRouteSetting(
-                                    enabled: widget.guidedRouteEnabled!,
-                                    onChanged: widget.onGuidedRouteChanged!,
-                                  ),
+                                for (var i = 0; i < sections.length; i++) ...[
+                                  if (i > 0) const SizedBox(height: 12),
+                                  sections[i],
+                                ],
                               ],
-                              if (_showSection(_SettingsCategory.audio)) ...[
-                                const SizedBox(height: 14),
-                                const _McSectionHeading(
-                                  title: 'AUDIO',
-                                  subtitle: 'Adjust game volume levels',
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                  ),
-                                  child: _PixelVolumeRow(
-                                    label: 'MASTER VOLUME',
-                                    value: state.masterVolume,
-                                    onChanged: state.setMasterVolume,
-                                  ),
-                                ),
-                                const Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: Color(0xFF1E2C44),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                  ),
-                                  child: _PixelVolumeRow(
-                                    label: 'MUSIC VOLUME',
-                                    value: state.musicVolume,
-                                    onChanged: state.setMusicVolume,
-                                  ),
-                                ),
-                                const Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: Color(0xFF1E2C44),
-                                ),
-                                _McSettingRow(
-                                  title: 'IN-GAME MUSIC',
-                                  subtitle:
-                                      'Music for gameplay and cutscenes',
-                                  trailing: _McBlockyToggle(
-                                    value: state.inGameMusicEnabled,
-                                    onTap: () => state.setInGameMusicEnabled(
-                                      !state.inGameMusicEnabled,
-                                    ),
-                                  ),
-                                ),
-                                const Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: Color(0xFF1E2C44),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                  ),
-                                  child: _PixelVolumeRow(
-                                    label: 'SFX VOLUME',
-                                    value: state.sfxVolume,
-                                    onChanged: state.setSfxVolume,
-                                  ),
-                                ),
-                                const Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: Color(0xFF1E2C44),
-                                ),
-                              ],
-                              if (_showSection(_SettingsCategory.video)) ...[
-                                const SizedBox(height: 14),
-                                const _McSectionHeading(
-                                  title: 'VIDEO',
-                                  subtitle: 'Tune menu motion and shader effects',
-                                ),
-                                _McSettingRow(
-                                  title: 'BACKGROUND MOTION',
-                                  subtitle: 'Animate menu backgrounds',
-                                  trailing: _McBlockyToggle(
-                                    value: state.backgroundMotion,
-                                    onTap: () => state.setBackgroundMotion(
-                                      !state.backgroundMotion,
-                                    ),
-                                  ),
-                                ),
-                                _McSettingRow(
-                                  title: 'SHADERS & BLOOM',
-                                  subtitle: 'Render glow and lighting passes',
-                                  trailing: _McBlockyToggle(
-                                    value: state.highQualityShaders,
-                                    onTap: () => state.setHighQualityShaders(
-                                      !state.highQualityShaders,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              if (_showSection(_SettingsCategory.account)) ...[
-                                const SizedBox(height: 14),
-                                const _McSectionHeading(
-                                  title: 'ACCOUNT',
-                                  subtitle: 'Manage cloud sync and session',
-                                ),
-                                ValueListenableBuilder<PlayerSyncStatus>(
-                                  valueListenable:
-                                      PlayerDatabaseService.instance.syncStatus,
-                                  builder: (context, status, _) {
-                                    final (label, color) = switch (status) {
-                                      PlayerSyncStatus.idle => (
-                                        'WAITING FOR SAVE',
-                                        const Color(0xFF94A3B8),
-                                      ),
-                                      PlayerSyncStatus.syncing => (
-                                        'SYNCING PROGRESS',
-                                        const Color(0xFF38BDF8),
-                                      ),
-                                      PlayerSyncStatus.cloudSynced => (
-                                        'CLOUD SAVE COMPLETE',
-                                        const Color(0xFF22C55E),
-                                      ),
-                                      PlayerSyncStatus.localOnly => (
-                                        'SAVED ON THIS DEVICE',
-                                        const Color(0xFFF3A833),
-                                      ),
-                                      PlayerSyncStatus.error => (
-                                        'SAVE FAILED',
-                                        const Color(0xFFF87171),
-                                      ),
-                                    };
-                                    final canRetry =
-                                        (status == PlayerSyncStatus.localOnly &&
-                                            PlayerDatabaseService
-                                                    .instance
-                                                    .activeUid !=
-                                                null) ||
-                                        status == PlayerSyncStatus.error;
-                                    return _McSettingRow(
-                                      title: 'SAVE STATUS',
-                                      subtitle: label,
-                                      subtitleColor: color,
-                                      trailing: canRetry
-                                          ? GamePressable(
-                                              onTap: () => PlayerDatabaseService
-                                                  .instance
-                                                  .syncCurrentState(),
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 6,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(
-                                                    0xFF13203A,
-                                                  ),
-                                                  border: Border.all(
-                                                    color: const Color(
-                                                      0xFFF3A833,
-                                                    ),
-                                                    width: 1.5,
-                                                  ),
-                                                ),
-                                                child: const Text(
-                                                  'RETRY',
-                                                  style: TextStyle(
-                                                    fontFamily: 'Silkscreen',
-                                                    color: Color(0xFFF3A833),
-                                                    fontSize: 9,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ),
-                                            )
-                                          : const SizedBox.shrink(),
-                                    );
-                                  },
-                                ),
-                                _McSettingRow(
-                                  title: 'BACKUP & RECOVERY',
-                                  subtitle:
-                                      'Export or restore progress as JSON',
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      GamePressable(
-                                        onTap: () async {
-                                          final backup = PlayerDatabaseService
-                                              .instance
-                                              .exportBackupJson();
-                                          await Clipboard.setData(
-                                            ClipboardData(text: backup),
-                                          );
-                                          if (!context.mounted) return;
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            const SnackBar(
-                                              content: Text(
-                                                'Backup JSON copied to clipboard.',
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF13203A),
-                                            border: Border.all(
-                                              color: const Color(0xFF38BDF8),
-                                              width: 1.5,
-                                            ),
-                                          ),
-                                          child: const Text(
-                                            'EXPORT',
-                                            style: TextStyle(
-                                              fontFamily: 'Silkscreen',
-                                              color: Color(0xFF38BDF8),
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      GamePressable(
-                                        onTap: () => showGameDialog<void>(
-                                          context: context,
-                                          builder: (_) =>
-                                              const _BackupRestoreDialog(),
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF1A4D2E),
-                                            border: Border.all(
-                                              color: const Color(0xFF22C55E),
-                                              width: 1.5,
-                                            ),
-                                          ),
-                                          child: const Text(
-                                            'RESTORE',
-                                            style: TextStyle(
-                                              fontFamily: 'Silkscreen',
-                                              color: Colors.white,
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                _McSettingRow(
-                                  title: 'NOTIFICATIONS',
-                                  subtitle:
-                                      'Review classroom, sync, and security alerts',
-                                  trailing: GamePressable(
-                                    onTap: () =>
-                                        showNotificationsModal(context),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF13203A),
-                                        border: Border.all(
-                                          color: const Color(0xFF38BDF8),
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        'OPEN',
-                                        style: TextStyle(
-                                          fontFamily: 'Silkscreen',
-                                          color: Color(0xFF38BDF8),
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                _McSettingRow(
-                                  title: 'SECURITY & PRIVACY',
-                                  subtitle:
-                                      'View audit logs, credentials, and report issues',
-                                  trailing: GamePressable(
-                                    onTap: () => showGameDialog<void>(
-                                      context: context,
-                                      builder: (_) =>
-                                          const _SecurityPrivacyDialog(),
-                                    ),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF13203A),
-                                        border: Border.all(
-                                          color: const Color(0xFFF3A833),
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        'VIEW',
-                                        style: TextStyle(
-                                          fontFamily: 'Silkscreen',
-                                          color: Color(0xFFF3A833),
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                _McSettingRow(
-                                  title: 'TERMS & CONDITIONS',
-                                  subtitle: 'Read app rules and data policy',
-                                  trailing: GamePressable(
-                                    onTap: () =>
-                                        showTermsAndConditionsModal(context),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 7,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF13203A),
-                                        border: Border.all(
-                                          color: const Color(0xFF38BDF8),
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        'READ',
-                                        style: TextStyle(
-                                          fontFamily: 'Silkscreen',
-                                          color: Color(0xFF38BDF8),
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                _McSettingRow(
-                                  title: 'SIGN OUT',
-                                  subtitle: 'Return to the login screen',
-                                  trailing: GamePressable(
-                                    onTap: () async {
-                                      await AuthService.instance.signOut();
-                                      if (!context.mounted) return;
-                                      Navigator.of(
-                                        context,
-                                      ).pushNamedAndRemoveUntil(
-                                        '/login',
-                                        (route) => false,
-                                      );
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 7,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF28121B),
-                                        border: Border.all(
-                                          color: const Color(0xFFF87171),
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        'LOG OUT',
-                                        style: TextStyle(
-                                          fontFamily: 'Silkscreen',
-                                          color: Color(0xFFF87171),
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        );
+                            ),
+                          );
                         },
                       ),
                     ),
@@ -1750,282 +1472,545 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   }
 }
 
-class _McNavGroupHeader extends StatelessWidget {
-  const _McNavGroupHeader({required this.label});
-  final String label;
+class _SettingsHeader extends StatelessWidget {
+  const _SettingsHeader({required this.onClose});
+
+  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
+      constraints: const BoxConstraints(minHeight: 50),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: const BoxDecoration(
+        color: _SettingsColors.panel,
         border: Border(
-          bottom: BorderSide(color: Color(0xFF1E2C44), width: 1),
+          bottom: BorderSide(color: _SettingsColors.rule, width: 2),
         ),
       ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Color(0xFF94A3B8),
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            label: 'Back',
+            excludeSemantics: true,
+            child: GamePressable(
+              onTap: onClose,
+              child: const CustomPaint(
+                painter: PixelChamferPainter(
+                  fillColor: _SettingsColors.navy,
+                  borderColor: _SettingsColors.slate,
+                  notchSize: 2,
+                  borderWidth: 1.5,
+                ),
+                child: SizedBox(
+                  width: 36,
+                  height: 32,
+                  child: Icon(
+                    Icons.chevron_left,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Text(
+              'SETTINGS',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Silkscreen',
+                color: _SettingsColors.gold,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _SettingsChip(label: 'DONE', tone: _ChipTone.primary, onTap: onClose),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsRail extends StatelessWidget {
+  const _SettingsRail({
+    required this.selected,
+    required this.onSelect,
+    required this.iconOnly,
+  });
+
+  final _SettingsCategory selected;
+  final ValueChanged<_SettingsCategory> onSelect;
+  final bool iconOnly;
+
+  Widget _tab(IconData icon, String label, _SettingsCategory category) {
+    return _SettingsNavTab(
+      icon: icon,
+      label: label,
+      selected: selected == category,
+      iconOnly: iconOnly,
+      onTap: () => onSelect(category),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: const PixelChamferPainter(
+        fillColor: _SettingsColors.panel,
+        borderColor: _SettingsColors.slateSoft,
+        notchSize: 3,
+        borderWidth: 2,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(9),
+        child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          children: [
+            _tab(Icons.tune, 'All', _SettingsCategory.all),
+            _SettingsNavGroup(label: 'Controls', iconOnly: iconOnly),
+            _tab(Icons.gamepad_outlined, 'Touch', _SettingsCategory.controls),
+            _SettingsNavGroup(label: 'General', iconOnly: iconOnly),
+            _tab(Icons.volume_up_outlined, 'Audio', _SettingsCategory.audio),
+            _tab(
+              Icons.display_settings_outlined,
+              'Video',
+              _SettingsCategory.video,
+            ),
+            _tab(Icons.person_outline, 'Account', _SettingsCategory.account),
+          ],
         ),
       ),
     );
   }
 }
 
-class _McNavTab extends StatelessWidget {
-  const _McNavTab({
+class _SettingsNavGroup extends StatelessWidget {
+  const _SettingsNavGroup({required this.label, required this.iconOnly});
+
+  final String label;
+  final bool iconOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    if (iconOnly) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Divider(height: 1, thickness: 1, color: _SettingsColors.divider),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontFamily: 'Silkscreen',
+          color: _SettingsColors.mutedDeep,
+          fontSize: 8,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.6,
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsNavTab extends StatelessWidget {
+  const _SettingsNavTab({
     required this.icon,
     required this.label,
     required this.selected,
+    required this.iconOnly,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
+  final bool iconOnly;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GamePressable(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFF16283A) : Colors.transparent,
-          border: Border(
-            left: BorderSide(
-              color: selected ? const Color(0xFF22C55E) : Colors.transparent,
-              width: 4,
-            ),
-            bottom: const BorderSide(color: Color(0xFF1E2C44), width: 1),
+    final Color accent = selected
+        ? _SettingsColors.gold
+        : _SettingsColors.muted;
+    final iconWidget = Icon(icon, size: 16, color: accent);
+
+    final tab = Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: GamePressable(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 120),
+          padding: EdgeInsets.symmetric(
+            horizontal: iconOnly ? 0 : 10,
+            vertical: 9,
           ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected
-                    ? const Color(0xFF1E3A5F)
-                    : const Color(0xFF101A2C),
-                border: Border.all(
-                  color: selected
-                      ? const Color(0xFF38BDF8)
-                      : const Color(0xFF3B4D6B),
-                  width: 1.5,
-                ),
-              ),
-              child: Icon(
-                icon,
-                size: 14,
-                color: selected
-                    ? const Color(0xFF38BDF8)
-                    : const Color(0xFF94A3B8),
-              ),
+          decoration: BoxDecoration(
+            color: selected ? _SettingsColors.navyRaised : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: selected ? _SettingsColors.gold : Colors.transparent,
+              width: 1.5,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: selected ? Colors.white : const Color(0xFFCBD5E1),
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+          child: iconOnly
+              ? Center(child: iconWidget)
+              : Row(
+                  children: [
+                    iconWidget,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: selected
+                              ? Colors.white
+                              : const Color(0xFFCBD5E1),
+                          fontSize: 10,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ),
-          ],
         ),
       ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: iconOnly ? Tooltip(message: label, child: tab) : tab,
     );
   }
 }
 
-class _McSectionHeading extends StatelessWidget {
-  const _McSectionHeading({required this.title, required this.subtitle});
+/// Rounded panel that groups the rows of one settings category.
+class _SettingsSection extends StatelessWidget {
+  const _SettingsSection({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.children,
+  });
+
+  final IconData icon;
   final String title;
   final String subtitle;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.only(bottom: 8),
-      decoration: const BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: Color(0xFF2B3B56), width: 1.5),
-        ),
+    return CustomPaint(
+      painter: const PixelChamferPainter(
+        fillColor: _SettingsColors.panel,
+        borderColor: _SettingsColors.slateSoft,
+        notchSize: 3,
+        borderWidth: 2,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontFamily: 'Silkscreen',
-              color: Color(0xFFF3A833),
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(icon, size: 16, color: _SettingsColors.gold),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: _SettingsColors.gold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          color: _SettingsColors.muted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
-          ),
+          const Divider(height: 2, thickness: 2, color: _SettingsColors.rule),
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              const Divider(
+                height: 1,
+                thickness: 1,
+                indent: 14,
+                endIndent: 14,
+                color: _SettingsColors.divider,
+              ),
+            children[i],
+          ],
         ],
       ),
     );
   }
 }
 
-class _McSettingRow extends StatelessWidget {
-  const _McSettingRow({
+/// Title and subtitle on the left, control on the right. The control moves
+/// below the text when the row is narrower than [stackBelow].
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({
     required this.title,
     required this.subtitle,
     required this.trailing,
-    this.subtitleColor = const Color(0xFF94A3B8),
+    this.subtitleColor = _SettingsColors.muted,
+    this.stackBelow = 0,
   });
 
   final String title;
   final String subtitle;
   final Widget trailing;
   final Color subtitleColor;
+  final double stackBelow;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: Color(0xFF1E2C44), width: 1),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontFamily: 'Silkscreen',
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(color: subtitleColor, fontSize: 11),
-                ),
-              ],
-            ),
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontFamily: 'Silkscreen',
+            color: Colors.white,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
           ),
-          const SizedBox(width: 12),
-          trailing,
-        ],
-      ),
+        ),
+        const SizedBox(height: 3),
+        Text(subtitle, style: TextStyle(color: subtitleColor, fontSize: 11)),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool stacked = constraints.maxWidth < stackBelow;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [text, const SizedBox(height: 8), trailing],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: text),
+                    const SizedBox(width: 12),
+                    trailing,
+                  ],
+                ),
+        );
+      },
     );
   }
 }
 
-class _McBlockyToggle extends StatelessWidget {
-  const _McBlockyToggle({required this.value, required this.onTap});
+class _SettingsToggle extends StatelessWidget {
+  const _SettingsToggle({required this.value, required this.onTap});
 
   final bool value;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GamePressable(
-      onTap: onTap,
-      child: Container(
-        width: 68,
-        height: 28,
-        decoration: BoxDecoration(
-          color: value ? const Color(0xFF1A4D2E) : const Color(0xFF141C2E),
-          border: Border.all(
-            color: value ? const Color(0xFF22C55E) : const Color(0xFF3B4D6B),
-            width: 1.5,
+    final Duration duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 140);
+
+    return Semantics(
+      toggled: value,
+      child: GamePressable(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: duration,
+          width: 72,
+          height: 30,
+          decoration: BoxDecoration(
+            color: value
+                ? _SettingsColors.amberFill
+                : _SettingsColors.panelDeep,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: value ? _SettingsColors.gold : _SettingsColors.slateSoft,
+              width: 2,
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            if (value) ...[
-              const Expanded(
+          child: Stack(
+            children: [
+              Positioned(
+                top: 0,
+                bottom: 0,
+                left: value ? 0 : null,
+                right: value ? null : 0,
+                width: 40,
                 child: Center(
-                  child: Text(
-                    'ON',
-                    style: TextStyle(
-                      fontFamily: 'Silkscreen',
-                      color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      value ? 'ON' : 'OFF',
+                      style: TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: value ? Colors.white : _SettingsColors.muted,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
               ),
-              Container(
-                width: 24,
-                height: 24,
-                margin: const EdgeInsets.all(1),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE2E8F0),
-                  border: Border.all(
-                    color: const Color(0xFF0F172A),
-                    width: 1.5,
-                  ),
-                ),
-              ),
-            ] else ...[
-              Container(
-                width: 24,
-                height: 24,
-                margin: const EdgeInsets.all(1),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF94A3B8),
-                  border: Border.all(
-                    color: const Color(0xFF0F172A),
-                    width: 1.5,
-                  ),
-                ),
-              ),
-              const Expanded(
-                child: Center(
-                  child: Text(
-                    'OFF',
-                    style: TextStyle(
-                      fontFamily: 'Silkscreen',
-                      color: Color(0xFF94A3B8),
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
+              AnimatedAlign(
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  margin: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: value
+                        ? _SettingsColors.gold
+                        : _SettingsColors.mutedDeep,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: _SettingsColors.panel,
+                      width: 1.5,
                     ),
                   ),
                 ),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _GuidedRouteSetting extends StatefulWidget {
-  const _GuidedRouteSetting({
-    required this.enabled,
-    required this.onChanged,
+enum _ChipTone { cyan, gold, danger, primary }
+
+/// Small rounded action button that follows the CyberButton color rules.
+class _SettingsChip extends StatelessWidget {
+  const _SettingsChip({
+    required this.label,
+    required this.onTap,
+    this.tone = _ChipTone.cyan,
   });
+
+  final String label;
+  final VoidCallback? onTap;
+  final _ChipTone tone;
+
+  Color get _accent => switch (tone) {
+    _ChipTone.cyan => _SettingsColors.cyan,
+    _ChipTone.gold || _ChipTone.primary => _SettingsColors.gold,
+    _ChipTone.danger => _SettingsColors.danger,
+  };
+
+  Color get _base => switch (tone) {
+    _ChipTone.primary => _SettingsColors.amberFill,
+    _ChipTone.danger => _SettingsColors.dangerFill,
+    _ => _SettingsColors.navy,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      excludeSemantics: true,
+      child: GamePressable.builder(
+        onTap: onTap,
+        builder: (hovered, pressed) {
+          final Color fill = pressed
+              ? _accent
+              : (hovered
+                    ? Color.alphaBlend(_accent.withValues(alpha: 0.16), _base)
+                    : _base);
+          final Color textColor = pressed
+              ? _SettingsColors.panel
+              : (tone == _ChipTone.primary ? Colors.white : _accent);
+          return CustomPaint(
+            painter: PixelChamferPainter(
+              fillColor: fill,
+              borderColor: _accent,
+              notchSize: 2,
+              borderWidth: 1.5,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 34),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Silkscreen',
+                      color: textColor,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _GuidedRouteSetting extends StatefulWidget {
+  const _GuidedRouteSetting({required this.enabled, required this.onChanged});
 
   final bool enabled;
   final ValueChanged<bool> onChanged;
@@ -2059,10 +2044,302 @@ class _GuidedRouteSettingState extends State<_GuidedRouteSetting> {
 
   @override
   Widget build(BuildContext context) {
-    return _McSettingRow(
+    return _SettingRow(
       title: 'SHOW GUIDED ROUTE',
       subtitle: 'Draw the campus path to your next goal',
-      trailing: _McBlockyToggle(value: _enabled, onTap: _toggle),
+      trailing: _SettingsToggle(value: _enabled, onTap: _toggle),
+    );
+  }
+}
+
+class _TouchSizeRow extends StatelessWidget {
+  const _TouchSizeRow({required this.value, required this.onChanged});
+
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final String percent = '${(value * 100).round()}%';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'TOUCH CONTROL SIZE',
+                  style: TextStyle(
+                    fontFamily: 'Silkscreen',
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                percent,
+                style: const TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: _SettingsColors.gold,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          const Text(
+            'Scale the thumbstick and action buttons',
+            style: TextStyle(color: _SettingsColors.muted, fontSize: 11),
+          ),
+          const SizedBox(height: 4),
+          Semantics(
+            label: 'Touch control size',
+            value: percent,
+            slider: true,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 6,
+                trackShape: const RoundedRectSliderTrackShape(),
+                activeTrackColor: _SettingsColors.cyan,
+                inactiveTrackColor: const Color(0xFF1E293B),
+                activeTickMarkColor: const Color(0xFF0B3A52),
+                inactiveTickMarkColor: _SettingsColors.slateSoft,
+                thumbShape: const _SettingsSliderThumb(),
+                overlayShape: SliderComponentShape.noOverlay,
+                valueIndicatorColor: _SettingsColors.navy,
+                valueIndicatorTextStyle: const TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: _SettingsColors.gold,
+                  fontSize: 10,
+                ),
+              ),
+              child: Slider(
+                value: value,
+                min: 0.8,
+                max: 1.3,
+                divisions: 5,
+                label: percent,
+                onChanged: onChanged,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsSliderThumb extends SliderComponentShape {
+  const _SettingsSliderThumb();
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(18, 24);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final canvas = context.canvas;
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: center, width: 16, height: 22),
+      const Radius.circular(5),
+    );
+    canvas.drawRRect(
+      rrect.shift(const Offset(0, 2)),
+      Paint()
+        ..color = const Color(0x66000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    canvas.drawRRect(rrect, Paint()..color = _SettingsColors.gold);
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = _SettingsColors.panel
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+}
+
+class _VolumeRow extends StatelessWidget {
+  const _VolumeRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  void _setBlocks(int blocks) => onChanged((blocks / 10.0).clamp(0.0, 1.0));
+
+  @override
+  Widget build(BuildContext context) {
+    final int activeBlocks = (value * 10).round().clamp(0, 10);
+    final String percent = '${activeBlocks * 10}%';
+
+    return Semantics(
+      label: label,
+      value: percent,
+      increasedValue: '${(activeBlocks + 1).clamp(0, 10) * 10}%',
+      decreasedValue: '${(activeBlocks - 1).clamp(0, 10) * 10}%',
+      onIncrease: () => _setBlocks(activeBlocks + 1),
+      onDecrease: () => _setBlocks(activeBlocks - 1),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontFamily: 'Silkscreen',
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  percent,
+                  style: const TextStyle(
+                    fontFamily: 'Silkscreen',
+                    color: _SettingsColors.gold,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final bool compact = constraints.maxWidth < 190;
+                final double gap = compact ? 2 : 4;
+                return Row(
+                  children: [
+                    if (!compact) ...[
+                      _SettingsStepButton(
+                        symbol: '-',
+                        semanticLabel: 'Lower $label',
+                        onTap: () => _setBlocks(activeBlocks - 1),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Row(
+                        children: List.generate(10, (index) {
+                          final bool filled = index < activeBlocks;
+                          return Expanded(
+                            child: GamePressable(
+                              onTap: () => _setBlocks(index + 1),
+                              child: Container(
+                                height: 20,
+                                margin: EdgeInsets.only(
+                                  right: index < 9 ? gap : 0,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: filled
+                                      ? _SettingsColors.cyan
+                                      : _SettingsColors.panelDeep,
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                    color: filled
+                                        ? _SettingsColors.cyanSoft
+                                        : _SettingsColors.slateSoft,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    if (!compact) ...[
+                      const SizedBox(width: 8),
+                      _SettingsStepButton(
+                        symbol: '+',
+                        semanticLabel: 'Raise $label',
+                        onTap: () => _setBlocks(activeBlocks + 1),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsStepButton extends StatelessWidget {
+  const _SettingsStepButton({
+    required this.symbol,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+
+  final String symbol;
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: GamePressable(
+        onTap: onTap,
+        child: CustomPaint(
+          painter: const PixelChamferPainter(
+            fillColor: _SettingsColors.navy,
+            borderColor: _SettingsColors.slate,
+            notchSize: 2,
+            borderWidth: 1.5,
+          ),
+          child: SizedBox(
+            width: 30,
+            height: 28,
+            child: Center(
+              child: Text(
+                symbol,
+                style: const TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -2162,228 +2439,6 @@ class _TouchControlTestDialogState extends State<_TouchControlTestDialog> {
   );
 }
 
-class _TouchControlSizeRow extends StatelessWidget {
-  const _TouchControlSizeRow({required this.value, required this.onChanged});
-
-  final double value;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'TOUCH CONTROL SIZE',
-              style: TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Text(
-              '${(value * 100).round()}%',
-              style: const TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Color(0xFFF3A833),
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 2),
-        const Text(
-          'Scale the thumbstick and action buttons',
-          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
-        ),
-        const SizedBox(height: 4),
-        Semantics(
-          label: 'Touch control size',
-          value: '${(value * 100).round()}%',
-          slider: true,
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 6,
-              trackShape: const RectangularSliderTrackShape(),
-              activeTrackColor: const Color(0xFF38BDF8),
-              inactiveTrackColor: const Color(0xFF1E293B),
-              thumbShape: const _McSquareSliderThumb(),
-              overlayShape: SliderComponentShape.noOverlay,
-            ),
-            child: Slider(
-              value: value,
-              min: 0.8,
-              max: 1.3,
-              divisions: 5,
-              label: '${(value * 100).round()}%',
-              onChanged: onChanged,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _McSquareSliderThumb extends SliderComponentShape {
-  const _McSquareSliderThumb();
-
-  @override
-  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(18, 22);
-
-  @override
-  void paint(
-    PaintingContext context,
-    Offset center, {
-    required Animation<double> activationAnimation,
-    required Animation<double> enableAnimation,
-    required bool isDiscrete,
-    required TextPainter labelPainter,
-    required RenderBox parentBox,
-    required SliderThemeData sliderTheme,
-    required TextDirection textDirection,
-    required double value,
-    required double textScaleFactor,
-    required Size sizeWithOverflow,
-  }) {
-    final canvas = context.canvas;
-    final rect = Rect.fromCenter(center: center, width: 16, height: 22);
-    canvas.drawRect(rect, Paint()..color = const Color(0xFFE2E8F0));
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..color = const Color(0xFF0F172A)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-  }
-}
-
-class _PixelVolumeRow extends StatelessWidget {
-  const _PixelVolumeRow({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final double value;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final int activeBlocks = (value * 10).round().clamp(0, 10);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Text(
-              '${activeBlocks * 10}%',
-              style: const TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Color(0xFFF3A833),
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            _StepSquareButton(
-              symbol: '-',
-              onTap: () => onChanged((activeBlocks - 1) / 10.0),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Row(
-                children: List.generate(10, (index) {
-                  final bool filled = index < activeBlocks;
-                  return Expanded(
-                    child: GamePressable(
-                      onTap: () => onChanged((index + 1) / 10.0),
-                      child: Container(
-                        height: 18,
-                        margin: EdgeInsets.only(right: index < 9 ? 4 : 0),
-                        decoration: BoxDecoration(
-                          color: filled
-                              ? const Color(0xFF38E8FF)
-                              : const Color(0xFF141C2E),
-                          border: Border.all(
-                            color: filled
-                                ? const Color(0xFF38E8FF)
-                                : const Color(0xFF546082),
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ),
-            const SizedBox(width: 8),
-            _StepSquareButton(
-              symbol: '+',
-              onTap: () => onChanged((activeBlocks + 1) / 10.0),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _StepSquareButton extends StatelessWidget {
-  const _StepSquareButton({required this.symbol, required this.onTap});
-
-  final String symbol;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GamePressable(
-      onTap: onTap,
-      child: Container(
-        width: 28,
-        height: 26,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: const Color(0xFF141C2E),
-          border: Border.all(color: const Color(0xFF546082), width: 1.5),
-        ),
-        child: Text(
-          symbol,
-          style: const TextStyle(
-            fontFamily: 'Silkscreen',
-            color: Colors.white,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _NotificationsDialog extends StatelessWidget {
   const _NotificationsDialog();
 
@@ -2419,21 +2474,26 @@ class _NotificationsDialog extends StatelessWidget {
                       fontSize: 10,
                     ),
                   ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      TextButton(
-                        onPressed: service.unreadNotificationCount == 0
-                            ? null
-                            : service.markAllNotificationsRead,
-                        child: const Text('MARK ALL READ'),
-                      ),
-                      TextButton(
-                        onPressed:
-                            items.isEmpty ? null : service.clearNotifications,
-                        child: const Text('CLEAR'),
-                      ),
-                    ],
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: service.unreadNotificationCount == 0
+                              ? null
+                              : service.markAllNotificationsRead,
+                          child: const Text('MARK ALL READ'),
+                        ),
+                        TextButton(
+                          onPressed: items.isEmpty
+                              ? null
+                              : service.clearNotifications,
+                          child: const Text('CLEAR'),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -2448,10 +2508,8 @@ class _NotificationsDialog extends StatelessWidget {
                       )
                     : ListView.separated(
                         itemCount: items.length,
-                        separatorBuilder: (_, _) => const Divider(
-                          height: 1,
-                          color: Color(0xFF1E2C44),
-                        ),
+                        separatorBuilder: (_, _) =>
+                            const Divider(height: 1, color: Color(0xFF1E2C44)),
                         itemBuilder: (context, index) {
                           final item = items[index];
                           final accent = switch (item.category) {
@@ -2617,23 +2675,27 @@ class _BackupRestoreDialogState extends State<_BackupRestoreDialog> {
           ],
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              CyberButton(
-                label: 'EXPORT JSON',
-                width: 155,
-                height: 36,
-                variant: PixelButtonVariant.secondary,
-                showChevron: false,
-                onTap: _busy ? null : _export,
+              Expanded(
+                child: CyberButton(
+                  label: 'EXPORT JSON',
+                  width: double.infinity,
+                  height: 36,
+                  variant: PixelButtonVariant.secondary,
+                  showChevron: false,
+                  onTap: _busy ? null : _export,
+                ),
               ),
-              CyberButton(
-                label: _busy ? 'RESTORING...' : 'RESTORE',
-                width: 155,
-                height: 36,
-                variant: PixelButtonVariant.primary,
-                showChevron: false,
-                onTap: _busy ? null : _restore,
+              const SizedBox(width: 8),
+              Expanded(
+                child: CyberButton(
+                  label: _busy ? 'RESTORING...' : 'RESTORE',
+                  width: double.infinity,
+                  height: 36,
+                  variant: PixelButtonVariant.primary,
+                  showChevron: false,
+                  onTap: _busy ? null : _restore,
+                ),
               ),
             ],
           ),
