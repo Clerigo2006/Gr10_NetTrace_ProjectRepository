@@ -6,16 +6,16 @@ import 'package:nettrace_development/widget/game_pressable.dart';
 class HudPalette {
   const HudPalette._();
 
-  static const Color bgDark = Color(0xEB1B2140);
-  static const Color bgCard = Color(0xF01B2140);
+  static const Color bgDark = Color(0xEB1C1F22);
+  static const Color bgCard = Color(0xF01C1F22);
   static const Color bgSlot = NetColors.slot;
-  static const Color bgSlotMuted = Color(0xFF141932);
+  static const Color bgSlotMuted = Color(0xFF17191C);
   static const Color borderSlate = NetColors.frame;
-  static const Color borderDim = Color(0xFF3D3A6B);
+  static const Color borderDim = Color(0xFF3A3F45);
   static const Color cyan = NetColors.cyan;
   static const Color amber = NetColors.amber;
   static const Color green = NetColors.linkUp;
-  static const Color blue = Color(0xFF60A5FA);
+  static const Color blue = NetColors.amber;
   static const Color textPrimary = NetColors.text;
   static const Color textMuted = NetColors.muted;
 }
@@ -66,15 +66,15 @@ class CampaignInstructionText extends StatelessWidget {
   }
 }
 
-/// Notched pixel panel with a hard drop shadow and optional accent bar.
+/// Square-edged hardware panel with a hard shadow and optional status LEDs.
 class PixelHudPanel extends StatelessWidget {
   const PixelHudPanel({
     super.key,
     required this.child,
     this.fillColor = HudPalette.bgDark,
     this.borderColor = HudPalette.borderSlate,
-    this.notchSize = 3,
-    this.borderWidth = 2,
+    this.notchSize = 2,
+    this.borderWidth = 1,
     this.accentColor,
     this.glowColor,
     this.padding = EdgeInsets.zero,
@@ -116,7 +116,7 @@ class _PixelPanelPainter extends CustomPainter {
       ..isAntiAlias = false;
 
     canvas.drawPath(
-      outline.shift(const Offset(3, 3)),
+      outline.shift(const Offset(2, 2)),
       Paint()..color = const Color(0x80000000),
     );
     if (panel.glowColor != null) {
@@ -124,15 +124,22 @@ class _PixelPanelPainter extends CustomPainter {
         shape.getOuterPath(rect.inflate(2)),
         stroke
           ..color = panel.glowColor!
-          ..strokeWidth = 3,
+          ..strokeWidth = 2,
       );
     }
     canvas.drawPath(outline, Paint()..color = panel.fillColor);
 
-    // Top highlight, like a lit bezel.
+    canvas.drawPath(
+      outline,
+      stroke
+        ..color = panel.borderColor
+        ..strokeWidth = bw,
+    );
+
+    // Lighter top edge, like a metal faceplate.
     canvas.drawRect(
-      Rect.fromLTWH(panel.notchSize + bw, bw, size.width - (panel.notchSize + bw) * 2, 2),
-      Paint()..color = const Color(0x26FFFFFF),
+      Rect.fromLTWH(panel.notchSize, 0, size.width - panel.notchSize * 2, 1),
+      Paint()..color = const Color(0x40FFFFFF),
     );
 
     // Accent shown as a column of port LEDs.
@@ -142,13 +149,6 @@ class _PixelPanelPainter extends CustomPainter {
         canvas.drawRect(Rect.fromLTWH(bw + 3, y, 4, 4), led);
       }
     }
-
-    canvas.drawPath(
-      outline,
-      stroke
-        ..color = panel.borderColor
-        ..strokeWidth = bw,
-    );
   }
 
   @override
@@ -267,7 +267,7 @@ class PixelIconSquareButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.onTap,
-    this.iconColor = HudPalette.cyan,
+    this.iconColor = HudPalette.textPrimary,
     this.active = false,
     this.badge,
     this.tooltip,
@@ -289,8 +289,7 @@ class PixelIconSquareButton extends StatelessWidget {
         children: [
           PixelHudPanel(
             fillColor: active ? HudPalette.bgSlot : HudPalette.bgDark,
-            borderColor: active ? HudPalette.cyan : HudPalette.borderSlate,
-            glowColor: active ? const Color(0x554FD8F5) : null,
+            borderColor: active ? HudPalette.amber : HudPalette.borderSlate,
             child: SizedBox(
               width: 38,
               height: 38,
@@ -307,9 +306,7 @@ class PixelIconSquareButton extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(
                   color: NetColors.night,
-                  border: Border.all(
-                    color: active ? HudPalette.cyan : HudPalette.amber,
-                  ),
+                  border: Border.all(color: HudPalette.amber),
                 ),
                 child: Text(
                   badge!,
