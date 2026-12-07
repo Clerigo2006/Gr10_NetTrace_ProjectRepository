@@ -16,6 +16,7 @@ import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/services/offline_guard_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
+import 'package:nettrace_development/theme/nettrace_theme.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 
 Future<void> main() async {
@@ -34,7 +35,7 @@ Future<void> main() async {
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      systemNavigationBarColor: Color(0xFF070D18),
+      systemNavigationBarColor: NetColors.night,
       statusBarIconBrightness: Brightness.light,
       systemNavigationBarIconBrightness: Brightness.light,
     ),
@@ -100,10 +101,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       scaffoldMessengerKey: MyApp.scaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
       title: 'NetTrace',
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: Colors.black,
-        pageTransitionsTheme: PageTransitionsTheme(
+      theme: netTraceTheme(
+        transitions: PageTransitionsTheme(
           builders: {
             for (final platform in TargetPlatform.values)
               platform: reduceMotion
@@ -111,30 +110,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   : switch (platform) {
                       TargetPlatform.android =>
                         const PredictiveBackPageTransitionsBuilder(
-                          fallbackColor: Color(0xFF070D18),
+                          fallbackColor: NetColors.night,
                         ),
                       TargetPlatform.iOS || TargetPlatform.macOS =>
                         const CupertinoPageTransitionsBuilder(),
                       _ => const GamePageTransitions(),
                     },
           },
-        ),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFFF3A833),
-          secondary: Color(0xFF5C6BC0),
-          surface: Color(0xFF141C2E),
-        ),
-        snackBarTheme: const SnackBarThemeData(
-          backgroundColor: Color(0xFF141C2E),
-          contentTextStyle: TextStyle(
-            fontFamily: 'Silkscreen',
-            color: Colors.white,
-            fontSize: 11,
-          ),
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: Color(0xFF546082), width: 2),
-          ),
-          behavior: SnackBarBehavior.floating,
         ),
       ),
       initialRoute: '/',
