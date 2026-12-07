@@ -1,19 +1,36 @@
 import 'package:flutter/material.dart';
 
-/// Hardware faceplate palette: graphite, steel and one amber accent.
+/// Colors copied from the Settings screen.
 class NetColors {
   const NetColors._();
 
-  static const night = Color(0xFF121416);
-  static const panel = Color(0xFF1C1F22);
-  static const slot = Color(0xFF262A2E);
-  static const frame = Color(0xFF5B6168);
-  static const cyan = Color(0xFFE3A64A); // Active state uses the accent.
-  static const amber = Color(0xFFE3A64A);
-  static const linkUp = Color(0xFF5FD07A);
-  static const fault = Color(0xFFE5716B);
-  static const text = Color(0xFFE8E6DC);
-  static const muted = Color(0xFFA3A8AD);
+  static const night = Color(0xFF070D18);
+  static const panel = Color(0xFF101726);
+  static const slot = Color(0xFF141C2E);
+  static const frame = Color(0xFF546082);
+  static const cyan = Color(0xFF38BDF8);
+  static const amber = Color(0xFFF3A833);
+  static const linkUp = Color(0xFF22C55E);
+  static const fault = Color(0xFFF87171);
+  static const text = Color(0xFFFFFFFF);
+  static const muted = Color(0xFF94A3B8);
+}
+
+/// Square HUD panel with a thin border and a lighter top edge.
+BoxDecoration hudDecoration({
+  Color fill = NetColors.panel,
+  Color border = NetColors.frame,
+}) {
+  final side = BorderSide(color: border);
+  return BoxDecoration(
+    color: fill,
+    border: Border(
+      top: BorderSide(color: Color.lerp(border, Colors.white, 0.3)!),
+      left: side,
+      right: side,
+      bottom: side,
+    ),
+  );
 }
 
 /// Square-edged frame with small notched corners.
@@ -80,7 +97,7 @@ ThemeData netTraceTheme({required PageTransitionsTheme transitions}) {
     pageTransitionsTheme: transitions,
     colorScheme: const ColorScheme.dark(
       primary: NetColors.amber,
-      secondary: NetColors.amber,
+      secondary: NetColors.cyan,
       surface: NetColors.panel,
       error: NetColors.fault,
     ),
