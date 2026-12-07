@@ -1,26 +1,26 @@
 import 'package:flutter/material.dart';
 
-/// NetTrace palette, drawn from the logo and wordmark.
+/// Hardware faceplate palette: graphite, steel and one amber accent.
 class NetColors {
   const NetColors._();
 
-  static const night = Color(0xFF070D18);
-  static const panel = Color(0xFF1B2140);
-  static const slot = Color(0xFF252C52);
-  static const frame = Color(0xFF7C74C9);
-  static const cyan = Color(0xFF4FD8F5);
-  static const amber = Color(0xFFFFB02E);
-  static const linkUp = Color(0xFF4ADE80);
-  static const fault = Color(0xFFF87171);
-  static const text = Color(0xFFF8FAFC);
-  static const muted = Color(0xFFA5ADCB);
+  static const night = Color(0xFF121416);
+  static const panel = Color(0xFF1C1F22);
+  static const slot = Color(0xFF262A2E);
+  static const frame = Color(0xFF5B6168);
+  static const cyan = Color(0xFFE3A64A); // Active state uses the accent.
+  static const amber = Color(0xFFE3A64A);
+  static const linkUp = Color(0xFF5FD07A);
+  static const fault = Color(0xFFE5716B);
+  static const text = Color(0xFFE8E6DC);
+  static const muted = Color(0xFFA3A8AD);
 }
 
-/// Hard-edged frame with notched corners.
+/// Square-edged frame with small notched corners.
 class PixelBorder extends OutlinedBorder {
   const PixelBorder({
-    super.side = const BorderSide(color: NetColors.frame, width: 2),
-    this.notch = 4,
+    super.side = const BorderSide(color: NetColors.frame),
+    this.notch = 2,
   });
 
   final double notch;
@@ -31,16 +31,12 @@ class PixelBorder extends OutlinedBorder {
       ..addPolygon([
         Offset(r.left + n, r.top),
         Offset(r.right - n, r.top),
-        Offset(r.right - n, r.top + n),
         Offset(r.right, r.top + n),
         Offset(r.right, r.bottom - n),
-        Offset(r.right - n, r.bottom - n),
         Offset(r.right - n, r.bottom),
         Offset(r.left + n, r.bottom),
-        Offset(r.left + n, r.bottom - n),
         Offset(r.left, r.bottom - n),
         Offset(r.left, r.top + n),
-        Offset(r.left + n, r.top + n),
       ], true);
   }
 
@@ -75,7 +71,7 @@ ThemeData netTraceTheme({required PageTransitionsTheme transitions}) {
   );
   OutlineInputBorder field(Color color) => OutlineInputBorder(
         borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: color, width: 2),
+        borderSide: BorderSide(color: color),
       );
 
   return ThemeData(
@@ -84,13 +80,13 @@ ThemeData netTraceTheme({required PageTransitionsTheme transitions}) {
     pageTransitionsTheme: transitions,
     colorScheme: const ColorScheme.dark(
       primary: NetColors.amber,
-      secondary: NetColors.cyan,
+      secondary: NetColors.amber,
       surface: NetColors.panel,
       error: NetColors.fault,
     ),
     dialogTheme: const DialogThemeData(
       backgroundColor: NetColors.panel,
-      shape: PixelBorder(notch: 6),
+      shape: PixelBorder(),
     ),
     filledButtonTheme: const FilledButtonThemeData(style: button),
     elevatedButtonTheme: const ElevatedButtonThemeData(style: button),
@@ -100,7 +96,7 @@ ThemeData netTraceTheme({required PageTransitionsTheme transitions}) {
       filled: true,
       fillColor: NetColors.slot,
       enabledBorder: field(NetColors.frame),
-      focusedBorder: field(NetColors.cyan),
+      focusedBorder: field(NetColors.amber),
     ),
     tooltipTheme: const TooltipThemeData(
       decoration: ShapeDecoration(color: NetColors.slot, shape: PixelBorder()),
