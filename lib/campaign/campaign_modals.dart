@@ -1051,25 +1051,7 @@ class _FieldGuideDialog extends StatefulWidget {
 
 class _FieldGuideDialogState extends State<_FieldGuideDialog> {
   _GuideTab _activeTab = _GuideTab.checklist;
-  int _hintTier = 0; // 0=OFF, 1=Concept, 2=Target, 3=CLI syntax
   String? _actionFeedback;
-
-  void _cycleHintTier() {
-    setState(() => _hintTier = (_hintTier + 1) % 4);
-  }
-
-  String get _hintLabel {
-    switch (_hintTier) {
-      case 1:
-        return 'PING HINT: CONCEPT (1/3)';
-      case 2:
-        return 'PING HINT: TARGET (2/3)';
-      case 3:
-        return 'PING HINT: CLI (3/3)';
-      default:
-        return 'ASK PING (HINTS)';
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1386,40 +1368,10 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                GamePressable(
-                  onTap: _cycleHintTier,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset(
-                        'assets/images/portraits/ping.png',
-                        width: 20,
-                        height: 20,
-                        filterQuality: FilterQuality.none,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        _hintLabel,
-                        style: const TextStyle(
-                          fontFamily: 'Silkscreen',
-                          color: Color(0xFF38E8FF),
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 6),
             ...steps.map((s) {
-              final String? shownHint = switch (_hintTier) {
-                1 => s.conceptHint ?? s.targetHint ?? s.cliHint,
-                2 => s.targetHint ?? s.cliHint ?? s.conceptHint,
-                3 => s.cliHint ?? s.targetHint ?? s.conceptHint,
-                _ => null,
-              };
               return Container(
                 margin: const EdgeInsets.only(bottom: 5),
                 padding: const EdgeInsets.all(8),
@@ -1462,18 +1414,6 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                         ),
                       ],
                     ),
-                    if (shownHint != null) ...[
-                      const SizedBox(height: 4),
-                      CampaignInstructionText(
-                        'Hint (Tier $_hintTier): $shownHint',
-                        targets: targets,
-                        style: TextStyle(
-                          fontFamily: _hintTier == 3 ? 'monospace' : null,
-                          color: const Color(0xFFF3A833),
-                          fontSize: 10.5,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               );
@@ -2553,32 +2493,17 @@ class _SaveSlotsDialog extends StatelessWidget {
   final bool isSaveMode;
   final OroquietaCampaignController? activeController;
 
-  Future<bool> _confirmSlotChange(BuildContext context, int slotId) async {
+  Future<bool> _confirmSlotChange(BuildContext context, int slotId) {
     final action = isSaveMode ? 'Replace' : 'Delete';
     final label = slotId == CampaignSaveSlot.autoSaveSlotId
         ? 'Auto Save (Slot 1)'
         : 'Slot $slotId';
-    return await showGameDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: Text('$action save in $label?'),
-            actions: [
-              GamePressFeedback(
-                child: TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('Cancel'),
-                ),
-              ),
-              GamePressFeedback(
-                child: FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: Text(action),
-                ),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    return showGameConfirmDialog(
+      context: context,
+      title: '$action save in $label?',
+      confirmLabel: action,
+      destructive: !isSaveMode,
+    );
   }
 
   @override

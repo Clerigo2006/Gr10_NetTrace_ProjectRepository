@@ -252,7 +252,7 @@ class _MainMenuState extends State<MainMenu> {
                       ),
                     ),
 
-                    // ── Right Edge Rail: Nickname Chip + Vertical Icon Column + Version ──
+                    // ── Right Edge Rail: Nickname Chip + Vertical Icon Column ──
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -270,16 +270,21 @@ class _MainMenuState extends State<MainMenu> {
                                 ),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
+                                    horizontal: 12,
+                                    vertical: 14,
                                   ),
-                                  child: Text(
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(maxWidth: screenWidth * 0.2),
+                                    child: Text(
                                     state.nickname.toUpperCase(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontFamily: 'Silkscreen',
                                       color: Color(0xFFF3A833),
-                                      fontSize: 10,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w700,
+                                    ),
                                     ),
                                   ),
                                 ),
@@ -299,7 +304,7 @@ class _MainMenuState extends State<MainMenu> {
                                     borderWidth: 2,
                                   ),
                                   child: const Padding(
-                                    padding: EdgeInsets.all(6),
+                                    padding: EdgeInsets.all(13),
                                     child: Icon(
                                       Icons.notifications_outlined,
                                       color: Colors.white,
@@ -369,30 +374,6 @@ class _MainMenuState extends State<MainMenu> {
 
                         const SizedBox(height: 8),
 
-                        const CustomPaint(
-                          painter: PixelChamferPainter(
-                            fillColor: Color(0xD90B1220),
-                            borderColor: Color(0xFF3B4D6B),
-                            notchSize: 2,
-                            borderWidth: 1.3,
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            child: Text(
-                              'V.0.0.1',
-                              style: TextStyle(
-                                fontFamily: 'Silkscreen',
-                                color: Colors.white70,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.0,
-                              ),
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                   ],

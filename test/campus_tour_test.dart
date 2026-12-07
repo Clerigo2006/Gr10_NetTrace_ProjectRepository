@@ -81,6 +81,19 @@ void main() {
     });
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text(CampusTourStop.ping.prompt), findsOneWidget);
+    for (final size in [const Size(806, 360), const Size(568, 320)]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      final objective = tester.getRect(find.byKey(const Key('hud_objective_pill')));
+      for (final key in ['hud_field_guide_btn', 'hud_kit_toggle', 'hud_notes_btn', 'hud_menu_btn']) {
+        final target = tester.getRect(find.byKey(Key(key)));
+        expect(target.width, greaterThanOrEqualTo(48 - 1e-6));
+        expect(target.height, greaterThanOrEqualTo(48 - 1e-6));
+        expect(target.overlaps(objective), isFalse);
+      }
+    }
+    tester.view.physicalSize = const Size(806, 360);
+    await tester.pump();
     final map = game.world.children.whereType<IsoMapComponent>().single;
     final ping = map.npcSpawns.singleWhere((npc) => npc.spriteId == 'ping');
     final trail = map.children.whereType<CampusTourTrail>().single;

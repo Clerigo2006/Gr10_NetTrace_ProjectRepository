@@ -48,6 +48,8 @@ enum GameMusicScene {
 
   final String assetPath;
 
+  bool get isInGameScene => this != menu;
+
   static GameMusicScene forCutscene(String id) => switch (id) {
     'opening' => openingCutscene,
     'act1_clear' => act1Cutscene,
@@ -138,7 +140,7 @@ class GameAudioService with WidgetsBindingObserver {
   bool _busRideAmbienceActive = false;
   GameMusicScene _musicScene = GameMusicScene.menu;
   GameMusicScene? _activeMusicScene;
-  (bool, double, double, GameMusicScene, bool)? _musicRequest;
+  (bool, double, double, GameMusicScene, bool, bool)? _musicRequest;
   Future<void> _musicUpdate = Future.value();
 
   GameMusicScene get musicScene => _musicScene;
@@ -168,17 +170,24 @@ class GameAudioService with WidgetsBindingObserver {
     final effectsVolume = effectiveUiVolume;
     final scene = _musicScene;
     final busRideActive = _busRideAmbienceActive;
-    final request = (_foreground, volume, effectsVolume, scene, busRideActive);
+    final inGameMusicEnabled = settings.inGameMusicEnabled;
+    final request = (
+      _foreground,
+      volume,
+      effectsVolume,
+      scene,
+      busRideActive,
+      inGameMusicEnabled,
+    );
     if (request == _musicRequest) return;
     _musicRequest = request;
     _musicUpdate = _musicUpdate
         .then((_) async {
           if (request != _musicRequest) return;
-          if (!_foreground || volume == 0) {
+          if (!_foreground ||
+              volume == 0 ||
+              (scene.isInGameScene && !inGameMusicEnabled)) {
             if (_music?.state == PlayerState.playing) await _music!.pause();
-            if (_ambience?.state == PlayerState.playing) {
-              await _ambience!.pause();
-            }
           } else {
             final player = _music ??= AudioPlayer();
             if (_activeMusicScene != scene || player.source == null) {
@@ -193,8 +202,12 @@ class GameAudioService with WidgetsBindingObserver {
               await player.setVolume(volume);
               if (player.state != PlayerState.playing) await player.resume();
             }
-            await _syncCampusTraffic(scene, volume);
           }
+          await _syncCampusTraffic(
+            scene,
+            foreground: _foreground,
+            volume: effectsVolume,
+          );
           await _syncBusRideAmbience(
             active: busRideActive,
             foreground: _foreground,
@@ -213,10 +226,10 @@ class GameAudioService with WidgetsBindingObserver {
 
   Future<void> _syncCampusTraffic(
     GameMusicScene scene,
-    double musicVolume,
+    {required bool foreground, required double volume}
   ) async {
     final player = _ambience;
-    if (scene != GameMusicScene.campus) {
+    if (scene != GameMusicScene.campus || !foreground || volume == 0) {
       if (player?.state == PlayerState.playing) await player!.pause();
       return;
     }
@@ -226,12 +239,12 @@ class GameAudioService with WidgetsBindingObserver {
       await ambience.setReleaseMode(ReleaseMode.loop);
       await ambience.play(
         AssetSource('audio/ambience/campus_traffic.wav'),
-        volume: musicVolume * 0.18,
+        volume: volume * 0.18,
         ctx: _ambienceContext,
       );
       _trafficAmbienceLoaded = true;
     } else {
-      await ambience.setVolume(musicVolume * 0.18);
+      await ambience.setVolume(volume * 0.18);
       if (ambience.state != PlayerState.playing) await ambience.resume();
     }
   }

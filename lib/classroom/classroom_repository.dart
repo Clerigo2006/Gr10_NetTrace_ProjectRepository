@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 
 class Classroom {
@@ -148,6 +149,7 @@ abstract class ClassroomRepository {
   Future<void> acceptTask(String code, String taskId);
   Future<void> submitTask(String code, String taskId, List<int> answers);
   Future<TaskResults> results(String code, String taskId);
+  Future<List<AuditLogEntry>> auditLogs(String code);
 }
 
 class FirestoreClassroomRepository implements ClassroomRepository {
@@ -253,12 +255,36 @@ class FirestoreClassroomRepository implements ClassroomRepository {
         .toList(growable: false);
   }
 
+  Future<void> _recordClassroomAudit(
+    String code, {
+    required String action,
+    required String details,
+  }) async {
+    try {
+      await _class(code).collection('auditLogs').add({
+        'action': action,
+        'actor': _uid,
+        'target': code,
+        'details': details.length > 300 ? details.substring(0, 300) : details,
+        'timestampMs': DateTime.now().millisecondsSinceEpoch,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // Non-fatal if audit rules or offline cache reject secondary log writes.
+    }
+  }
+
   @override
   Future<void> removeMember(String code, String uid) async {
     if (uid == _uid) {
       throw StateError('Use Leave classroom to remove your own access.');
     }
     await _class(code).collection('members').doc(uid).delete();
+    await _recordClassroomAudit(
+      code,
+      action: 'member_remove',
+      details: 'Removed student $uid from classroom',
+    );
   }
 
   @override
@@ -302,6 +328,11 @@ class FirestoreClassroomRepository implements ClassroomRepository {
         'answers': answerKey,
       });
     });
+    await _recordClassroomAudit(
+      code,
+      action: 'task_create',
+      details: 'Published task "${task.title}"',
+    );
   }
 
   @override
@@ -335,6 +366,11 @@ class FirestoreClassroomRepository implements ClassroomRepository {
         'answers': answerKey,
       });
     });
+    await _recordClassroomAudit(
+      code,
+      action: 'task_update',
+      details: 'Updated task "${task.title}"',
+    );
   }
 
   @override
@@ -349,6 +385,11 @@ class FirestoreClassroomRepository implements ClassroomRepository {
     batch.delete(room.collection('answerKeys').doc(taskId));
     batch.delete(taskRef);
     await batch.commit();
+    await _recordClassroomAudit(
+      code,
+      action: 'task_delete',
+      details: 'Deleted task $taskId',
+    );
   }
 
   @override
@@ -404,5 +445,22 @@ class FirestoreClassroomRepository implements ClassroomRepository {
       List<int>.from(records.$1.data()!['answers'] as List),
       records.$2.docs.map(TaskAttempt.fromDoc).toList(growable: false),
     );
+  }
+
+  @override
+  Future<List<AuditLogEntry>> auditLogs(String code) async {
+    final docs = await _class(code)
+        .collection('auditLogs')
+        .orderBy('timestampMs', descending: true)
+        .limit(50)
+        .get(_server);
+    return docs.docs
+        .map(
+          (doc) => AuditLogEntry.fromJson({
+            'id': doc.id,
+            ...doc.data(),
+          }),
+        )
+        .toList(growable: false);
   }
 }

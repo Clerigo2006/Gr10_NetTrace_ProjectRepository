@@ -182,4 +182,51 @@ void main() {
     await tester.pump();
     expect(find.text('SERVER DHCP DAEMON'), findsOneWidget);
   });
+
+  test('SandboxTopology toJson and loadFromJson round-trips custom devices, IPs, and links', () {
+    final topo = SandboxTopology();
+    addTearDown(topo.dispose);
+
+    final initialDeviceCount = topo.devices.length;
+    final initialLinkCount = topo.links.length;
+
+    final customPc = topo.addDevice(DeviceType.pc, const Offset(420, 310));
+    customPc.primaryNic!
+      ..ipAddress = '192.168.50.10'
+      ..subnetMask = '255.255.255.0';
+    customPc.defaultGateway = '192.168.50.1';
+
+    final customSwitch = topo.addDevice(DeviceType.switch2960, const Offset(280, 310));
+    topo.connectDevices(
+      deviceAId: customPc.id,
+      deviceBId: customSwitch.id,
+      requestedCable: CableType.auto,
+      instantConverge: true,
+    );
+
+    final snapshot = topo.toJson();
+
+    final restored = SandboxTopology();
+    addTearDown(restored.dispose);
+    restored.loadFromJson(snapshot);
+
+    expect(restored.devices.length, initialDeviceCount + 2);
+    expect(restored.links.length, initialLinkCount + 1);
+
+    final restoredPc = restored.devices.firstWhere((d) => d.id == customPc.id);
+    expect(restoredPc.hostname, customPc.hostname);
+    expect(restoredPc.position, const Offset(420, 310));
+    expect(restoredPc.primaryNic?.ipAddress, '192.168.50.10');
+    expect(restoredPc.primaryNic?.subnetMask, '255.255.255.0');
+    expect(restoredPc.defaultGateway, '192.168.50.1');
+
+    expect(
+      restored.links.any(
+        (l) =>
+            (l.deviceAId == customPc.id && l.deviceBId == customSwitch.id) ||
+            (l.deviceAId == customSwitch.id && l.deviceBId == customPc.id),
+      ),
+      isTrue,
+    );
+  });
 }

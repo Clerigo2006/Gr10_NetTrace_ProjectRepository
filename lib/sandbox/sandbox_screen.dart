@@ -1,8 +1,10 @@
+import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/sandbox/cisco_canvas_painter.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
+import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
@@ -59,6 +61,10 @@ class _SandboxScreenState extends State<SandboxScreen>
       _ownsTopology = false;
     } else {
       _topology = SandboxTopology();
+      final savedTopology = NetTraceAppState.instance.sandboxTopologyJson;
+      if (savedTopology != null) {
+        _topology.loadFromJson(savedTopology);
+      }
       _ownsTopology = true;
     }
 
@@ -80,6 +86,9 @@ class _SandboxScreenState extends State<SandboxScreen>
 
   void _onTopologyUpdated() {
     if (!mounted) return;
+    if (_ownsTopology) {
+      NetTraceAppState.instance.setSandboxTopologyJson(_topology.toJson());
+    }
     final pdu = _topology.activePdu;
     if (pdu != null && pdu.id != _lastAnimatedPduId) {
       _lastAnimatedPduId = pdu.id;
@@ -288,7 +297,7 @@ class _SandboxScreenState extends State<SandboxScreen>
             portBName: dstPort,
           );
           final fault = err == null ? _topology.linkFaultTag(_topology.links.last) : null;
-          (err != null || fault == 'NEED XVR' || fault == 'NEED STR'
+          (err != null || fault == 'LINK DOWN'
               ? GameSfx.retry : GameSfx.cable).play();
           setState(() {
             _statusBanner = err ??
@@ -375,16 +384,7 @@ class _SandboxScreenState extends State<SandboxScreen>
                               width: 1.5,
                             ),
                           ),
-                          child: Text(
-                            _statusBanner,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'Silkscreen',
-                              color: Color(0xFFE2E8F0),
-                              fontSize: 9,
-                            ),
-                          ),
+                          child: NetworkStatusMessage(_statusBanner),
                         ),
                       ),
                     ),

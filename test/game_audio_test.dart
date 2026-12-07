@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
@@ -30,6 +31,18 @@ void main() {
     return peak;
   }
 
+  double rmsLevel(Uint8List bytes) {
+    final samples = ByteData.sublistView(bytes);
+    var sumSquares = 0.0;
+    var count = 0;
+    for (var offset = 44; offset < bytes.length; offset += 2) {
+      final sample = samples.getInt16(offset, Endian.little);
+      sumSquares += sample * sample;
+      count++;
+    }
+    return math.sqrt(sumSquares / count) / 32768;
+  }
+
   test('all scene music is bundled as distinct WAV tracks', () async {
     final recordings = <String>{};
     for (final scene in GameMusicScene.values) {
@@ -42,6 +55,11 @@ void main() {
   });
 
   test('scene mapping covers campaign cutscenes and map groups', () {
+    expect(GameMusicScene.menu.isInGameScene, isFalse);
+    expect(GameMusicScene.openingCutscene.isInGameScene, isTrue);
+    expect(GameMusicScene.campus.isInGameScene, isTrue);
+    expect(GameMusicScene.bsit.isInGameScene, isTrue);
+
     expect(
       GameMusicScene.forCutscene('opening'),
       GameMusicScene.openingCutscene,
@@ -99,6 +117,18 @@ void main() {
     }
   });
 
+  test('environment loops keep steady, restrained playback levels', () async {
+    for (final (asset, minRms, maxRms) in [
+      ('assets/audio/ambience/campus_traffic.wav', 0.035, 0.08),
+      ('assets/audio/ambience/bus_ride.wav', 0.07, 0.12),
+    ]) {
+      final bytes = await loadPcmWav(asset);
+      final rms = rmsLevel(bytes);
+      expect(rms, inInclusiveRange(minRms, maxRms), reason: asset);
+      expect(peakLevel(bytes) / (rms * 32768), lessThan(8), reason: asset);
+    }
+  });
+
   test('UI sound volume follows master and SFX settings', () {
     final state = NetTraceAppState.instance;
     state
@@ -113,5 +143,23 @@ void main() {
     state
       ..setMasterVolume(1)
       ..setSfxVolume(1);
+  });
+
+  test('in-game music preference persists and defaults on for old saves', () {
+    final state = NetTraceAppState.instance;
+    final snapshot = state.toAccountSnapshotJson();
+    addTearDown(() => state.applyAccountSnapshotJson(snapshot));
+
+    state.setInGameMusicEnabled(false);
+    final saved = state.toAccountSnapshotJson();
+    expect(saved['inGameMusicEnabled'], isFalse);
+
+    state.setInGameMusicEnabled(true);
+    state.applyAccountSnapshotJson(saved);
+    expect(state.inGameMusicEnabled, isFalse);
+
+    saved.remove('inGameMusicEnabled');
+    state.applyAccountSnapshotJson(saved);
+    expect(state.inGameMusicEnabled, isTrue);
   });
 }

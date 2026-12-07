@@ -136,4 +136,22 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets('LoginPage opens Terms & Conditions modal', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginPage()));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final termsLink = find.text('TERMS & CONDITIONS');
+    expect(termsLink, findsOneWidget);
+    await tester.ensureVisible(termsLink);
+    await tester.tap(termsLink);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('1. EDUCATIONAL USE & FAIR PLAY'), findsOneWidget);
+    await tester.tap(find.text('CLOSE'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('1. EDUCATIONAL USE & FAIR PLAY'), findsNothing);
+  });
 }

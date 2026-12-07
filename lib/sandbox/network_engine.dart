@@ -876,7 +876,7 @@ class SandboxTopology extends ChangeNotifier {
     if (devA == null || devB == null) return null;
     if (!devA.poweredOn || !devB.poweredOn) {
       final offDev = !devA.poweredOn ? devA : devB;
-      return ('POWER OFF', '[PWR] Power on ${offDev.hostname} in SELECT mode.');
+      return ('POWER OFF', '[PWR] ${offDev.hostname} has no power.');
     }
 
     final portA = devA.getPort(link.portAName);
@@ -887,35 +887,30 @@ class SandboxTopology extends ChangeNotifier {
       final shutPort = !portA.adminUp ? portA : portB;
       return (
         'ADMIN SHUT',
-        '[L2] ${shutDev.hostname}(${shutPort.shortName}) is shutdown. Run "no shut" in CLI.',
+        '[L2] ${shutDev.hostname}(${shutPort.shortName}) is administratively down.',
       );
     }
 
     // Validate MDI / MDI-X cable wiring
     final sameMdiGroup = devA.type.isMdi == devB.type.isMdi;
-    if (sameMdiGroup && link.cableType != CableType.crossOver) {
+    final expectedCable = sameMdiGroup ? CableType.crossOver : CableType.straightThrough;
+    if (link.cableType != expectedCable) {
       return (
-        'NEED XVR',
-        '[L1] ${devA.hostname}<->${devB.hostname}: like devices need a Cross-Over cable.',
-      );
-    }
-    if (!sameMdiGroup && link.cableType != CableType.straightThrough) {
-      return (
-        'NEED STR',
-        '[L1] ${devA.hostname}<->${devB.hostname}: unlike devices need a Straight-Through cable.',
+        'LINK DOWN',
+        '[L1] ${devA.hostname}<->${devB.hostname}: no carrier on this cable.',
       );
     }
 
     if (!link.converged) {
       return (
         'STP WAIT',
-        '[STP] Switch port converging. Tap +30S STP or wait for green LEDs.',
+        '[STP] The switch port is converging.',
       );
     }
     return null;
   }
 
-  /// Returns a concise rack badge label (`NEED STR`, `NEED XVR`, `ADMIN SHUT`,
+  /// Returns a concise rack badge label (`LINK DOWN`, `ADMIN SHUT`,
   /// `POWER OFF`, `STP WAIT`) when `link` is not operational, or `null` when up.
   String? linkFaultTag(NetworkLink link) {
     if (link.cableType == CableType.console) return null;
@@ -1964,5 +1959,223 @@ class SandboxTopology extends ChangeNotifier {
     eventLog.clear();
     _logEvent('Loaded CCNA Sample Lab (LAN 10 + Branch LAN 20 + DHCP/DNS)');
     notifyListeners();
+  }
+
+  Map<String, dynamic> toJson() => {
+    'idSeed': _idSeed,
+    'macSeed': _macSeed,
+    'devices': [
+      for (final dev in _devices.values)
+        {
+          'id': dev.id,
+          'type': dev.type.name,
+          'hostname': dev.hostname,
+          'dx': dev.position.dx,
+          'dy': dev.position.dy,
+          'poweredOn': dev.poweredOn,
+          'useDhcp': dev.useDhcp,
+          'defaultGateway': dev.defaultGateway,
+          'dnsServer': dev.dnsServer,
+          'dhcpServiceEnabled': dev.dhcpServiceEnabled,
+          'dnsServiceEnabled': dev.dnsServiceEnabled,
+          'serverDhcpPool': {
+            'name': dev.serverDhcpPool.name,
+            'network': dev.serverDhcpPool.network,
+            'mask': dev.serverDhcpPool.mask,
+            'defaultGateway': dev.serverDhcpPool.defaultGateway,
+            'dnsServer': dev.serverDhcpPool.dnsServer,
+            'startIp': dev.serverDhcpPool.startIp,
+            'maxUsers': dev.serverDhcpPool.maxUsers,
+          },
+          'dnsRecords': [
+            for (final rec in dev.dnsRecords)
+              {'domain': rec.domain, 'ipAddress': rec.ipAddress},
+          ],
+          'staticRoutes': [
+            for (final route in dev.staticRoutes)
+              {
+                'network': route.network,
+                'mask': route.mask,
+                'nextHop': route.nextHop,
+              },
+          ],
+          'vlans': {
+            for (final entry in dev.vlans.entries)
+              entry.key.toString(): entry.value,
+          },
+          'ports': [
+            for (final port in dev.ports)
+              {
+                'name': port.name,
+                'shortName': port.shortName,
+                'macAddress': port.macAddress,
+                'mode': port.mode.name,
+                'adminUp': port.adminUp,
+                'ipAddress': port.ipAddress,
+                'subnetMask': port.subnetMask,
+                'accessVlan': port.accessVlan,
+                'nativeVlan': port.nativeVlan,
+                'helperAddress': port.helperAddress,
+              },
+          ],
+        },
+    ],
+    'links': [
+      for (final link in _links.values)
+        {
+          'id': link.id,
+          'cableType': link.cableType.name,
+          'deviceAId': link.deviceAId,
+          'portAName': link.portAName,
+          'deviceBId': link.deviceBId,
+          'portBName': link.portBName,
+        },
+    ],
+  };
+
+  bool loadFromJson(Map<String, dynamic> data) {
+    final rawDevices = data['devices'];
+    final rawLinks = data['links'];
+    if (rawDevices is! Iterable || rawLinks is! Iterable) return false;
+
+    for (final timer in _convergenceTimers) {
+      timer.cancel();
+    }
+    _convergenceTimers.clear();
+    _devices.clear();
+    _links.clear();
+    _nameCounters.clear();
+    activePdu = null;
+
+    var maxIdNum = 0;
+    for (final item in rawDevices) {
+      if (item is! Map) continue;
+      final map = Map<String, dynamic>.from(item);
+      final id = map['id'] as String? ?? '';
+      final typeName = map['type'] as String? ?? '';
+      final type = DeviceType.values.where((t) => t.name == typeName).firstOrNull;
+      if (id.isEmpty || type == null) continue;
+
+      final ports = <NetworkPort>[];
+      final rawPorts = map['ports'];
+      if (rawPorts is Iterable) {
+        for (final p in rawPorts) {
+          if (p is! Map) continue;
+          final pm = Map<String, dynamic>.from(p);
+          final modeName = pm['mode'] as String? ?? 'access';
+          final mode = PortMode.values.where((m) => m.name == modeName).firstOrNull ??
+              PortMode.access;
+          ports.add(
+            NetworkPort(
+              name: pm['name'] as String? ?? 'FastEthernet0',
+              shortName: pm['shortName'] as String? ?? 'Fa0',
+              macAddress: pm['macAddress'] as String? ?? _nextMac(),
+              mode: mode,
+              adminUp: pm['adminUp'] as bool? ?? true,
+              ipAddress: pm['ipAddress'] as String? ?? '',
+              subnetMask: pm['subnetMask'] as String? ?? '',
+              accessVlan: (pm['accessVlan'] as num?)?.toInt() ?? 1,
+            )
+              ..nativeVlan = (pm['nativeVlan'] as num?)?.toInt() ?? 1
+              ..helperAddress = pm['helperAddress'] as String? ?? '',
+          );
+        }
+      }
+
+      final dev = NetworkDevice(
+        id: id,
+        type: type,
+        hostname: map['hostname'] as String? ?? type.defaultPrefix,
+        position: Offset(
+          (map['dx'] as num?)?.toDouble() ?? 120,
+          (map['dy'] as num?)?.toDouble() ?? 120,
+        ),
+        ports: ports,
+      )
+        ..poweredOn = map['poweredOn'] as bool? ?? true
+        ..useDhcp = map['useDhcp'] as bool? ?? false
+        ..defaultGateway = map['defaultGateway'] as String? ?? ''
+        ..dnsServer = map['dnsServer'] as String? ?? ''
+        ..dhcpServiceEnabled = map['dhcpServiceEnabled'] as bool? ?? false
+        ..dnsServiceEnabled = map['dnsServiceEnabled'] as bool? ?? false;
+
+      if (map['serverDhcpPool'] is Map) {
+        final pool = Map<String, dynamic>.from(map['serverDhcpPool'] as Map);
+        dev.serverDhcpPool
+          ..network = pool['network'] as String? ?? '192.168.10.0'
+          ..mask = pool['mask'] as String? ?? '255.255.255.0'
+          ..defaultGateway = pool['defaultGateway'] as String? ?? '192.168.10.1'
+          ..dnsServer = pool['dnsServer'] as String? ?? '192.168.10.2'
+          ..startIp = pool['startIp'] as String? ?? '192.168.10.50'
+          ..maxUsers = (pool['maxUsers'] as num?)?.toInt() ?? 50;
+      }
+
+      if (map['dnsRecords'] is Iterable) {
+        for (final r in map['dnsRecords'] as Iterable) {
+          if (r is! Map) continue;
+          final rm = Map<String, dynamic>.from(r);
+          final domain = rm['domain'] as String? ?? '';
+          final ip = rm['ipAddress'] as String? ?? '';
+          if (domain.isNotEmpty && ip.isNotEmpty) {
+            dev.dnsRecords.add(DnsRecord(domain: domain, ipAddress: ip));
+          }
+        }
+      }
+
+      if (map['staticRoutes'] is Iterable) {
+        for (final r in map['staticRoutes'] as Iterable) {
+          if (r is! Map) continue;
+          final rm = Map<String, dynamic>.from(r);
+          dev.staticRoutes.add(
+            StaticRoute(
+              network: rm['network'] as String? ?? '',
+              mask: rm['mask'] as String? ?? '',
+              nextHop: rm['nextHop'] as String? ?? '',
+            ),
+          );
+        }
+      }
+
+      if (map['vlans'] is Map) {
+        dev.vlans.clear();
+        (map['vlans'] as Map).forEach((k, v) {
+          final vlanId = int.tryParse(k.toString());
+          if (vlanId != null) dev.vlans[vlanId] = v.toString();
+        });
+      }
+
+      _devices[id] = dev;
+      _nameCounters[type] = (_nameCounters[type] ?? 0) + 1;
+      final parsedNum = int.tryParse(id.replaceFirst('dev_', ''));
+      if (parsedNum != null && parsedNum > maxIdNum) maxIdNum = parsedNum;
+    }
+
+    _idSeed = ((data['idSeed'] as num?)?.toInt() ?? (maxIdNum + 1)).clamp(
+      maxIdNum + 1,
+      999999,
+    );
+    _macSeed = ((data['macSeed'] as num?)?.toInt() ?? 1).clamp(1, 999999);
+
+    for (final item in rawLinks) {
+      if (item is! Map) continue;
+      final lm = Map<String, dynamic>.from(item);
+      final cableName = lm['cableType'] as String? ?? 'straightThrough';
+      final cable =
+          CableType.values.where((c) => c.name == cableName).firstOrNull ??
+              CableType.straightThrough;
+      connectDevices(
+        deviceAId: lm['deviceAId'] as String? ?? '',
+        deviceBId: lm['deviceBId'] as String? ?? '',
+        requestedCable: cable,
+        portAName: lm['portAName'] as String?,
+        portBName: lm['portBName'] as String?,
+        instantConverge: true,
+      );
+    }
+
+    eventLog.clear();
+    _logEvent('Restored saved Sandbox topology.');
+    notifyListeners();
+    return true;
   }
 }

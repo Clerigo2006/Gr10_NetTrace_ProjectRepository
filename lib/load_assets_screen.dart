@@ -211,9 +211,24 @@ class _LoadAssetsScreenState extends State<LoadAssetsScreen>
                         style: const TextStyle(color: Color(0xFFCBD5E1)),
                       ),
                       const SizedBox(height: 18),
-                      TextButton(
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFF3A833),
+                          foregroundColor: const Color(0xFF090E1A),
+                          shape: const RoundedRectangleBorder(),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
+                        ),
                         onPressed: _retryStartup,
-                        child: const Text('RETRY'),
+                        child: const Text(
+                          'RETRY',
+                          style: TextStyle(
+                            fontFamily: 'Silkscreen',
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ],
                   ),

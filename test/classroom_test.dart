@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
 import 'package:nettrace_development/campaign/isometric_campus_screen.dart';
 import 'package:nettrace_development/flame/campus_bulletin.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/flame/iso_map_component.dart';
 import 'package:nettrace_development/flame/oroquieta_flame_game.dart';
 import 'package:nettrace_development/state/app_state.dart';
@@ -152,6 +153,10 @@ class _ClassroomStore implements ClassroomRepository {
     answerKeys[taskId] ?? answerKey,
     [?attempts[taskId] ?? playerAttempt],
   );
+
+  @override
+  Future<List<AuditLogEntry>> auditLogs(String code) async =>
+      ActivityLogService.instance.auditLogs;
 }
 
 void main() {

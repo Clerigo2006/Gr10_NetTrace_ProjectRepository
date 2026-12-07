@@ -99,16 +99,10 @@ class ChapterStepCheck {
   const ChapterStepCheck({
     required this.description,
     required this.completed,
-    this.conceptHint,
-    this.targetHint,
-    this.cliHint,
   });
 
   final String description;
   final bool completed;
-  final String? conceptHint;
-  final String? targetHint;
-  final String? cliHint;
 }
 
 class ChapterSpec {
@@ -336,14 +330,14 @@ class OroquietaCampaignController extends ChangeNotifier {
     if (!gateWelcomeShown) {
       return 'Walk to Kuya Gil at the Main Gate to check in and hear the blackout report.';
     }
+    if (questPhase == ChapterQuestPhase.readyToTurnIn) {
+      return 'Rack verified! Report to $currentChapterMentorName to claim your badge and unlock the next wing.';
+    }
     if (currentMapFolder == 'campus') {
       if (questPhase == ChapterQuestPhase.awaitingAccept) {
         return 'Head to ${currentChapter.targetZone.displayName} and talk to $currentChapterMentorName (${currentBriefing.stakesLabel}).';
       }
       return 'Enter ${currentChapter.targetZone.displayName}: ${currentChapter.shortObjective}';
-    }
-    if (questPhase == ChapterQuestPhase.readyToTurnIn) {
-      return 'Rack verified! Report to $currentChapterMentorName to claim your badge and unlock the next wing.';
     }
     final nextSlug = nextLessonRoomSlug;
     if (nextSlug != null) {
@@ -2710,56 +2704,24 @@ class OroquietaCampaignController extends ChangeNotifier {
             .tracePacket(sourceDeviceId: bsitLabPcId, targetIp: '192.168.10.2')
             .success;
 
-    final String step2Hint;
-    if (!srv.poweredOn) {
-      step2Hint = 'Tap BSIT-Server in SELECT mode and toggle PWR ON.';
-    } else if (!srvPatched && !pcPatched) {
-      step2Hint =
-          'Open BSIT MDF -> Straight-Through -> wire BSIT-Server(Fa0) & BSIT-LabPC(Fa0) to BSIT-SW1.';
-    } else if (!srvPatched) {
-      step2Hint =
-          'Wire BSIT-Server(Fa0) to BSIT-SW1(Fa0/1 or Fa0/2) with Straight-Through.';
-    } else {
-      step2Hint =
-          'Wire BSIT-LabPC(Fa0) to BSIT-SW1(Fa0/1 or Fa0/2) with Straight-Through.';
-    }
-
     return [
       ChapterStepCheck(
         description:
             'Enter BSIT Server Room and restock cables from a supply cabinet or cart.',
         completed: straightCables > 0 || cabled,
-        conceptHint:
-            'Physical cables act like campus roads connecting machines to hallway switches.',
-        targetHint:
-            'Walk near a cabinet or cart inside BSIT Server Room and press RESTOCK FIELD KIT.',
       ),
       ChapterStepCheck(
         description:
-            'Power on BSIT-Server and patch Straight cables in the BSIT Rack.',
+            'BSIT-Server and BSIT-LabPC need active links to BSIT-SW1 on VLAN 1.',
         completed: srv.poweredOn && cabled,
-        conceptHint:
-            'Unlike devices (PC/Server to Switch) connect with Copper Straight-Through cables.',
-        targetHint: step2Hint,
       ),
       ChapterStepCheck(
         description: 'Set BSIT-Server IPv4 to 192.168.10.2 / 255.255.255.0.',
         completed: srvIpOk,
-        conceptHint:
-            'An IPv4 address acts like a room number so classmates reach the server.',
-        targetHint:
-            'Tap BSIT-Server in SELECT mode and open IP CONFIG -> Static.',
-        cliHint:
-            'Open BSIT-Server -> IP CONFIG -> Static -> 192.168.10.2 / 255.255.255.0 -> SAVE STATIC IP',
       ),
       ChapterStepCheck(
         description: 'Verify BSIT-LabPC reaches 192.168.10.2 on the local LAN.',
         completed: pingOk,
-        conceptHint:
-            'Ping sends an ICMP test knock across the switch to prove reachability.',
-        targetHint:
-            'Send a PDU PING from BSIT-LabPC to BSIT-Server, or run ping in BSIT-LabPC CMD.',
-        cliHint: 'Open BSIT-LabPC -> COMMAND PROMPT -> ping 192.168.10.2',
       ),
     ];
   }
@@ -2785,29 +2747,22 @@ class OroquietaCampaignController extends ChangeNotifier {
     return [
       ChapterStepCheck(
         description:
-            'Set a login banner (banner motd) on BSIT-SW1 in Cisco IOS CLI.',
+            'BSIT-SW1 must display a login banner.',
         completed: bannerOk,
-        conceptHint:
-            'IOS Global Config holds device-wide warnings before admins log in.',
-        cliHint: 'BSIT-SW1 CLI: en -> conf t -> banner motd #IT Dept Only#',
       ),
       ChapterStepCheck(
         description:
-            'Configure Core-R1 Gi0/0 to 192.168.10.1/24 and run no shutdown.',
+            'Core-R1 Gi0/0 must serve as the 192.168.10.1/24 gateway.',
         completed: gi0Ok,
-        cliHint:
-            'Core-R1 CLI: en -> conf t -> int g0/0 -> ip address 192.168.10.1 255.255.255.0 -> no shut',
       ),
       ChapterStepCheck(
         description: 'Set BSIT-Server Default Gateway to 192.168.10.1.',
         completed: srvGwOk,
-        cliHint: 'Open BSIT-Server -> IP CONFIG -> Gateway 192.168.10.1 -> SAVE',
       ),
       ChapterStepCheck(
         description:
             'Verify BSIT-LabPC reaches Core-R1 gateway (192.168.10.1).',
         completed: pingGwOk,
-        cliHint: 'Open BSIT-LabPC -> COMMAND PROMPT -> ping 192.168.10.1',
       ),
     ];
   }
@@ -2838,26 +2793,21 @@ class OroquietaCampaignController extends ChangeNotifier {
         description:
             'Replace the water-damaged Core-R1(Gi0/2) to BFPT-SW1(Gi0/1) UTP cable.',
         completed: bfptSoakedCableReplaced,
-        targetHint:
-            'Tap Core-R1(Gi0/2) -> BFPT-SW1(Gi0/1) with Straight-Through UTP.',
       ),
       ChapterStepCheck(
         description:
-            'Configure Core-R1 Gi0/2 to 192.168.30.1 255.255.255.192 (/26) and no shut.',
+            'Core-R1 Gi0/2 must serve as the 192.168.30.1/26 gateway.',
         completed: gi2Ok,
-        cliHint:
-            'Core-R1 CLI: conf t -> int g0/2 -> ip address 192.168.30.1 255.255.255.192 -> no shut',
       ),
       ChapterStepCheck(
         description:
-            'Converge the BFPT-SW1(Gi0/1) Ethernet uplink (+30S STP if amber).',
+            'BFPT-SW1 Gi0/1 must forward traffic.',
         completed: linkUp,
       ),
       ChapterStepCheck(
         description:
             'Verify BFPT-PC1 (192.168.30.10/26) reaches its gateway 192.168.30.1.',
         completed: reachGwOk,
-        cliHint: 'Open BFPT-PC1 -> COMMAND PROMPT -> ping 192.168.30.1',
       ),
     ];
   }
@@ -2890,25 +2840,22 @@ class OroquietaCampaignController extends ChangeNotifier {
     return [
       ChapterStepCheck(
         description:
-            'Unplug the faulty Cross-Over cable on BFPT-Sensor(Fa0) and wire Straight-Through to BFPT-SW1(Fa0/2).',
+            'Restore the physical link between BFPT-Sensor Fa0 and BFPT-SW1 Fa0/2.',
         completed: cableFixed,
       ),
       ChapterStepCheck(
         description: 'Re-enable shutdown port Fa0/2 on BFPT-SW1 in IOS CLI.',
         completed: portUp,
-        cliHint: 'BFPT-SW1 CLI: en -> conf t -> int f0/2 -> no shut',
       ),
       ChapterStepCheck(
         description:
             'Verify BFPT-PC1 resolves ARP and reaches BFPT-Sensor (192.168.30.11).',
         completed: l2PingOk,
-        cliHint: 'Open BFPT-PC1 -> COMMAND PROMPT -> ping 192.168.30.11',
       ),
       ChapterStepCheck(
         description:
             'Verify BFPT-Sensor reaches BSIT-Server (192.168.10.2) across Core-R1.',
         completed: crossWingOk,
-        cliHint: 'Open BFPT-Sensor -> COMMAND PROMPT -> ping 192.168.10.2',
       ),
     ];
   }
@@ -2961,23 +2908,18 @@ class OroquietaCampaignController extends ChangeNotifier {
       ),
       ChapterStepCheck(
         description:
-            'Configure /30 WAN + LAN IPs and bidirectional static routes on Core-R1 and BTLED-R2.',
+            'Route between Core-R1 (10.0.0.1/30) and BTLED-R2 (10.0.0.2/30). BTLED uses 192.168.40.1/24 as its LAN gateway and Core-R1 as its default route.',
         completed: coreWanOk && r2PortsAndRoutesOk,
-        cliHint:
-            'Core-R1: int g0/3 -> 10.0.0.1/30 & ip route 192.168.40.0 255.255.255.0 10.0.0.2 | BTLED-R2: int g0/0 10.0.0.2/30, g0/1 192.168.40.1/24 & ip route 0.0.0.0 0.0.0.0 10.0.0.1',
       ),
       ChapterStepCheck(
         description:
-            'Enable ipv6 unicast-routing and assign 2001:db8:40::1/64 on BTLED-R2 Gi0/1.',
+            'Provide IPv6 routing with 2001:db8:40::1/64 on BTLED-R2 Gi0/1.',
         completed: ipv6Ok,
-        cliHint:
-            'BTLED-R2 CLI: conf t -> ipv6 unicast-routing -> int g0/1 -> ipv6 address 2001:db8:40::1/64',
       ),
       ChapterStepCheck(
         description:
             'Verify BTLED-PC1 (192.168.40.10) reaches BSIT-Server (192.168.10.2) via ICMP.',
         completed: icmpOk,
-        cliHint: 'Open BTLED-PC1 -> COMMAND PROMPT -> ping 192.168.10.2',
       ),
     ];
   }
@@ -3008,22 +2950,16 @@ class OroquietaCampaignController extends ChangeNotifier {
         description:
             'Enable DNS on BSIT-Server with A record enroll.oroquieta.edu.ph -> 192.168.10.2.',
         completed: dnsOk,
-        cliHint:
-            'BSIT-Server -> SERVICES -> DNS ON -> ADD enroll.oroquieta.edu.ph -> 192.168.10.2',
       ),
       ChapterStepCheck(
         description:
-            'Secure BTLED-R2 with enable secret and SSH v2 (crypto key generate rsa + ip ssh version 2).',
+            'Secure BTLED-R2 with enable secret and SSH v2.',
         completed: sshHardened,
-        cliHint:
-            'BTLED-R2 CLI: conf t -> enable secret nettrace -> crypto key generate rsa -> ip ssh version 2',
       ),
       ChapterStepCheck(
         description:
             'Verify BTLED-PC1 resolves enroll.oroquieta.edu.ph over UDP DNS.',
         completed: dnsResolveOk,
-        cliHint:
-            'Open BTLED-PC1 -> COMMAND PROMPT -> ping enroll.oroquieta.edu.ph',
       ),
       ChapterStepCheck(
         description:
@@ -3067,22 +3003,16 @@ class OroquietaCampaignController extends ChangeNotifier {
         description:
             'Enable sticky port security (max 1 MAC) on Reg-SW1 Fa0/1.',
         completed: portSecOk,
-        cliHint:
-            'Reg-SW1 CLI: int f0/1 -> switchport port-security -> switchport port-security maximum 1 -> switchport port-security mac-address sticky',
       ),
       ChapterStepCheck(
         description:
             'Create VLAN 10 & VLAN 20 on Reg-SW1; place Fa0/1 in VLAN 20 and Fa0/2 in VLAN 10.',
         completed: vlansOk,
-        cliHint:
-            'Reg-SW1 CLI: vlan 10 -> vlan 20 -> int f0/1 -> switchport access vlan 20 -> int f0/2 -> switchport access vlan 10',
       ),
       ChapterStepCheck(
         description:
             'Patch Cross-Over link Reg-SW1(Gi0/2) <-> BSIT-SW1(Gi0/3) and set 802.1Q trunk on both.',
         completed: trunkOk,
-        cliHint:
-            'Both switches: int g0/2 (Reg-SW1) / int g0/3 (BSIT-SW1) -> switchport mode trunk',
       ),
       ChapterStepCheck(
         description:
@@ -3122,22 +3052,16 @@ class OroquietaCampaignController extends ChangeNotifier {
         description:
             'Configure Core-R1 Gi0/1 (192.168.20.1/24), Reg-SW1 Gi0/1 VLAN 20, and Registrar-PC GW/DNS.',
         completed: interVlanGwOk,
-        cliHint:
-            'Core-R1: int g0/1 -> 192.168.20.1/24 no shut | Reg-SW1: int g0/1 -> switchport access vlan 20 | Registrar-PC GW 192.168.20.1, DNS 192.168.10.2',
       ),
       ChapterStepCheck(
         description:
             'Enable Rapid PVST+ on Reg-SW1 and set BSIT-SW1 STP priority <= 24576.',
         completed: stpOk,
-        cliHint:
-            'Reg-SW1: spanning-tree mode rapid-pvst | BSIT-SW1: spanning-tree vlan 1 priority 4096',
       ),
       ChapterStepCheck(
         description:
-            'Configure LACP EtherChannel (channel-group 1 mode active) on Reg-SW1 Gi0/2 & BSIT-SW1 Gi0/3.',
+            'Configure LACP EtherChannel (group 1, active mode) on Reg-SW1 Gi0/2 & BSIT-SW1 Gi0/3.',
         completed: etherOk,
-        cliHint:
-            'Reg-SW1 int g0/2 & BSIT-SW1 int g0/3 -> channel-group 1 mode active',
       ),
       ChapterStepCheck(
         description:
@@ -3189,22 +3113,16 @@ class OroquietaCampaignController extends ChangeNotifier {
         description:
             'Create Core-R1 DHCPv4 pool BFPT (192.168.30.0/26) and renew DHCP on BFPT-PC1.',
         completed: dhcpOk,
-        cliHint:
-            'Core-R1: ip dhcp pool BFPT -> network 192.168.30.0 255.255.255.192 -> default-router 192.168.30.1 -> dns-server 192.168.10.2 | BFPT-PC1 RENEW DHCP',
       ),
       ChapterStepCheck(
         description:
-            'Configure Admin-AP Wi-Fi SSID (wlan OROQUIETA-ADMIN security wpa2) and Gi0/0 (192.168.50.2/24).',
+            'Configure Admin-AP WPA2 network OROQUIETA-ADMIN and Gi0/0 (192.168.50.2/24).',
         completed: wlanOk,
-        cliHint:
-            'Admin-AP CLI: conf t -> wlan SSID OROQUIETA-ADMIN security wpa2 -> int g0/0 -> ip address 192.168.50.2 255.255.255.0 -> no shut',
       ),
       ChapterStepCheck(
         description:
             'Configure Admin-R3 Gi0/1 (192.168.50.1/24), Gi0/0 (203.177.12.2/30), and default static route via 203.177.12.1.',
         completed: staticWanOk,
-        cliHint:
-            'Admin-R3: int g0/1 192.168.50.1/24 no shut -> int g0/0 203.177.12.2/30 no shut -> ip route 0.0.0.0 0.0.0.0 203.177.12.1',
       ),
       ChapterStepCheck(
         description:
@@ -3250,24 +3168,18 @@ class OroquietaCampaignController extends ChangeNotifier {
     return [
       ChapterStepCheck(
         description:
-            'Configure Core-R1 Gi0/4 (172.16.0.1/30) and Admin-R3 Gi0/2 (172.16.0.2/30) with no shut.',
+            'Configure Core-R1 Gi0/4 (172.16.0.1/30) and Admin-R3 Gi0/2 (172.16.0.2/30) with both interfaces up.',
         completed: backboneOk,
-        cliHint:
-            'Core-R1: int g0/4 172.16.0.1/30 no shut | Admin-R3: int g0/2 172.16.0.2/30 no shut',
       ),
       ChapterStepCheck(
         description:
-            'Enable OSPF Area 0 (router ospf 1) on Core-R1 and Admin-R3 for 172.16.0.0/30 and local LANs.',
+            'Enable OSPF Area 0 (process 1) on Core-R1 and Admin-R3 for 172.16.0.0/30 and local LANs.',
         completed: ospfOk,
-        cliHint:
-            'Core-R1: router ospf 1 -> network 172.16.0.0 0.0.0.3 area 0 -> network 192.168.10.0 0.0.0.255 area 0 | Admin-R3: router ospf 1 -> network 172.16.0.0 0.0.0.3 area 0 -> network 192.168.50.0 0.0.0.255 area 0',
       ),
       ChapterStepCheck(
         description:
-            'Configure Admin-R3 ACL 1 and NAT/PAT overload (ip nat inside/outside + overload).',
+            'Configure Admin-R3 ACL 1 and NAT/PAT overload for the 192.168.50.0/24 LAN.',
         completed: aclNatOk,
-        cliHint:
-            'Admin-R3: access-list 1 permit 192.168.50.0 0.0.0.255 -> int g0/1 -> ip nat inside -> int g0/0 -> ip nat outside -> exit -> ip nat inside source list 1 interface g0/0 overload',
       ),
       ChapterStepCheck(
         description:
@@ -3307,17 +3219,17 @@ class OroquietaCampaignController extends ChangeNotifier {
     return [
       ChapterStepCheck(
         description:
-            'Ticket 1 (Wrong Cable): Replace CaseA-PC Cross-Over cord with Straight-Through to Faculty-SW1(Fa0/3).',
+            'Ticket 1: CaseA-PC has lost its link to Faculty-SW1 Fa0/3.',
         completed: ticket1Ok,
       ),
       ChapterStepCheck(
         description:
-            'Ticket 2 (Wrong Mask/GW): Fix Faculty-PC1 mask to 255.255.255.0 and gateway to 192.168.22.1.',
+            'Ticket 2: Restore Faculty-PC1 access beyond its 192.168.22.0/24 LAN. Its gateway is 192.168.22.1.',
         completed: ticket2Ok,
       ),
       ChapterStepCheck(
         description:
-            'Ticket 3 (DNS Fault): Fix CaseC-PC DNS to 192.168.22.2 and resolve enroll.oroquieta.edu.ph.',
+            'Ticket 3: CaseC-PC cannot resolve enroll.oroquieta.edu.ph. The campus DNS server is 192.168.22.2.',
         completed: ticket3Ok,
       ),
       ChapterStepCheck(
@@ -3385,15 +3297,11 @@ class OroquietaCampaignController extends ChangeNotifier {
         description:
             'Design Hardening: Enable sticky port security on Faculty-SW1 Fa0/1 and keep Student-Kiosk isolated.',
         completed: secHardened,
-        cliHint:
-            'Faculty-SW1: int f0/1 -> switchport port-security -> switchport port-security maximum 1 -> switchport port-security mac-address sticky',
       ),
       ChapterStepCheck(
         description:
             'Security Ops: Unplug or shut down Rogue-Rig on BSIT-SW1(Fa0/8) inside Security Ops.',
         completed: rogueContained,
-        cliHint:
-            'Open Security Ops Rack -> Unplug Rogue-Rig cord OR BSIT-SW1 int f0/8 -> shutdown',
       ),
       ChapterStepCheck(
         description:
@@ -3448,40 +3356,40 @@ class OroquietaCampaignController extends ChangeNotifier {
       final srv = topology.getDevice(bsitServerId)!;
       final pc = topology.getDevice(bsitLabPcId)!;
       if (!srv.poweredOn) {
-        return 'Power on BSIT-Server first (SELECT -> BSIT-Server -> PWR: ON).';
+        return 'BSIT-Server has no power.';
       }
-      for (final (host, label, suggestedPort) in [
-        (srv, 'BSIT-Server', 'Fa0/1'),
-        (pc, 'BSIT-LabPC', 'Fa0/2'),
+      for (final (host, label) in [
+        (srv, 'BSIT-Server'),
+        (pc, 'BSIT-LabPC'),
       ]) {
         final link = _linkForPort(host.primaryNic);
         if (link == null) {
-          return 'Wire $label(Fa0) to BSIT-SW1($suggestedPort) with a Straight-Through cable.';
+          return '$label Fa0 has no link.';
         }
         final peerId =
             link.deviceAId == host.id ? link.deviceBId : link.deviceAId;
         final peerPortName =
             link.deviceAId == host.id ? link.portBName : link.portAName;
         if (peerId != bsitSwitchId) {
-          return 'Unplug $label(Fa0) and wire it to BSIT-SW1 (not another host).';
+          return '$label has no direct link to BSIT-SW1.';
         }
         if (link.cableType != CableType.straightThrough) {
-          return '$label(Fa0) needs a Straight-Through cable to BSIT-SW1.';
+          return '$label Fa0 has a physical link fault.';
         }
         if (!link.converged) {
-          return 'Switch port is converging. Tap +30S STP until triangles turn green.';
+          return 'The switch port is still converging.';
         }
         final swPort = topology.getDevice(bsitSwitchId)?.getPort(peerPortName);
         if (swPort == null ||
             swPort.mode != PortMode.access ||
             swPort.accessVlan != 1) {
-          return '$label(Fa0) uses a non-VLAN 1 switch port. Plug into Fa0/1 or Fa0/2.';
+          return '$label is outside the VLAN 1 access network.';
         }
       }
       final srvIpOk = srv.primaryNic?.ipAddress == '192.168.10.2' &&
           srv.primaryNic?.subnetMask == '255.255.255.0';
       if (!srvIpOk) {
-        return 'Set BSIT-Server IPv4 to 192.168.10.2 / 255.255.255.0 and save.';
+        return 'BSIT-Server does not match the LAN address plan.';
       }
       final res = topology.tracePacket(
         sourceDeviceId: bsitLabPcId,
@@ -3494,7 +3402,7 @@ class OroquietaCampaignController extends ChangeNotifier {
     final pending = currentChapterSteps().where((s) => !s.completed).toList();
     if (pending.isNotEmpty) {
       final next = pending.first;
-      return next.targetHint ?? next.cliHint ?? next.description;
+      return 'Check incomplete: ${next.description}';
     }
     return 'Checklist still has incomplete steps.';
   }
@@ -4011,55 +3919,34 @@ class OroquietaCampaignController extends ChangeNotifier {
           return 'Your task in $building passed! Step back outside $building and report to $mentor for your next badge.';
       }
     }
+    if (questPhase == ChapterQuestPhase.inProgress) {
+      return 'Your rack is in ${targetRoomHintForChapter(ch.number)}.';
+    }
     switch (chapterIndex) {
       case 0:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Walk north along the main walkway to the IT Building and meet Engr. Marco outside.'
-            : 'Enter IT Server Room (1F), restock cables, power on BSIT-Server, wire both hosts to BSIT-SW1, and ping 192.168.10.2.';
+        return 'Walk north along the main walkway to the IT Building and meet Engr. Marco outside.';
       case 1:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Visit Kuya Dodong in Computer Lab 1 (1F) of the BSIT Building.'
-            : 'Set banner motd on BSIT-SW1, bring up Core-R1 Gi0/0 (192.168.10.1/24), set BSIT-Server gateway, and ping 192.168.10.1.';
+        return 'Visit Kuya Dodong in Computer Lab 1 (1F) of the BSIT Building.';
       case 2:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Walk west across the plaza to the BFPT Building and speak with Mang Tonyo outside.'
-            : 'Go to the BFPT Repair Workshop (2F). Replace the cable between Core-R1 Gi0/2 and BFPT-SW1 Gi0/1, then configure 192.168.30.1/26.';
+        return 'Walk west across the plaza to the BFPT Building and speak with Mang Tonyo outside.';
       case 3:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Enter the BFPT Building and speak with Prof. Liza inside Cold Entrance (1F).'
-            : 'Fix BFPT-Sensor(Fa0) cable to Straight-Through, run no shut on BFPT-SW1 Fa0/2, and ping 192.168.30.11 then 192.168.10.2.';
+        return 'Enter the BFPT Building and speak with Prof. Liza inside Cold Entrance (1F).';
       case 4:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Walk north to the BTLED Building on the upper-right wing and meet Sir Benjie outside.'
-            : 'Mount Spare 2911 (BTLED-R2) in BTLED Router Workshop, add /30 + static routes, enable IPv6, and ping 192.168.10.2.';
+        return 'Walk north to the BTLED Building on the upper-right wing and meet Sir Benjie outside.';
       case 5:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Meet Ma\'am Rowena in the BTLED Teaching Lab (1F).'
-            : 'Turn on DNS on BSIT-Server for enroll.oroquieta.edu.ph, set enable secret + SSH v2 on BTLED-R2, and test DNS from BTLED-PC1.';
+        return 'Meet Ma\'am Rowena in the BTLED Teaching Lab (1F).';
       case 6:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Walk east across the central courtyard to the Registrar Building and speak with Ate Cora outside.'
-            : 'Configure sticky port security, VLAN 10/20 isolation, and 802.1Q trunk Reg-SW1(Gi0/2)<->BSIT-SW1(Gi0/3).';
+        return 'Walk east across the central courtyard to the Registrar Building and speak with Ate Cora outside.';
       case 7:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Meet Mr. Vic in the Registrar Wiring Closet (1F).'
-            : 'Bring up Core-R1 Gi0/1, enable Rapid PVST+, bundle LACP channel-group 1, and connect Registrar-PC to enroll.oroquieta.edu.ph.';
+        return 'Meet Mr. Vic in the Registrar Wiring Closet (1F).';
       case 8:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Walk south to the Admin Building and meet Dr. Alfonso outside.'
-            : 'Add Core-R1 DHCPv4 pool BFPT, configure Admin-AP WLAN, bring up Admin-R3 WAN/LAN with default route, and reach 203.177.12.1.';
+        return 'Walk south to the Admin Building and meet Dr. Alfonso outside.';
       case 9:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Enter the Admin Building and go upstairs to Accounting Office (2F) to meet Ms. Grace.'
-            : 'Link Core-R1(Gi0/4)<->Admin-R3(Gi0/2) 172.16.0.0/30, start OSPF Area 0, add ACL 1 + NAT overload, and ping 192.168.10.2.';
+        return 'Enter the Admin Building and go upstairs to Accounting Office (2F) to meet Ms. Grace.';
       case 10:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Walk southwest to the Instructor Building and speak with Prof. Elena outside.'
-            : 'Clear the 3 Instructor tickets in Case Labs A, B, and C: CaseA-PC cable, Faculty-PC1 mask/gw, and CaseC-PC DNS.';
+        return 'Walk southwest to the Instructor Building and speak with Prof. Elena outside.';
       case 11:
-        return questPhase == ChapterQuestPhase.awaitingAccept
-            ? 'Enter the Instructor Building and climb to the Defense Room (2F) to meet Prof. Isidro.'
-            : 'Trace the device in Security Operations (2F), secure the access ports, and verify that each wing can reach BSIT-Server.';
+        return 'Enter the Instructor Building and climb to the Defense Room (2F) to meet Prof. Isidro.';
       default:
         return 'Head toward $building to meet $mentor.';
     }
@@ -4213,17 +4100,9 @@ class OroquietaCampaignController extends ChangeNotifier {
       final directions = _campusPingDirections();
       final steps = currentChapterSteps();
       final pending = steps.where((s) => !s.completed).toList();
-      final String hintText;
-      if (pending.isEmpty) {
-        hintText =
-            'All technical steps for Chapter ${currentChapter.number} are done! Report back to claim your badge.';
-      } else {
-        final step = pending.first;
-        final extra = step.targetHint != null
-            ? ' How: ${step.targetHint}'
-            : (step.cliHint != null ? ' CLI: ${step.cliHint}' : '');
-        hintText = 'Next step: ${step.description}$extra';
-      }
+      final progress = pending.isEmpty
+          ? 'All rack checks passed. Report to $currentChapterMentorName.'
+          : '${steps.length - pending.length} of ${steps.length} rack checks passed. The Field Guide lists the requirements.';
       return [
         DialoguePage(
           speakerName: 'PING (CAMPUS CAT)',
@@ -4261,8 +4140,7 @@ class OroquietaCampaignController extends ChangeNotifier {
                     speakerName: 'PING (CAMPUS CAT)',
                     speakerRole: 'CAMPUS PA · ${currentBriefing.stakesLabel.toUpperCase()}',
                     portraitAsset: 'assets/images/portraits/ping.png',
-                    text:
-                        '${currentBriefing.broadcastLine}\n\nAnalogy: ${currentBriefing.beginnerAnalogy}',
+                    text: currentBriefing.broadcastLine,
                   ),
                   DialoguePage(
                     speakerName: 'KENJI TANAKA',
@@ -4273,15 +4151,15 @@ class OroquietaCampaignController extends ChangeNotifier {
                 ],
               ),
               DialogueChoice(
-                label: 'Give me a hint for my next step.',
+                label: 'Check my rack progress.',
                 isQuestion: true,
                 advancesAfter: false,
                 responsePages: [
                   DialoguePage(
                     speakerName: 'PING (CAMPUS CAT)',
-                    speakerRole: 'CH.${currentChapter.number} FIELD HINT',
+                    speakerRole: 'CH.${currentChapter.number} RACK PROGRESS',
                     portraitAsset: 'assets/images/portraits/ping.png',
-                    text: hintText,
+                    text: progress,
                   ),
                 ],
               ),
@@ -4341,8 +4219,7 @@ class OroquietaCampaignController extends ChangeNotifier {
             speakerName: 'PING (CAMPUS CAT)',
             speakerRole: 'SCANNER COLLAR · ${currentBriefing.stakesLabel.toUpperCase()}',
             portraitAsset: 'assets/images/portraits/ping.png',
-            text:
-                'Mrrrow! ${currentObjectiveBannerLabel()}.\n\nScanner tip: ${currentBriefing.beginnerAnalogy}',
+            text: 'Mrrrow! ${currentObjectiveBannerLabel()}.',
           ),
         ];
       case 'kenji':
@@ -4368,8 +4245,7 @@ class OroquietaCampaignController extends ChangeNotifier {
                     speakerName: 'KENJI TANAKA',
                     speakerRole: 'RIVAL TECH · CLUE NOTE',
                     portraitAsset: 'assets/images/portraits/kenji.png',
-                    text:
-                        'I traced the dead links, not that you will follow it: ${currentBriefing.beginnerAnalogy}',
+                    text: 'I traced the dead links across the switch logs. Check the rack ports yourself.',
                   ),
                 ],
               ),
@@ -4516,7 +4392,7 @@ class OroquietaCampaignController extends ChangeNotifier {
       targetZone: CampusZoneId.bsitBuilding,
       targetNpcId: 'marco',
       shortObjective:
-          'Check 3 BSIT leads, wire BSIT-Server with Straight-Through copper, and ping 192.168.10.2.',
+          'Restore local service between BSIT-LabPC and BSIT-Server at 192.168.10.2.',
       conceptSummary:
           'Star networks link PCs and Servers to a Switch with Straight-Through cables. Devices in 192.168.10.0/24 talk directly and verify reachability with ping.',
       introDialogue: [
@@ -4778,7 +4654,7 @@ class OroquietaCampaignController extends ChangeNotifier {
       targetZone: CampusZoneId.bfptBuilding,
       targetNpcId: 'liza',
       shortObjective:
-          'Fix BFPT-Sensor Cross-Over cable, run no shut on BFPT-SW1 Fa0/2, and verify ARP + ping.',
+          'Restore BFPT-Sensor connectivity within its LAN and across the campus network.',
       conceptSummary:
           'Layer 1/2 troubleshooting verifies straight-through vs. cross-over cable pinouts, administratively enabled interfaces (no shutdown), MAC learning, and ARP resolution.',
       introDialogue: [
@@ -5373,7 +5249,7 @@ class OroquietaCampaignController extends ChangeNotifier {
       targetZone: CampusZoneId.facultyBuilding,
       targetNpcId: 'elena',
       shortObjective:
-          'Resolve 3 fault tickets in Case Labs A-C: wrong cable, wrong mask/gateway, and DNS fault.',
+          'Resolve the three service outages in Case Labs A, B, and C.',
       conceptSummary:
           'Real field tickets combine Layer 1 media mismatches (Cross-Over on PC-to-Switch), Layer 3 subnet masks/gateways (255.255.255.252 / wrong gateway), and Application Layer DNS server typos.',
       introDialogue: [

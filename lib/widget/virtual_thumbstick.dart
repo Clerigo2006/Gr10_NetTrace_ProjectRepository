@@ -13,6 +13,7 @@ class VirtualThumbstick extends StatefulWidget {
 }
 
 class _VirtualThumbstickState extends State<VirtualThumbstick> {
+  int? _pointer;
   Offset _knobOffset = Offset.zero;
   static const double _radius = 39.0;
 
@@ -28,10 +29,12 @@ class _VirtualThumbstickState extends State<VirtualThumbstick> {
     final clampedDist = min(dist, _radius - 15);
     final norm = delta / dist;
     setState(() => _knobOffset = norm * clampedDist);
-    widget.onDirectionChanged(norm);
+    widget.onDirectionChanged(norm * ((clampedDist - 5) / (_radius - 20)));
   }
 
-  void _resetStick() {
+  void _resetStick(PointerEvent event) {
+    if (_pointer != event.pointer) return;
+    _pointer = null;
     setState(() => _knobOffset = Offset.zero);
     widget.onDirectionChanged(Offset.zero);
   }
@@ -39,12 +42,18 @@ class _VirtualThumbstickState extends State<VirtualThumbstick> {
   @override
   Widget build(BuildContext context) {
     final active = _knobOffset != Offset.zero;
-    return GestureDetector(
+    return Listener(
       behavior: HitTestBehavior.opaque,
-      onPanStart: (d) => _updateStick(d.localPosition),
-      onPanUpdate: (d) => _updateStick(d.localPosition),
-      onPanEnd: (_) => _resetStick(),
-      onPanCancel: _resetStick,
+      onPointerDown: (event) {
+        if (_pointer != null) return;
+        _pointer = event.pointer;
+        _updateStick(event.localPosition);
+      },
+      onPointerMove: (event) {
+        if (_pointer == event.pointer) _updateStick(event.localPosition);
+      },
+      onPointerUp: _resetStick,
+      onPointerCancel: _resetStick,
       child: SizedBox(
         width: _radius * 2,
         height: _radius * 2,

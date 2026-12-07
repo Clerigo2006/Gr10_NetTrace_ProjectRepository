@@ -48,7 +48,6 @@ class _CampaignRackWorkbenchScreenState
   CableType _selectedCable = CableType.straightThrough;
   bool _scopeCampus = false;
   bool _showTasks = true;
-  int _hintTier = 0; // 0=OFF, 1=Concept, 2=Target, 3=CLI
   bool _showTray = true;
 
   String? _pendingSourceDeviceId;
@@ -122,75 +121,10 @@ class _CampaignRackWorkbenchScreenState
     final done = steps.where((s) => s.completed).length;
     if (_lastCompletedStepCount >= 0 && done > _lastCompletedStepCount) {
       _statusBanner = done >= steps.length
-          ? 'ALL ${steps.length} STEPS VERIFIED! Rack is online!'
-          : 'STEP $done/${steps.length} CLEARED! Next task highlighted below.';
+          ? 'All ${steps.length} checks passed.'
+          : '$done/${steps.length} checks passed.';
     }
     _lastCompletedStepCount = done;
-  }
-
-  List<String> _suggestedCommandsForDevice(
-    NetworkDevice device,
-    List<ChapterStepCheck> pendingTasks,
-  ) {
-    final cmds = <String>[];
-    final hostLower = device.hostname.toLowerCase();
-    final isHost =
-        device.type == DeviceType.pc ||
-        device.type == DeviceType.laptop ||
-        device.type == DeviceType.server;
-    for (final step in pendingTasks) {
-      final raw = step.cliHint;
-      if (raw == null || raw.trim().isEmpty) continue;
-      for (final part in raw.split(RegExp(r'[;\n]|->|→'))) {
-        final clean = part.trim();
-        if (clean.isEmpty) continue;
-        final lower = clean.toLowerCase();
-        if (isHost) {
-          if (lower.startsWith('ping ') ||
-              lower.startsWith('ipconfig') ||
-              lower.startsWith('nslookup') ||
-              lower.startsWith('arp')) {
-            if (!cmds.contains(clean)) cmds.add(clean);
-          }
-        } else {
-          if (!lower.startsWith('ping 192.168.') ||
-              step.description.toLowerCase().contains(hostLower)) {
-            if (!cmds.contains(clean)) cmds.add(clean);
-          }
-        }
-      }
-    }
-    return cmds.take(5).toList();
-  }
-
-  void _focusOnNextStep(ChapterStepCheck nextStep) {
-    final lower = nextStep.description.toLowerCase();
-    if (lower.contains('cable') ||
-        lower.contains('wire') ||
-        lower.contains('connect ') ||
-        lower.contains('straight-through') ||
-        lower.contains('cross-over')) {
-      setState(() {
-        _mode = _WorkbenchMode.connect;
-        _showTray = true;
-        _trayTab = _WorkbenchTrayTab.cables;
-        if (lower.contains('cross-over') || lower.contains('crossover')) {
-          _selectedCable = CableType.crossOver;
-        } else if (lower.contains('console')) {
-          _selectedCable = CableType.console;
-        } else {
-          _selectedCable = CableType.straightThrough;
-        }
-        _statusBanner =
-            'CABLE READY: Tap source device, then destination port.';
-      });
-      return;
-    }
-    _centerOnVisibleDevices();
-    setState(() {
-      _mode = _WorkbenchMode.select;
-      _statusBanner = nextStep.targetHint ?? nextStep.description;
-    });
   }
 
   @override
@@ -565,15 +499,11 @@ class _CampaignRackWorkbenchScreenState
     final topo = _activeTopology;
     switch (_mode) {
       case _WorkbenchMode.select:
-        final pending = (_isTutorial ? _tutorialSteps(c) : c.currentChapterSteps())
-            .where((s) => !s.completed)
-            .toList();
         await showDeviceInspectorModal(
           context: context,
           topology: topo,
           device: device,
           onSuccessfulPing: c.recordSuccessfulPing,
-          suggestedCommands: _suggestedCommandsForDevice(device, pending),
         );
         if (!mounted) return;
         setState(() {});
@@ -662,22 +592,11 @@ class _CampaignRackWorkbenchScreenState
           }
 
           final srcDev = topo.getDevice(srcId)!;
-          final sameMdi = srcDev.type.isMdi == device.type.isMdi;
-          if (_selectedCable != CableType.console &&
-              sameMdi &&
-              _selectedCable != CableType.crossOver) {
+          final fault = topo.linkFaultTag(topo.links.last);
+          if (fault == 'LINK DOWN') {
             GameSfx.retry.play();
             setState(() {
-              _statusBanner =
-                  '[L1] Link RED: like devices require a Cross-Over cable.';
-            });
-          } else if (_selectedCable != CableType.console &&
-              !sameMdi &&
-              _selectedCable != CableType.straightThrough) {
-            GameSfx.retry.play();
-            setState(() {
-              _statusBanner =
-                  '[L1] Link RED: unlike devices require a Straight-Through cable.';
+              _statusBanner = '[L1] ${srcDev.hostname} to ${device.hostname}: no carrier on this cable.';
             });
           } else {
             GameSfx.cable.play();
@@ -701,32 +620,28 @@ class _CampaignRackWorkbenchScreenState
     return [
       if (buildingLink || !c.practiceServerOn)
         ChapterStepCheck(
-          description: 'Tap SELECT, then Server. Tap PWR: OFF to turn it on.',
+          description: 'Server has power.',
           completed: c.practiceServerOn,
-          conceptHint: 'A device needs power to send or receive traffic.',
         ),
       if (buildingLink || !c.practicePcWired)
         ChapterStepCheck(
-          description: 'Pick Straight-Through. Connect Computer (FastEthernet0) to Switch (FastEthernet0/1).',
+          description: 'Computer has a link to Switch.',
           completed: c.practicePcWired,
-          conceptHint: 'Use a straight-through cable to connect a computer to a switch.',
         ),
       if (buildingLink || !c.practiceLinkUp)
         ChapterStepCheck(
-          description: 'Wait for the Computer link to turn green. Use +30S STP to skip the switch wait.',
+          description: 'The switch forwards traffic on the Computer link.',
           completed: c.practiceLinkUp,
-          conceptHint: 'A switch waits before forwarding traffic on a new link. Tap a fault badge for help with a red link.',
         ),
       if (c.practiceServerOn && !c.practiceServerLinkUp)
         const ChapterStepCheck(
-          description: 'Connect Server (FastEthernet0) to a free port on Switch with Straight-Through. Wait for a green link.',
+          description: 'Server has a working link to Switch.',
           completed: false,
         ),
       if (!buildingLink && (!testing || !c.practicePcAddressSet))
         ChapterStepCheck(
-          description: 'Tap SELECT, then Computer. In IP CONFIG, save ${OroquietaCampaignController.practicePcIp} with mask ${OroquietaCampaignController.practiceSubnetMask}.',
+          description: 'Computer needs ${OroquietaCampaignController.practicePcIp} with mask ${OroquietaCampaignController.practiceSubnetMask}.',
           completed: c.practicePcAddressSet,
-          conceptHint: 'The address identifies the computer. The mask tells it which addresses share its local network.',
         ),
       if (!buildingLink && !c.practiceServerAddressSet)
         const ChapterStepCheck(
@@ -735,10 +650,8 @@ class _CampaignRackWorkbenchScreenState
         ),
       if (testing)
         ChapterStepCheck(
-          description: 'Tap PDU PING, then Computer, then Server. Look for SUCCESSFUL.',
+          description: 'Demonstrate a successful packet exchange from Computer to Server.',
           completed: c.practicePduSent,
-          conceptHint: 'A ping checks if the server can receive a packet and send a reply.',
-          cliHint: 'Tap SELECT, then Computer. Run ipconfig or ping ${OroquietaCampaignController.practiceServerIp} in COMMAND PROMPT.',
         ),
     ];
   }
@@ -814,7 +727,6 @@ class _CampaignRackWorkbenchScreenState
     final zones = _visibleZones(visibleIds);
     final steps = _isTutorial ? _tutorialSteps(c) : c.currentChapterSteps();
     final doneCount = steps.where((s) => s.completed).length;
-    final pendingTasks = steps.where((step) => !step.completed).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFF090E1A),
@@ -869,13 +781,7 @@ class _CampaignRackWorkbenchScreenState
                                         (_scopeCampus ||
                                             widget.rackId == 'rack_btled'))
                                       _buildEmptyRouterSlot(),
-                                    ...visibleDevices.map((device) {
-                                      final name = device.hostname.toLowerCase();
-                                      final isTaskDevice = pendingTasks.any(
-                                        (step) => step.description.toLowerCase().contains(name),
-                                      );
-                                      return _buildDeviceNode(device, isTaskDevice: isTaskDevice);
-                                    }),
+                                    ...visibleDevices.map(_buildDeviceNode),
                                     if (_mode == _WorkbenchMode.select)
                                       ...visibleLinks
                                           .map(_buildLinkFaultTapTarget),
@@ -913,81 +819,9 @@ class _CampaignRackWorkbenchScreenState
                                           width: 1.3,
                                         ),
                                       ),
-                                      child: Text(
-                                        _statusBanner,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontFamily: 'Silkscreen',
-                                          color: Color(0xFFE2E8F0),
-                                          fontSize: 8.5,
-                                        ),
-                                      ),
+                                      child: NetworkStatusMessage(_statusBanner),
                                     ),
                                   ),
-                                  if (!_isTutorial && pendingTasks.isNotEmpty) ...[
-                                    const SizedBox(height: 5),
-                                    Container(
-                                      key: const Key('live_rack_coach_bar'),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xE80B1426),
-                                        borderRadius: BorderRadius.circular(9),
-                                        border: Border.all(
-                                          color: HudPalette.amber.withValues(
-                                            alpha: 0.85,
-                                          ),
-                                          width: 1.1,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Flexible(
-                                            child: Text(
-                                              'COACH ${doneCount + 1}/${steps.length}: ${pendingTasks.first.description}',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          GamePressable(
-                                            key: const Key('rack_coach_focus_btn'),
-                                            onTap: () => _focusOnNextStep(
-                                              pendingTasks.first,
-                                            ),
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 7,
-                                                vertical: 3,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: HudPalette.amber,
-                                                borderRadius: BorderRadius.circular(5),
-                                              ),
-                                              child: const Text(
-                                                'FOCUS',
-                                                style: TextStyle(
-                                                  fontFamily: 'Silkscreen',
-                                                  color: Color(0xFF0B1220),
-                                                  fontSize: 7.5,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
                                 ],
                               ),
                             ),
@@ -1319,7 +1153,7 @@ class _CampaignRackWorkbenchScreenState
     );
   }
 
-  Widget _buildDeviceNode(NetworkDevice dev, {required bool isTaskDevice}) {
+  Widget _buildDeviceNode(NetworkDevice dev) {
     final bool isSelectedSource = _pendingSourceDeviceId == dev.id;
     final topo = _activeTopology;
 
@@ -1373,7 +1207,11 @@ class _CampaignRackWorkbenchScreenState
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: 'Silkscreen',
-                  color: isTaskDevice ? HudPalette.blue : Colors.white,
+                  color: widget.controller.instructionTargets.contains(
+                        dev.hostname,
+                      )
+                      ? HudPalette.blue
+                      : Colors.white,
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1516,18 +1354,161 @@ class _CampaignRackWorkbenchScreenState
     );
   }
 
+  Future<void> _showTaskHintDialog(List<ChapterStepCheck> steps) {
+    final c = widget.controller;
+    final nextStep = steps.where((s) => !s.completed).firstOrNull;
+    final conceptHint = _isTutorial
+        ? 'Power on Server, wire Computer -> Switch -> Server with Copper Straight cables, and assign matching 192.168.10.x /24 IPs.'
+        : c.currentBriefing.beginnerAnalogy;
+
+    return showGameDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.72),
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF0D1526),
+              border: Border.all(color: const Color(0xFF3B4D6B), width: 2),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF13203A),
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFF2B3B56), width: 2),
+                    ),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.lightbulb_outline,
+                        color: HudPalette.amber,
+                        size: 18,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'TASK HINT',
+                          style: TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: HudPalette.amber,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nextStep != null ? 'NEXT STEP' : 'STATUS',
+                        style: const TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: HudPalette.cyan,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        nextStep?.description ??
+                            'All checklist steps are complete.',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'CONCEPT CLUE',
+                        style: TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: HudPalette.cyan,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        conceptHint,
+                        style: const TextStyle(
+                          color: Color(0xFFCBD5E1),
+                          fontSize: 12,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'CLI tip: type "?" or "show ip interface brief" inside a device terminal to inspect ports.',
+                        style: TextStyle(
+                          color: HudPalette.textMuted,
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: GamePressable(
+                          onTap: () => Navigator.of(dialogContext).pop(),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF13203A),
+                              border: Border.all(
+                                color: HudPalette.amber,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: const Text(
+                              'GOT IT',
+                              style: TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: HudPalette.amber,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTaskDrawer({
     required double width,
     required List<ChapterStepCheck> steps,
   }) {
     final c = widget.controller;
     final targets = c.instructionTargets;
-    final String hintTag = switch (_hintTier) {
-      1 => 'T1:CONCEPT',
-      2 => 'T2:TARGET',
-      3 => 'T3:CLI',
-      _ => 'HINTS',
-    };
     return Container(
       width: width,
       decoration: const BoxDecoration(
@@ -1560,30 +1541,43 @@ class _CampaignRackWorkbenchScreenState
                   ),
                 ),
                 GamePressable(
-                  onTap: () => setState(() => _hintTier = (_hintTier + 1) % 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset(
-                        'assets/images/portraits/ping.png',
-                        width: 16,
-                        height: 16,
-                        filterQuality: FilterQuality.none,
+                  key: const Key('workbench_hint_btn'),
+                  onTap: () => _showTaskHintDialog(steps),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF13203A),
+                      border: Border.all(
+                        color: HudPalette.amber,
+                        width: 1.2,
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        hintTag,
-                        style: const TextStyle(
-                          fontFamily: 'Silkscreen',
-                          color: HudPalette.cyan,
-                          fontSize: 8,
-                          fontWeight: FontWeight.w700,
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.lightbulb_outline,
+                          color: HudPalette.amber,
+                          size: 12,
                         ),
-                      ),
-                    ],
+                        SizedBox(width: 3),
+                        Text(
+                          'HINT',
+                          style: TextStyle(
+                            fontFamily: 'Silkscreen',
+                            color: HudPalette.amber,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(width: 6),
                 Tooltip(
                   message: 'Hide Checklist',
                   child: GamePressable(
@@ -1618,12 +1612,6 @@ class _CampaignRackWorkbenchScreenState
                     itemCount: steps.length,
                     itemBuilder: (context, idx) {
                       final s = steps[idx];
-                      final String? shownHint = switch (_hintTier) {
-                        1 => s.conceptHint ?? s.targetHint ?? s.cliHint,
-                        2 => s.targetHint ?? s.cliHint ?? s.conceptHint,
-                        3 => s.cliHint ?? s.targetHint ?? s.conceptHint,
-                        _ => null,
-                      };
                       return Container(
                         margin: const EdgeInsets.only(bottom: 6),
                         padding: const EdgeInsets.all(7),
@@ -1667,19 +1655,6 @@ class _CampaignRackWorkbenchScreenState
                                 ),
                               ],
                             ),
-                            if (shownHint != null) ...[
-                              const SizedBox(height: 4),
-                              CampaignInstructionText(
-                                'Hint: $shownHint',
-                                targets: targets,
-                                style: TextStyle(
-                                  fontFamily:
-                                      _hintTier == 3 ? 'monospace' : null,
-                                  color: HudPalette.amber,
-                                  fontSize: 9.5,
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                       );

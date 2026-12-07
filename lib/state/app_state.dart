@@ -160,10 +160,14 @@ class NetTraceAppState extends ChangeNotifier {
   double _masterVolume = 0.80;
   double _musicVolume = 0.45;
   double _sfxVolume = 0.90;
+  bool _inGameMusicEnabled = true;
   bool _backgroundMotion = true;
   bool _highQualityShaders = true;
   bool _leftHandedControls = false;
   double _touchControlScale = 1.0;
+  int? _termsAcceptedAtMs;
+  String _termsVersion = '1.0';
+  Map<String, dynamic>? _sandboxTopologyJson;
 
   final Map<int, CampaignSaveSlot> _saveSlots = {};
   final Map<int, int> _deletedSaveSlots = {};
@@ -179,10 +183,15 @@ class NetTraceAppState extends ChangeNotifier {
   double get masterVolume => _masterVolume;
   double get musicVolume => _musicVolume;
   double get sfxVolume => _sfxVolume;
+  bool get inGameMusicEnabled => _inGameMusicEnabled;
   bool get backgroundMotion => _backgroundMotion;
   bool get highQualityShaders => _highQualityShaders;
   bool get leftHandedControls => _leftHandedControls;
   double get touchControlScale => _touchControlScale;
+  int? get termsAcceptedAtMs => _termsAcceptedAtMs;
+  String get termsVersion => _termsVersion;
+  bool get hasAcceptedTerms => _termsAcceptedAtMs != null;
+  Map<String, dynamic>? get sandboxTopologyJson => _sandboxTopologyJson;
 
   Map<int, CampaignSaveSlot> get saveSlots => Map.unmodifiable(_saveSlots);
   int get activeSaveSlot => _activeSaveSlot;
@@ -296,6 +305,13 @@ class NetTraceAppState extends ChangeNotifier {
     onPersistRequested?.call();
   }
 
+  void setInGameMusicEnabled(bool enabled) {
+    if (_inGameMusicEnabled == enabled) return;
+    _inGameMusicEnabled = enabled;
+    notifyListeners();
+    onPersistRequested?.call();
+  }
+
   void setBackgroundMotion(bool enabled) {
     if (_backgroundMotion == enabled) return;
     _backgroundMotion = enabled;
@@ -325,6 +341,20 @@ class NetTraceAppState extends ChangeNotifier {
     onPersistRequested?.call();
   }
 
+  void recordTermsAccepted({String version = '1.0'}) {
+    _termsAcceptedAtMs = DateTime.now().millisecondsSinceEpoch;
+    _termsVersion = version;
+    notifyListeners();
+    onPersistRequested?.call();
+  }
+
+  void setSandboxTopologyJson(Map<String, dynamic>? topology) {
+    _sandboxTopologyJson = topology == null
+        ? null
+        : Map<String, dynamic>.from(topology);
+    onPersistRequested?.call();
+  }
+
   Map<String, dynamic> toAccountSnapshotJson() {
     return {
       'fullName': _fullName,
@@ -334,10 +364,15 @@ class NetTraceAppState extends ChangeNotifier {
       'masterVolume': _masterVolume,
       'musicVolume': _musicVolume,
       'sfxVolume': _sfxVolume,
+      'inGameMusicEnabled': _inGameMusicEnabled,
       'backgroundMotion': _backgroundMotion,
       'highQualityShaders': _highQualityShaders,
       'leftHandedControls': _leftHandedControls,
       'touchControlScale': _touchControlScale,
+      if (_termsAcceptedAtMs != null) 'termsAcceptedAtMs': _termsAcceptedAtMs,
+      'termsVersion': _termsVersion,
+      if (_sandboxTopologyJson != null)
+        'sandboxTopology': _sandboxTopologyJson,
       'activeSaveSlot': _activeSaveSlot,
       'unlockedLessons': _unlockedLessons.map((e) => e.toJson()).toList(),
       'saveSlots': {
@@ -361,6 +396,7 @@ class NetTraceAppState extends ChangeNotifier {
     _masterVolume = (data['masterVolume'] as num?)?.toDouble() ?? 0.80;
     _musicVolume = (data['musicVolume'] as num?)?.toDouble() ?? 0.45;
     _sfxVolume = (data['sfxVolume'] as num?)?.toDouble() ?? 0.90;
+    _inGameMusicEnabled = data['inGameMusicEnabled'] as bool? ?? true;
     _backgroundMotion = data['backgroundMotion'] as bool? ?? true;
     _highQualityShaders = data['highQualityShaders'] as bool? ?? true;
     _leftHandedControls = data['leftHandedControls'] as bool? ?? false;
@@ -368,6 +404,11 @@ class NetTraceAppState extends ChangeNotifier {
         ((data['touchControlScale'] as num?)?.toDouble() ?? 1.0)
             .clamp(0.8, 1.3)
             .toDouble();
+    _termsAcceptedAtMs = (data['termsAcceptedAtMs'] as num?)?.toInt();
+    _termsVersion = (data['termsVersion'] as String?) ?? '1.0';
+    _sandboxTopologyJson = data['sandboxTopology'] is Map
+        ? Map<String, dynamic>.from(data['sandboxTopology'] as Map)
+        : null;
     _activeSaveSlot = ((data['activeSaveSlot'] as num?)?.toInt() ?? 1).clamp(
       1,
       3,
@@ -417,6 +458,8 @@ class NetTraceAppState extends ChangeNotifier {
     _deletedSaveSlots.clear();
     _unlockedLessons.clear();
     _activeSaveSlot = 1;
+    _termsAcceptedAtMs = null;
+    _sandboxTopologyJson = null;
     notifyListeners();
   }
 }

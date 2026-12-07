@@ -35,6 +35,7 @@ Future<void> showSettingsModal(
 }) {
   return showGameDialog<void>(
     context: context,
+    useSafeArea: false,
     barrierColor: Colors.black.withValues(alpha: 0.72),
     builder: (_) => _SettingsDialog(
       guidedRouteEnabled: guidedRouteEnabled,
@@ -64,6 +65,14 @@ Future<void> showBackupRestoreModal(BuildContext context) {
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.72),
     builder: (_) => const _BackupRestoreDialog(),
+  );
+}
+
+Future<void> showTermsAndConditionsModal(BuildContext context) {
+  return showGameDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.72),
+    builder: (_) => const _TermsAndConditionsDialog(),
   );
 }
 
@@ -1114,19 +1123,12 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     final screen = MediaQuery.of(context).size;
     final railWidth = screen.width < 520 ? 124.0 : 164.0;
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 740,
-          maxHeight: (screen.height - 24).clamp(260.0, 480.0),
-        ),
+    return Dialog.fullscreen(
+      backgroundColor: const Color(0xFF0D1526),
+      child: SafeArea(
+        maintainBottomViewPadding: true,
         child: Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFF0D1526),
-            border: Border.all(color: const Color(0xFF3B4D6B), width: 2),
-          ),
+          decoration: const BoxDecoration(color: Color(0xFF0D1526)),
           child: Column(
             children: [
               // Top header bar (Minecraft Bedrock style)
@@ -1369,6 +1371,22 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                                     label: 'MUSIC VOLUME',
                                     value: state.musicVolume,
                                     onChanged: state.setMusicVolume,
+                                  ),
+                                ),
+                                const Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: Color(0xFF1E2C44),
+                                ),
+                                _McSettingRow(
+                                  title: 'IN-GAME MUSIC',
+                                  subtitle:
+                                      'Music for gameplay and cutscenes',
+                                  trailing: _McBlockyToggle(
+                                    value: state.inGameMusicEnabled,
+                                    onTap: () => state.setInGameMusicEnabled(
+                                      !state.inGameMusicEnabled,
+                                    ),
                                   ),
                                 ),
                                 const Divider(
@@ -1639,6 +1657,36 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                                         style: TextStyle(
                                           fontFamily: 'Silkscreen',
                                           color: Color(0xFFF3A833),
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                _McSettingRow(
+                                  title: 'TERMS & CONDITIONS',
+                                  subtitle: 'Read app rules and data policy',
+                                  trailing: GamePressable(
+                                    onTap: () =>
+                                        showTermsAndConditionsModal(context),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 7,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF13203A),
+                                        border: Border.all(
+                                          color: const Color(0xFF38BDF8),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'READ',
+                                        style: TextStyle(
+                                          fontFamily: 'Silkscreen',
+                                          color: Color(0xFF38BDF8),
                                           fontSize: 9,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -2588,6 +2636,96 @@ class _BackupRestoreDialogState extends State<_BackupRestoreDialog> {
                 onTap: _busy ? null : _restore,
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TermsAndConditionsDialog extends StatelessWidget {
+  const _TermsAndConditionsDialog();
+
+  static const _sections = <(String, String)>[
+    (
+      '1. EDUCATIONAL USE & FAIR PLAY',
+      'NetTrace teaches CCNA networking concepts through interactive missions and labs. Use the app for learning, practice, and classroom assignments.',
+    ),
+    (
+      '2. ACCOUNTS, GUEST MODE & OFFLINE POLICY',
+      'Guest progress stays on your device. Google and GitHub accounts sync progress to Firebase Firestore. Google-connected sessions require an active internet connection and sign out when offline.',
+    ),
+    (
+      '3. CLASSROOMS & INSTRUCTOR ACCESS',
+      'Instructors create classrooms, manage tasks, and review student submissions. Students must join with a valid class code and submit their own work.',
+    ),
+    (
+      '4. ACCEPTABLE CONTENT & PRIVACY',
+      'Do not enter real passwords, private keys, or sensitive personal data into classroom answers, nicknames, or study notes.',
+    ),
+    (
+      '5. SECURITY REPORTING & UPDATES',
+      'Report suspicious activity or access issues from Security & Privacy. Access may change when your classroom role changes or membership ends.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return _PixelModalShell(
+      title: 'TERMS & CONDITIONS',
+      maxWidth: 540,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'By signing in or continuing as Guest, you agree to these NetTrace terms.',
+            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: ListView.separated(
+              itemCount: _sections.length,
+              separatorBuilder: (_, _) =>
+                  const Divider(height: 14, color: Color(0xFF1E2C44)),
+              itemBuilder: (context, index) {
+                final (heading, body) = _sections[index];
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      heading,
+                      style: const TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: Color(0xFFF3A833),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      body,
+                      style: const TextStyle(
+                        color: Color(0xFFCBD5E1),
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: CyberButton(
+              label: 'CLOSE',
+              width: 120,
+              height: 36,
+              variant: PixelButtonVariant.primary,
+              showChevron: false,
+              onTap: () => Navigator.of(context).pop(),
+            ),
           ),
         ],
       ),

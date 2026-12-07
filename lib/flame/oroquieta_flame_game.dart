@@ -466,7 +466,8 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
         final len = math.sqrt(dCol * dCol + dRow * dRow);
         if (len > 0.001) {
           const walkSpeedTilesPerSec = 4.8;
-          final dist = walkSpeedTilesPerSec * stepDt;
+          final strength = math.min(1.0, len / math.sqrt2);
+          final dist = walkSpeedTilesPerSec * stepDt * strength;
           dCol = (dCol / len) * dist;
           dRow = (dRow / len) * dist;
           controller.movePlayerStep(dCol, dRow);

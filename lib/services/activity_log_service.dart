@@ -97,6 +97,7 @@ class ActivityLogService extends ChangeNotifier {
   final List<AppNotification> _notifications = [];
   String _accountScope = 'guest';
   int _counter = 0;
+  VoidCallback? onSyncRequested;
 
   List<AuditLogEntry> get auditLogs => List.unmodifiable(_auditLogs);
   List<AppNotification> get notifications => List.unmodifiable(_notifications);
@@ -149,6 +150,70 @@ class ActivityLogService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Map<String, dynamic> toSyncJson() => {
+    'auditLogs': _auditLogs.map((entry) => entry.toJson()).toList(),
+    'notifications': _notifications.map((note) => note.toJson()).toList(),
+  };
+
+  void mergeFromCloud(Map<String, dynamic>? data) {
+    if (data == null) return;
+    var changed = false;
+
+    final rawAudit = data['auditLogs'];
+    if (rawAudit is Iterable) {
+      final byId = {for (final entry in _auditLogs) entry.id: entry};
+      for (final item in rawAudit) {
+        if (item is Map) {
+          final parsed = AuditLogEntry.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+          if (parsed.id.isNotEmpty && !byId.containsKey(parsed.id)) {
+            byId[parsed.id] = parsed;
+            changed = true;
+          }
+        }
+      }
+      if (changed) {
+        final merged = byId.values.toList()
+          ..sort((a, b) => b.timestampMs.compareTo(a.timestampMs));
+        _auditLogs
+          ..clear()
+          ..addAll(merged.take(_maxAuditEntries));
+      }
+    }
+
+    final rawNotes = data['notifications'];
+    if (rawNotes is Iterable) {
+      final byId = {for (final note in _notifications) note.id: note};
+      for (final item in rawNotes) {
+        if (item is Map) {
+          final parsed = AppNotification.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+          if (parsed.id.isNotEmpty) {
+            final existing = byId[parsed.id];
+            if (existing == null || (!existing.read && parsed.read)) {
+              byId[parsed.id] = parsed;
+              changed = true;
+            }
+          }
+        }
+      }
+      if (changed) {
+        final merged = byId.values.toList()
+          ..sort((a, b) => b.timestampMs.compareTo(a.timestampMs));
+        _notifications
+          ..clear()
+          ..addAll(merged.take(_maxNotifications));
+      }
+    }
+
+    if (changed) {
+      notifyListeners();
+      _persist();
+    }
+  }
+
   void recordAudit({
     required String action,
     required String actor,
@@ -173,6 +238,7 @@ class ActivityLogService extends ChangeNotifier {
     }
     notifyListeners();
     _persist();
+    onSyncRequested?.call();
   }
 
   void pushNotification({
@@ -198,6 +264,7 @@ class ActivityLogService extends ChangeNotifier {
     }
     notifyListeners();
     _persist();
+    onSyncRequested?.call();
   }
 
   void markAllNotificationsRead() {
@@ -211,6 +278,7 @@ class ActivityLogService extends ChangeNotifier {
     if (!changed) return;
     notifyListeners();
     _persist();
+    onSyncRequested?.call();
   }
 
   void clearNotifications() {
@@ -218,6 +286,7 @@ class ActivityLogService extends ChangeNotifier {
     _notifications.clear();
     notifyListeners();
     _persist();
+    onSyncRequested?.call();
   }
 
   void _persist() {

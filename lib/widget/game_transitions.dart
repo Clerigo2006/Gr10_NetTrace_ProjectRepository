@@ -51,9 +51,11 @@ Future<T?> showGameDialog<T>({
   required WidgetBuilder builder,
   Color? barrierColor,
   bool barrierDismissible = true,
+  bool useSafeArea = true,
 }) {
   return showDialog<T>(
     context: context,
+    useSafeArea: useSafeArea,
     builder: (context) {
       final child = builder(context);
       if (MediaQuery.disableAnimationsOf(context)) return child;
@@ -67,6 +69,117 @@ Future<T?> showGameDialog<T>({
         ? AnimationStyle.noAnimation
         : _dialogAnimation,
   );
+}
+
+Future<bool> showGameConfirmDialog({
+  required BuildContext context,
+  required String title,
+  String? message,
+  String cancelLabel = 'Cancel',
+  required String confirmLabel,
+  bool destructive = false,
+}) async {
+  final accent = destructive
+      ? const Color(0xFFF87171)
+      : const Color(0xFFF3A833);
+  return await showGameDialog<bool>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: 0.72),
+        builder: (dialogContext) => Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 16,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF0D1526),
+                border: Border.all(color: const Color(0xFF3B4D6B), width: 2),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF13203A),
+                      border: Border(
+                        bottom: BorderSide(color: Color(0xFF2B3B56), width: 2),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          destructive
+                              ? Icons.warning_amber_rounded
+                              : Icons.help_outline,
+                          color: accent,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: const TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (message != null && message.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                      child: Text(
+                        message,
+                        style: const TextStyle(
+                          color: Color(0xFFCBD5E1),
+                          fontSize: 13,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () =>
+                              Navigator.of(dialogContext).pop(false),
+                          child: Text(cancelLabel),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor: const Color(0xFF090E1A),
+                            shape: const RoundedRectangleBorder(),
+                          ),
+                          onPressed: () =>
+                              Navigator.of(dialogContext).pop(true),
+                          child: Text(confirmLabel),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ) ??
+      false;
 }
 
 Future<T?> showGameOverlay<T>({

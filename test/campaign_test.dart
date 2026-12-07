@@ -1558,7 +1558,7 @@ void main() {
       await tester.pump();
       expect(
         find.text(
-          'Unplug BSIT-Server(Fa0) and wire it to BSIT-SW1 (not another host).',
+          'BSIT-Server has no direct link to BSIT-SW1.',
         ),
         findsOneWidget,
       );
@@ -2382,8 +2382,8 @@ void main() {
           .primaryNic!
           .connectedLinkId!;
       final caseALink = topo.links.firstWhere((l) => l.id == caseALinkId);
-      expect(topo.linkFaultTag(caseALink), 'NEED STR');
-      expect(topo.diagnoseLinkFault(caseALink), contains('Straight-Through'));
+      expect(topo.linkFaultTag(caseALink), 'LINK DOWN');
+      expect(topo.diagnoseLinkFault(caseALink), contains('no carrier'));
 
       final bfptSensorLinkId = topo
           .getDevice(c.bfptSensorPcId)!
@@ -2469,6 +2469,14 @@ void main() {
         find.byKey(const Key('workbench_tasks_close_handle')),
         findsOneWidget,
       );
+
+      // Optional HINT button opens task hint dialog and closes cleanly
+      await tester.tap(find.byKey(const Key('workbench_hint_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('TASK HINT'), findsOneWidget);
+      await tester.tap(find.text('GOT IT'));
+      await tester.pumpAndSettle();
+      expect(find.text('TASK HINT'), findsNothing);
     },
   );
 

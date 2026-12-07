@@ -38,6 +38,7 @@ Future<void> showCampusBulletin(
   ClassroomRepository repository = const FirestoreClassroomRepository(),
 }) => showGameDialog<void>(
   context: context,
+  useSafeArea: false,
   builder: (_) => _ClassroomDialog(
     title: 'Campus Bulletin',
     bulletin: true,
@@ -101,73 +102,52 @@ class InstructorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _ClassroomTheme(
     child: Scaffold(
+      backgroundColor: const Color(0xFF0D1526),
       body: Stack(
         fit: StackFit.expand,
         children: [
           Image.asset(_labArt, fit: BoxFit.cover, excludeFromSemantics: true),
-          const ColoredBox(color: Color(0xBD090E1A)),
+          const ColoredBox(color: Color(0xEB0D1526)),
           SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 860),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: GameEntrance(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: const Color(0xFF3B4D6B),
-                          width: 2,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: Material(
-                          color: const Color(0xF50D1526),
-                          child: Column(
-                            children: [
-                              _PanelHeading(
-                                title: 'Instructor Mode',
-                                icon: PixelIconKind.monitor,
-                                action: Navigator.canPop(context)
-                                    ? GamePressable(
-                                        onTap: () =>
-                                            Navigator.of(context).maybePop(),
-                                        child: Container(
-                                          width: 32,
-                                          height: 30,
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF0B1220),
-                                            border: Border.all(
-                                              color: const Color(0xFF3B4D6B),
-                                              width: 1.5,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.chevron_left,
-                                            color: Colors.white,
-                                            size: 20,
-                                          ),
-                                        ),
-                                      )
-                                    : const SizedBox(width: 32),
-                              ),
-                              Expanded(
-                                child: _ClassroomBoard(
-                                  repository: repository,
-                                  instructor: true,
+            maintainBottomViewPadding: true,
+            child: GameEntrance(
+              child: Material(
+                color: Colors.transparent,
+                child: Column(
+                  children: [
+                    _PanelHeading(
+                      title: 'Instructor Mode',
+                      icon: PixelIconKind.monitor,
+                      action: Navigator.canPop(context)
+                          ? GamePressable(
+                              onTap: () => Navigator.of(context).maybePop(),
+                              child: Container(
+                                width: 32,
+                                height: 30,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0B1220),
+                                  border: Border.all(
+                                    color: const Color(0xFF3B4D6B),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.chevron_left,
+                                  color: Colors.white,
+                                  size: 20,
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
+                            )
+                          : const SizedBox(width: 32),
+                    ),
+                    Expanded(
+                      child: _ClassroomBoard(
+                        repository: repository,
+                        instructor: true,
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -193,40 +173,31 @@ class _ClassroomDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _ClassroomTheme(
-    child: Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 740, maxHeight: 490),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFF3B4D6B), width: 2),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: Material(
-              color: const Color(0xFF0D1526),
-              child: Column(
-                children: [
-                  _PanelHeading(
-                    title: title,
-                    icon: icon,
-                    action: _buttonFeedback(
-                      IconButton(
-                        tooltip: 'Close',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(
-                          Icons.chevron_left,
-                          color: Colors.white,
-                        ),
-                      ),
-                      enabled: true,
+    child: Dialog.fullscreen(
+      backgroundColor: const Color(0xFF0D1526),
+      child: SafeArea(
+        maintainBottomViewPadding: true,
+        child: Material(
+          color: const Color(0xFF0D1526),
+          child: Column(
+            children: [
+              _PanelHeading(
+                title: title,
+                icon: icon,
+                action: _buttonFeedback(
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.chevron_left,
+                      color: Colors.white,
                     ),
                   ),
-                  Expanded(child: child),
-                ],
+                  enabled: true,
+                ),
               ),
-            ),
+              Expanded(child: child),
+            ],
           ),
         ),
       ),
@@ -360,32 +331,20 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
         ),
       );
 
-  Future<void> _openAuditLog() => showGameDialog<void>(
+  Future<void> _openAuditLog(Classroom room) => showGameDialog<void>(
         context: context,
-        builder: (_) => const _AuditLogDialog(),
+        builder: (_) => _AuditLogDialog(repository: _repository, room: room),
       );
 
   Future<void> _deleteTask(Classroom room, ClassroomTask task) async {
-    final confirmed = await showGameDialog<bool>(
+    final confirmed = await showGameConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete task?'),
-        content: Text(
-          'Delete ${task.title} and all student attempts for this task?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      title: 'Delete task?',
+      message: 'Delete ${task.title} and all student attempts for this task?',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     try {
       await _repository.deleteTask(room.code, task.id);
       ActivityLogService.instance.recordAudit(
@@ -420,26 +379,14 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
   );
 
   Future<void> _leaveClassroom(Classroom room) async {
-    final confirmed = await showGameDialog<bool>(
+    final confirmed = await showGameConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Leave classroom?'),
-        content: Text(
-          'You will lose access to ${room.name} tasks until you join again.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Leave'),
-          ),
-        ],
-      ),
+      title: 'Leave classroom?',
+      message: 'You will lose access to ${room.name} tasks until you join again.',
+      confirmLabel: 'Leave',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     try {
       await _repository.leaveClassroom(room.code);
       if (mounted) _refresh();
@@ -682,7 +629,7 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                         _BoardRailAction(
                           icon: Icons.history,
                           label: 'Activity log',
-                          onTap: _openAuditLog,
+                          onTap: () => _openAuditLog(room),
                         ),
                         _BoardRailAction(
                           icon: Icons.copy,
@@ -842,24 +789,14 @@ class _MemberListState extends State<_MemberList> {
   }
 
   Future<void> _remove(ClassroomMember member) async {
-    final confirmed = await showGameDialog<bool>(
+    final confirmed = await showGameConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove student access?'),
-        content: Text('${member.nickname} will lose access to this classroom.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+      title: 'Remove student access?',
+      message: '${member.nickname} will lose access to this classroom.',
+      confirmLabel: 'Remove',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     try {
       await widget.repository.removeMember(widget.room.code, member.uid);
       ActivityLogService.instance.recordAudit(
@@ -1980,8 +1917,26 @@ class _InstructorReportDialogState extends State<_InstructorReportDialog> {
   );
 }
 
-class _AuditLogDialog extends StatelessWidget {
-  const _AuditLogDialog();
+class _AuditLogDialog extends StatefulWidget {
+  const _AuditLogDialog({required this.repository, required this.room});
+
+  final ClassroomRepository repository;
+  final Classroom room;
+
+  @override
+  State<_AuditLogDialog> createState() => _AuditLogDialogState();
+}
+
+class _AuditLogDialogState extends State<_AuditLogDialog> {
+  late final Future<List<AuditLogEntry>> _cloudLogs = _load();
+
+  Future<List<AuditLogEntry>> _load() async {
+    try {
+      return await widget.repository.auditLogs(widget.room.code);
+    } catch (_) {
+      return const <AuditLogEntry>[];
+    }
+  }
 
   String _formatTime(int timestampMs) {
     if (timestampMs <= 0) return '';
@@ -1997,61 +1952,70 @@ class _AuditLogDialog extends StatelessWidget {
     return _ClassroomDialog(
       title: 'Activity Log',
       icon: PixelIconKind.notebook,
-      child: ListenableBuilder(
-        listenable: service,
-        builder: (context, _) {
-          final logs = service.auditLogs;
-          if (logs.isEmpty) {
-            return const Center(child: Text('No activity recorded yet.'));
+      child: FutureBuilder<List<AuditLogEntry>>(
+        future: _cloudLogs,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const _Loading();
           }
-          return ListView.separated(
-            padding: const EdgeInsets.all(12),
-            itemCount: logs.length,
-            separatorBuilder: (_, _) =>
-                const Divider(height: 1, color: Color(0xFF1E2C44)),
-            itemBuilder: (context, index) {
-              final entry = logs[index];
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      color: const Color(0xFF16283A),
-                      child: Text(
-                        entry.action.toUpperCase(),
-                        style: const TextStyle(
-                          fontFamily: 'Silkscreen',
-                          color: HudPalette.cyan,
-                          fontSize: 8.5,
+          final cloud = snapshot.data ?? const <AuditLogEntry>[];
+          return ListenableBuilder(
+            listenable: service,
+            builder: (context, _) {
+              final logs = cloud.isNotEmpty ? cloud : service.auditLogs;
+              if (logs.isEmpty) {
+                return const Center(child: Text('No activity recorded yet.'));
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.all(12),
+                itemCount: logs.length,
+                separatorBuilder: (_, _) =>
+                    const Divider(height: 1, color: Color(0xFF1E2C44)),
+                itemBuilder: (context, index) {
+                  final entry = logs[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          color: const Color(0xFF16283A),
+                          child: Text(
+                            entry.action.toUpperCase(),
+                            style: const TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: HudPalette.cyan,
+                              fontSize: 8.5,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        entry.details,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            entry.details,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _formatTime(entry.timestampMs),
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            color: HudPalette.textMuted,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _formatTime(entry.timestampMs),
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        color: HudPalette.textMuted,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
-                ),
+                  );
+                },
               );
             },
           );

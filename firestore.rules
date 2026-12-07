@@ -121,6 +121,19 @@ service cloud.firestore {
           allow delete: if instructor(code);
         }
       }
+
+      match /auditLogs/{logId} {
+        allow read: if instructor(code);
+        allow create: if instructor(code) &&
+          request.resource.data.keys().hasOnly(['action', 'actor', 'target', 'details', 'timestampMs', 'createdAt']) &&
+          text(request.resource.data.action, 48) &&
+          request.resource.data.actor == request.auth.uid &&
+          text(request.resource.data.target, 60) &&
+          text(request.resource.data.details, 300) &&
+          request.resource.data.timestampMs is int &&
+          request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
     }
   }
 }

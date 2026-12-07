@@ -121,6 +121,7 @@ class PlayerDatabaseService {
     _activeProvider = null;
     syncStatus.value = PlayerSyncStatus.idle;
     NetTraceAppState.instance.onPersistRequested = null;
+    ActivityLogService.instance.onSyncRequested = null;
   }
 
   Future<void> init() async {
@@ -128,6 +129,13 @@ class PlayerDatabaseService {
       _initialized = true;
       NetTraceAppState.instance.onPersistRequested = () {
         if (!_suppressPersist) {
+          unawaited(syncCurrentState());
+        }
+      };
+      ActivityLogService.instance.onSyncRequested = () {
+        if (!_suppressPersist &&
+            _activeUid != null &&
+            !NetTraceAppState.instance.isGuest) {
           unawaited(syncCurrentState());
         }
       };
@@ -187,6 +195,14 @@ class PlayerDatabaseService {
 
     _suppressPersist = true;
     NetTraceAppState.instance.applyAccountSnapshotJson(merged);
+    await ActivityLogService.instance.loadForAccount(uid);
+    ActivityLogService.instance.mergeFromCloud(cloudData);
+    ActivityLogService.instance.recordAudit(
+      action: 'sign_in',
+      actor: uid,
+      target: provider ?? 'account',
+      details: 'Signed in via ${provider ?? 'provider'}.',
+    );
     _suppressPersist = false;
 
     await _writeLocalCache(_userCacheKey(uid), {
@@ -201,13 +217,6 @@ class PlayerDatabaseService {
       syncStatus.value = PlayerSyncStatus.cloudSynced;
     }
 
-    await ActivityLogService.instance.loadForAccount(uid);
-    ActivityLogService.instance.recordAudit(
-      action: 'sign_in',
-      actor: uid,
-      target: provider ?? 'account',
-      details: 'Signed in via ${provider ?? 'provider'}.',
-    );
     final app = NetTraceAppState.instance;
     return !app.isGuest &&
         app.nickname.trim().isNotEmpty &&
@@ -237,6 +246,7 @@ class PlayerDatabaseService {
 
     final payload = <String, dynamic>{
       ...snapshot,
+      ...ActivityLogService.instance.toSyncJson(),
       'uid': uid,
       if (email != null && email.isNotEmpty) 'email': email,
       if (provider != null && provider.isNotEmpty) 'provider': provider,

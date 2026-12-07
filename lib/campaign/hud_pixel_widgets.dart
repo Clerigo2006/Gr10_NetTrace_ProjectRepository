@@ -637,3 +637,28 @@ class PixelIconSquareButton extends StatelessWidget {
     return button;
   }
 }
+
+
+class NetworkStatusMessage extends StatelessWidget {
+  const NetworkStatusMessage(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        message,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          color: HudPalette.textPrimary,
+          fontSize: 12,
+          height: 1.2,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+}

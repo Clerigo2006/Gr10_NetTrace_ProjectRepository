@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
@@ -291,4 +292,70 @@ void main() {
     expect(app.nickname, 'NetAce');
     expect(app.saveSlots[2]?.chapterIndex, 3);
   });
+
+  test(
+    'Terms acceptance, audit logs, notifications, and sandbox topology sync to cloud',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final cloud = _InMemoryCloudUserStore();
+      final database = PlayerDatabaseService.instance
+        ..configureForTesting(cloudStore: cloud);
+      addTearDown(database.resetForTesting);
+
+      final app = NetTraceAppState.instance..signOut();
+      final activity = ActivityLogService.instance..clearInMemory();
+
+      await database.loadForSignedInUser(uid: 'sync-extra-user', displayName: 'Tester');
+
+      app.recordTermsAccepted();
+      app.setSandboxTopologyJson({
+        'devices': [
+          {'id': 'custom_pc', 'name': 'CustomPC'},
+        ],
+        'links': <Map<String, dynamic>>[],
+      });
+      activity.recordAudit(
+        action: 'SYNC_TEST',
+        actor: 'Tester',
+        target: 'classroom',
+        details: 'Synced audit entry',
+      );
+      activity.pushNotification(
+        title: 'Sync Notice',
+        body: 'Cloud notification body',
+      );
+
+      await database.syncCurrentState();
+
+      final cloudDoc = cloud.docs['sync-extra-user']!;
+      expect(cloudDoc['termsAcceptedAtMs'], isNotNull);
+      expect(cloudDoc['termsVersion'], isNotNull);
+      expect(cloudDoc['sandboxTopology'], isA<Map>());
+      expect(cloudDoc['auditLogs'], isA<List>());
+      expect(cloudDoc['notifications'], isA<List>());
+
+      // Clear local state and prefs, then reload from cloud.
+      database.clearActiveSession();
+      app.signOut();
+      activity.clearInMemory();
+      SharedPreferences.setMockInitialValues({});
+
+      await database.loadForSignedInUser(uid: 'sync-extra-user');
+
+      expect(app.hasAcceptedTerms, isTrue);
+      expect(app.termsAcceptedAtMs, cloudDoc['termsAcceptedAtMs']);
+      expect(
+        (app.sandboxTopologyJson?['devices'] as List).first['id'],
+        'custom_pc',
+      );
+      expect(
+        activity.auditLogs.any((e) => e.details == 'Synced audit entry'),
+        isTrue,
+      );
+      expect(
+        activity.notifications.any((n) => n.title == 'Sync Notice'),
+        isTrue,
+      );
+    },
+  );
 }

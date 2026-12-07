@@ -13,7 +13,6 @@ Future<void> showDeviceInspectorModal({
   required SandboxTopology topology,
   required NetworkDevice device,
   void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing,
-  List<String> suggestedCommands = const [],
 }) {
   return showGameDialog<void>(
     context: context,
@@ -22,7 +21,6 @@ Future<void> showDeviceInspectorModal({
       topology: topology,
       device: device,
       onSuccessfulPing: onSuccessfulPing,
-      suggestedCommands: suggestedCommands,
     ),
   );
 }
@@ -32,13 +30,11 @@ class _DeviceInspectorDialog extends StatefulWidget {
     required this.topology,
     required this.device,
     this.onSuccessfulPing,
-    this.suggestedCommands = const [],
   });
 
   final SandboxTopology topology;
   final NetworkDevice device;
   final void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing;
-  final List<String> suggestedCommands;
 
   @override
   State<_DeviceInspectorDialog> createState() => _DeviceInspectorDialogState();
@@ -279,7 +275,6 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
       return _IosTerminalTab(
         topology: widget.topology,
         targetDevice: dev,
-        suggestedCommands: widget.suggestedCommands,
       );
     }
 
@@ -294,7 +289,6 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
             topology: widget.topology,
             host: dev,
             onSuccessfulPing: widget.onSuccessfulPing,
-            suggestedCommands: widget.suggestedCommands,
           );
         default:
           return _PhysicalAndPortsTab(topology: widget.topology, device: dev);
@@ -310,7 +304,6 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
           topology: widget.topology,
           host: dev,
           onSuccessfulPing: widget.onSuccessfulPing,
-          suggestedCommands: widget.suggestedCommands,
         );
       case 2:
         final consolePeer = widget.topology.getConsoleTarget(dev.id);
@@ -340,7 +333,6 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
           topology: widget.topology,
           targetDevice: consolePeer,
           bannerNote: 'RS232 CONSOLE CONNECTED TO ${consolePeer.hostname} (9600 8N1)',
-          suggestedCommands: widget.suggestedCommands,
         );
       default:
         return _PhysicalAndPortsTab(topology: widget.topology, device: dev);
@@ -569,13 +561,11 @@ class _IosTerminalTab extends StatefulWidget {
     required this.topology,
     required this.targetDevice,
     this.bannerNote,
-    this.suggestedCommands = const [],
   });
 
   final SandboxTopology topology;
   final NetworkDevice targetDevice;
   final String? bannerNote;
-  final List<String> suggestedCommands;
 
   @override
   State<_IosTerminalTab> createState() => _IosTerminalTabState();
@@ -596,36 +586,6 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
       });
   }
 
-  static const List<String> _routerQuickTokens = [
-    '?',
-    'en',
-    'conf t',
-    'int g0/0',
-    'ip address ',
-    'no shut',
-    'ip route ',
-    'ip dhcp pool ',
-    'sh ip int br',
-    'sh ip route',
-    'sh run',
-    'end',
-  ];
-
-  static const List<String> _switchQuickTokens = [
-    '?',
-    'en',
-    'conf t',
-    'vlan ',
-    'int f0/1',
-    'switchport mode access',
-    'switchport access vlan ',
-    'switchport mode trunk',
-    'sh vlan br',
-    'sh mac address-table',
-    'sh run',
-    'end',
-  ];
-
   @override
   void dispose() {
     _cmdController.dispose();
@@ -642,43 +602,24 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
     });
   }
 
-  void _submitCommand([String? overrideLine]) {
-    final text = overrideLine ?? _cmdController.text;
+  void _submitCommand() {
+    final text = _cmdController.text;
     IosCliEngine.executeIos(
       widget.topology, widget.targetDevice, text,
       onPingResult: GameSfx.playPacketResult,
     );
-    if (overrideLine == null) {
-      _cmdController.clear();
-      widget.targetDevice.draftIosCommand = '';
-    }
+    _cmdController.clear();
+    widget.targetDevice.draftIosCommand = '';
     _scrollToBottom();
     _inputFocus.requestFocus();
-  }
-
-  void _handleChipTap(String token) {
-    if (token.endsWith(' ')) {
-      _cmdController.text = '${_cmdController.text}$token';
-      _cmdController.selection = TextSelection.fromPosition(
-        TextPosition(offset: _cmdController.text.length),
-      );
-      _inputFocus.requestFocus();
-    } else {
-      _submitCommand(token);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final dev = widget.targetDevice;
-    final quickList = dev.type.isRouter
-        ? _routerQuickTokens
-        : _switchQuickTokens;
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final double availH = constraints.maxHeight;
-        final bool showChips = availH >= 132;
         final bool showBanner = widget.bannerNote != null && availH >= 152;
         final bool showLog = availH >= 64;
 
@@ -729,46 +670,6 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
             else
               const Spacer(),
             const SizedBox(height: 5),
-
-            // Mobile Quick-Key Shortcut Strip
-            if (showChips) ...[
-              SizedBox(
-                height: 28,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    _QuickChip(
-                      label: 'TAB',
-                      highlight: true,
-                      onTap: () {
-                        _cmdController.text = IosCliEngine.tabComplete(
-                          dev,
-                          _cmdController.text,
-                        );
-                        _cmdController.selection = TextSelection.fromPosition(
-                          TextPosition(offset: _cmdController.text.length),
-                        );
-                        _inputFocus.requestFocus();
-                      },
-                    ),
-                    ...widget.suggestedCommands.map(
-                      (cmd) => _QuickChip(
-                        label: cmd.trim(),
-                        highlight: true,
-                        onTap: () => _handleChipTap(cmd.trim()),
-                      ),
-                    ),
-                    ...quickList.map(
-                      (t) => _QuickChip(
-                        label: t.trim(),
-                        onTap: () => _handleChipTap(t),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 5),
-            ],
 
             // Command Input Row (always pinned visible above mobile keyboard)
             Container(
@@ -994,7 +895,7 @@ class _EndDeviceIpConfigTabState extends State<_EndDeviceIpConfigTab> {
                 child: _LabeledField(
                   label: 'IPV4 ADDRESS',
                   controller: _ipCtrl,
-                  hint: '192.168.10.10',
+                  hint: 'IPv4 address',
                 ),
               ),
               const SizedBox(width: 10),
@@ -1002,7 +903,7 @@ class _EndDeviceIpConfigTabState extends State<_EndDeviceIpConfigTab> {
                 child: _LabeledField(
                   label: 'SUBNET MASK',
                   controller: _maskCtrl,
-                  hint: '255.255.255.0',
+                  hint: 'Subnet mask',
                 ),
               ),
             ],
@@ -1014,7 +915,7 @@ class _EndDeviceIpConfigTabState extends State<_EndDeviceIpConfigTab> {
                 child: _LabeledField(
                   label: 'DEFAULT GATEWAY',
                   controller: _gwCtrl,
-                  hint: '192.168.10.1',
+                  hint: 'Default gateway',
                 ),
               ),
               const SizedBox(width: 10),
@@ -1022,7 +923,7 @@ class _EndDeviceIpConfigTabState extends State<_EndDeviceIpConfigTab> {
                 child: _LabeledField(
                   label: 'DNS SERVER',
                   controller: _dnsCtrl,
-                  hint: '192.168.10.2',
+                  hint: 'DNS server',
                 ),
               ),
             ],
@@ -1076,13 +977,11 @@ class _HostCommandPromptTab extends StatefulWidget {
     required this.topology,
     required this.host,
     this.onSuccessfulPing,
-    this.suggestedCommands = const [],
   });
 
   final SandboxTopology topology;
   final NetworkDevice host;
   final void Function(String sourceDeviceId, String targetIp)? onSuccessfulPing;
-  final List<String> suggestedCommands;
 
   @override
   State<_HostCommandPromptTab> createState() => _HostCommandPromptTabState();
@@ -1092,17 +991,6 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
   late final TextEditingController _cmdCtrl;
   final ScrollController _scrollCtrl = ScrollController();
   final FocusNode _focusNode = FocusNode();
-
-  static const List<String> _hostChips = [
-    'ipconfig /all',
-    'ipconfig /renew',
-    'ping ',
-    'nslookup ',
-    'print ',
-    'tracert ',
-    'arp -a',
-    'cls',
-  ];
 
   @override
   void initState() {
@@ -1121,8 +1009,8 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
     super.dispose();
   }
 
-  void _run([String? override]) {
-    final text = override ?? _cmdCtrl.text;
+  void _run() {
+    final text = _cmdCtrl.text;
     IosCliEngine.executeHostPrompt(
       widget.topology,
       widget.host,
@@ -1132,10 +1020,8 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
         widget.onSuccessfulPing?.call(widget.host.id, targetIp);
       },
     );
-    if (override == null) {
-      _cmdCtrl.clear();
-      widget.host.draftHostCommand = '';
-    }
+    _cmdCtrl.clear();
+    widget.host.draftHostCommand = '';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
         _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
@@ -1151,7 +1037,6 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final double availH = constraints.maxHeight;
-        final bool showChips = availH >= 122;
         final bool showLog = availH >= 64;
 
         return Column(
@@ -1168,7 +1053,7 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
                   ),
                   child: lines.isEmpty
                       ? const Text(
-                          'NetTrace OS [Version 1.0]\nType "help", "ipconfig", "ping <ip/domain>", or "nslookup <domain>".',
+                          'NetTrace OS [Version 1.0]\nType "help" for available commands.',
                           style: TextStyle(
                             fontFamily: 'monospace',
                             color: Color(0xFFE2E8F0),
@@ -1194,40 +1079,6 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
             else
               const Spacer(),
             const SizedBox(height: 5),
-            if (showChips) ...[
-              SizedBox(
-                height: 28,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    ...widget.suggestedCommands.map((cmd) {
-                      return _QuickChip(
-                        label: cmd.trim(),
-                        highlight: true,
-                        onTap: () => _run(cmd.trim()),
-                      );
-                    }),
-                    ..._hostChips.map((chip) {
-                      return _QuickChip(
-                        label: chip.trim(),
-                        onTap: () {
-                          if (chip.endsWith(' ')) {
-                            _cmdCtrl.text = chip;
-                            _cmdCtrl.selection = TextSelection.fromPosition(
-                              TextPosition(offset: _cmdCtrl.text.length),
-                            );
-                            _focusNode.requestFocus();
-                          } else {
-                            _run(chip);
-                          }
-                        },
-                      );
-                    }),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 5),
-            ],
             Container(
               height: 36,
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1262,7 +1113,7 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
                       decoration: const InputDecoration(
                         isCollapsed: true,
                         border: InputBorder.none,
-                        hintText: 'ping nettrace.lab',
+                        hintText: 'Enter command',
                         hintStyle: TextStyle(
                           color: Color(0xFF475569),
                           fontSize: 12,
@@ -1479,7 +1330,7 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
               child: _LabeledField(
                 label: 'POOL NETWORK',
                 controller: _netCtrl,
-                hint: '192.168.10.0',
+                hint: 'Network address',
               ),
             ),
             const SizedBox(width: 8),
@@ -1487,7 +1338,7 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
               child: _LabeledField(
                 label: 'SUBNET MASK',
                 controller: _maskCtrl,
-                hint: '255.255.255.0',
+                hint: 'Subnet mask',
               ),
             ),
             const SizedBox(width: 8),
@@ -1495,7 +1346,7 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
               child: _LabeledField(
                 label: 'START IP',
                 controller: _startCtrl,
-                hint: '192.168.10.50',
+                hint: 'Start IP',
               ),
             ),
           ],
@@ -1507,7 +1358,7 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
               child: _LabeledField(
                 label: 'DEFAULT GATEWAY',
                 controller: _gwCtrl,
-                hint: '192.168.10.1',
+                hint: 'Default gateway',
               ),
             ),
             const SizedBox(width: 8),
@@ -1515,7 +1366,7 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
               child: _LabeledField(
                 label: 'DNS SERVER',
                 controller: _dnsCtrl,
-                hint: '192.168.10.2',
+                hint: 'DNS server',
               ),
             ),
             const SizedBox(width: 8),
@@ -1614,7 +1465,7 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
               child: _LabeledField(
                 label: 'DOMAIN NAME',
                 controller: _domainCtrl,
-                hint: 'intranet.lab',
+                hint: 'Domain name',
               ),
             ),
             const SizedBox(width: 8),
@@ -1623,7 +1474,7 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
               child: _LabeledField(
                 label: 'A-RECORD IPV4',
                 controller: _recordIpCtrl,
-                hint: '192.168.10.2',
+                hint: 'IPv4 address',
               ),
             ),
             const SizedBox(width: 8),
@@ -1734,52 +1585,6 @@ class _LabeledField extends StatelessWidget {
           height: 36,
         ),
       ],
-    );
-  }
-}
-
-class _QuickChip extends StatelessWidget {
-  const _QuickChip({
-    required this.label,
-    required this.onTap,
-    this.highlight = false,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: GamePressable(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: highlight
-                ? const Color(0xFF1E293B)
-                : const Color(0xFF141C2E),
-            border: Border.all(
-              color: highlight
-                  ? const Color(0xFFF3A833)
-                  : const Color(0xFF546082),
-              width: 1.5,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'monospace',
-              color: highlight ? const Color(0xFFF3A833) : Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
