@@ -358,4 +358,68 @@ void main() {
       );
     },
   );
+
+  test(
+    'Exact mid-chapter saveProgress syncs to Firebase cloud store and restores on fresh device',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final cloud = _InMemoryCloudUserStore();
+      final database = PlayerDatabaseService.instance;
+      database.resetForTesting();
+      database.configureForTesting(cloudStore: cloud);
+      final app = NetTraceAppState.instance;
+      app.signOut();
+
+      await database.loadForSignedInUser(
+        uid: 'exact-progress-user',
+        email: 'exact@oroquieta.edu.ph',
+        provider: 'google',
+      );
+      app.setProfile(
+        fullName: 'Exact Tester',
+        nickname: 'EXACT',
+        isGuest: false,
+      );
+
+      final ctrl = OroquietaCampaignController(enforceNpcQuestLoop: true);
+      addTearDown(ctrl.dispose);
+      ctrl.questPhase = ChapterQuestPhase.inProgress;
+      ctrl.straightCables = 4;
+      ctrl.powerOnBsitServer();
+      ctrl.patchBsitLanCables();
+      ctrl.saveProgress(2);
+
+      // Flush pending async cloud sync triggered by writeSaveSlot.
+      await database.syncCurrentState();
+
+      final cloudDoc = cloud.docs['exact-progress-user']!;
+      final cloudSlot =
+          (cloudDoc['saveSlots'] as Map)['2'] as Map<String, dynamic>;
+      expect(cloudSlot['topologyJson'], isA<Map>());
+      expect(cloudSlot['practiceTopologyJson'], isA<Map>());
+
+      // Simulate signing in on a fresh device (wipe local memory + prefs).
+      database.clearActiveSession();
+      app.signOut();
+      SharedPreferences.setMockInitialValues({});
+
+      await database.loadForSignedInUser(uid: 'exact-progress-user');
+      final restoredSlot = app.saveSlots[2]!;
+      final restored = OroquietaCampaignController(
+        initialSave: restoredSlot,
+        enforceNpcQuestLoop: true,
+      );
+      addTearDown(restored.dispose);
+
+      final steps = restored.currentChapterSteps();
+      expect(restored.chapterIndex, 0);
+      expect(steps[0].completed, isTrue);
+      expect(steps[1].completed, isTrue);
+      expect(steps[2].completed, isFalse);
+      expect(
+        restored.topology.getDevice(restored.bsitServerId)!.poweredOn,
+        isTrue,
+      );
+    },
+  );
 }

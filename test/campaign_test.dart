@@ -16,6 +16,7 @@ import 'package:nettrace_development/flame/iso_map_component.dart';
 import 'package:nettrace_development/flame/oroquieta_flame_game.dart';
 import 'package:nettrace_development/flame/world_ambient_fx.dart';
 import 'package:nettrace_development/flame/world_lighting_fx.dart';
+import 'package:nettrace_development/widget/virtual_thumbstick.dart';
 import 'package:nettrace_development/sandbox/ios_cli_engine.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
 import 'package:nettrace_development/state/app_state.dart';
@@ -694,7 +695,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('MAIN MENU'), findsNothing);
 
-      await tester.tap(find.text('FIELD GUIDE'));
+      await tester.tap(find.byKey(const Key('hud_field_guide_btn')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('PING (CAMPUS CAT)'), findsOneWidget);
@@ -3361,5 +3362,152 @@ void main() {
     expect(find.text('SAVE'), findsNWidgets(2));
     // Slot 2 renders its memory thumbnail.
     expect(find.byType(Image), findsWidgets);
+  });
+
+  testWidgets('Top-right HUD dock slides right on world tap and returns on arrow tap',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 420);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final saveSlot = CampaignSaveSlot(
+      slotId: 1,
+      chapterIndex: 1,
+      mapFolder: 'campus',
+      buildingName: 'Campus',
+      chapterTitle: 'Chapter 1',
+      playerRow: 10,
+      playerCol: 10,
+      straightCables: 2,
+      crossCables: 0,
+      hasConsoleCable: false,
+      hasSpareRouter: false,
+      savedAtLabel: 'Now',
+      updatedAtMs: 1,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: IsometricCampusScreen(initialSave: saveSlot),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final menuOpacityFinder = find.ancestor(
+      of: find.byKey(const Key('hud_menu_btn')),
+      matching: find.byType(AnimatedOpacity),
+    );
+    final arrowOpacityFinder = find.ancestor(
+      of: find.byKey(const Key('hud_dock_expand_btn')),
+      matching: find.byType(AnimatedOpacity),
+    );
+
+    expect(tester.widget<AnimatedOpacity>(menuOpacityFinder.first).opacity, 1.0);
+    expect(tester.widget<AnimatedOpacity>(arrowOpacityFinder.first).opacity, 0.0);
+
+    // Tap open world area -> dock slides off and arrow appears
+    await tester.tapAt(const Offset(400, 210));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+
+    expect(tester.widget<AnimatedOpacity>(menuOpacityFinder.first).opacity, 0.0);
+    expect(tester.widget<AnimatedOpacity>(arrowOpacityFinder.first).opacity, 1.0);
+
+    // Tap top-right arrow -> dock slides back into view
+    await tester.tap(find.byKey(const Key('hud_dock_expand_btn')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+
+    expect(tester.widget<AnimatedOpacity>(menuOpacityFinder.first).opacity, 1.0);
+    expect(tester.widget<AnimatedOpacity>(arrowOpacityFinder.first).opacity, 0.0);
+
+    // Dragging the joystick also collapses the top-right dock to the right
+    final stickCenter = tester.getCenter(find.byType(VirtualThumbstick));
+    final drag = await tester.startGesture(stickCenter);
+    await drag.moveBy(const Offset(32, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(tester.widget<AnimatedOpacity>(menuOpacityFinder.first).opacity, 0.0);
+    await drag.up();
+    await tester.pump();
+  });
+
+  test('saveProgress preserves exact mid-chapter progress across JSON round-trip', () {
+    NetTraceAppState.instance.deleteSaveSlot(2);
+    final ctrl = OroquietaCampaignController(enforceNpcQuestLoop: true);
+    ctrl.questPhase = ChapterQuestPhase.inProgress;
+    ctrl.straightCables = 4;
+    ctrl.powerOnBsitServer();
+    ctrl.patchBsitLanCables();
+    // Intentionally leave BSIT-Server IP unconfigured to verify partial progress.
+    ctrl.saveProgress(2);
+
+    final saved = NetTraceAppState.instance.saveSlots[2]!;
+    final decoded = CampaignSaveSlot.fromJson(
+      jsonDecode(jsonEncode(saved.toJson())) as Map<String, dynamic>,
+    );
+
+    final restored = OroquietaCampaignController(
+      initialSave: decoded,
+      enforceNpcQuestLoop: true,
+    );
+    final steps = restored.currentChapterSteps();
+    expect(restored.chapterIndex, 0);
+    expect(restored.questPhase, ChapterQuestPhase.inProgress);
+    expect(steps[0].completed, isTrue);
+    expect(steps[1].completed, isTrue);
+    expect(steps[2].completed, isFalse);
+    expect(
+      restored.topology.getDevice(restored.bsitServerId)!.poweredOn,
+      isTrue,
+    );
+    expect(restored.straightCables, 2);
+    ctrl.dispose();
+    restored.dispose();
+  });
+
+  testWidgets('Workbench HINT button shows exact step-by-step CLI commands', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctrl = OroquietaCampaignController();
+    addTearDown(ctrl.dispose);
+    ctrl.chapterIndex = 1; // Chapter 2: BSIT-SW1 banner + Core-R1 Gi0/0 CLI
+
+    final steps = ctrl.currentChapterSteps();
+    expect(steps[0].cliCommands, contains('banner motd #IT Dept Only#'));
+    expect(
+      steps[1].cliCommands,
+      containsAllInOrder([
+        'enable',
+        'configure terminal',
+        'interface gi0/0',
+        'ip address 192.168.10.1 255.255.255.0',
+        'no shutdown',
+        'end',
+      ]),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignRackWorkbenchScreen(
+          controller: ctrl,
+          rackId: 'bsit_rack',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('workbench_hint_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TASK HINT'), findsOneWidget);
+    expect(find.text('banner motd #IT Dept Only#'), findsOneWidget);
+    expect(find.text('ip address 192.168.10.1 255.255.255.0'), findsOneWidget);
+    expect(find.text('no shutdown'), findsOneWidget);
   });
 }

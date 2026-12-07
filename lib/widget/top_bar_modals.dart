@@ -206,6 +206,43 @@ class _NoteDialogState extends State<_NoteDialog> {
     ['/30', '255.255.255.252', '2 hosts (P2P)'],
   ];
 
+  static const List<List<String>> _portRows = [
+    ['22', 'SSH', 'Encrypted remote CLI'],
+    ['23', 'Telnet', 'Unencrypted remote CLI'],
+    ['53', 'DNS', 'Domain name to IP lookup'],
+    ['67/68', 'DHCP', 'DORA automatic IP lease'],
+    ['80', 'HTTP', 'Web traffic (unencrypted)'],
+    ['443', 'HTTPS', 'TLS encrypted web traffic'],
+  ];
+
+  static const List<List<String>> _iosCommandRows = [
+    ['enable', 'Enter privileged EXEC (#)'],
+    ['conf t', 'Enter global config (config)#'],
+    ['int <port>', 'Enter interface config (config-if)#'],
+    ['ip address <ip> <mask>', 'Assign IPv4 address to interface'],
+    ['no shutdown', 'Bring interface administratively UP'],
+    ['show ip int brief', 'Check port status and IPv4'],
+    ['show running-config', 'Inspect active device config'],
+  ];
+
+  static const List<List<String>> _vlanRows = [
+    ['vlan <id>', 'Create a Layer 2 VLAN in global config'],
+    ['switchport mode access', 'Bind port to a single VLAN'],
+    ['switchport access vlan <id>', 'Assign host port to target VLAN'],
+    ['switchport mode trunk', 'Carry tagged 802.1Q VLAN traffic'],
+    ['switchport port-security', 'Limit MAC addresses per port'],
+    ['show vlan brief', 'Verify VLAN IDs and member ports'],
+  ];
+
+  static const List<List<String>> _routingSecurityRows = [
+    ['ip route <net> <mask> <hop>', 'Add a static or default route'],
+    ['router ospf <id>', 'Start OSPF Area 0 routing process'],
+    ['network <net> <wild> area 0', 'Advertise subnet with wildcard mask'],
+    ['ip dhcp pool <name>', 'Define router DHCPv4 lease pool'],
+    ['access-list <id> permit|deny', 'Filter traffic at L3/L4 boundary'],
+    ['ip nat inside / outside', 'Mark LAN and WAN interfaces for NAT'],
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -227,102 +264,139 @@ class _NoteDialogState extends State<_NoteDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final unlocked = NetTraceAppState.instance.unlockedLessons;
+
     return _PixelModalShell(
       title: 'STUDY NOTES',
-      maxWidth: 540,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      maxWidth: 620,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final double navW = constraints.maxWidth < 380 ? 112.0 : 156.0;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: _TabToggle(
-                  label: 'CCNA REFERENCE',
-                  active: _selectedTab == 0,
-                  onTap: () => setState(() => _selectedTab = 0),
+              SizedBox(
+                width: navW,
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _NoteTopicTile(
+                        label: 'Cabling & OSI',
+                        selected: _selectedTab == 0,
+                        onTap: () => setState(() => _selectedTab = 0),
+                      ),
+                      _NoteTopicTile(
+                        label: 'IP & Binary',
+                        selected: _selectedTab == 1,
+                        onTap: () => setState(() => _selectedTab = 1),
+                      ),
+                      _NoteTopicTile(
+                        label: 'Ports & DHCP',
+                        selected: _selectedTab == 2,
+                        onTap: () => setState(() => _selectedTab = 2),
+                      ),
+                      _NoteTopicTile(
+                        label: 'Cisco IOS CLI',
+                        selected: _selectedTab == 3,
+                        onTap: () => setState(() => _selectedTab = 3),
+                      ),
+                      _NoteTopicTile(
+                        label: 'VLANs & Switch',
+                        selected: _selectedTab == 4,
+                        onTap: () => setState(() => _selectedTab = 4),
+                      ),
+                      _NoteTopicTile(
+                        label: 'Routing & ACLs',
+                        selected: _selectedTab == 5,
+                        onTap: () => setState(() => _selectedTab = 5),
+                      ),
+                      _NoteTopicTile(
+                        label: 'Field lessons (${unlocked.length})',
+                        selected: _selectedTab == 6,
+                        onTap: () => setState(() => _selectedTab = 6),
+                      ),
+                      _NoteTopicTile(
+                        label: 'SCRATCHPAD',
+                        selected: _selectedTab == 7,
+                        onTap: () => setState(() => _selectedTab = 7),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
-                child: _TabToggle(
-                  label: 'SCRATCHPAD',
-                  active: _selectedTab == 1,
-                  onTap: () => setState(() => _selectedTab = 1),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0D1526),
+                    border: Border.all(
+                      color: const Color(0xFF2B3550),
+                      width: 1.3,
+                    ),
+                  ),
+                  child: GameContentTransition(
+                    selection: _selectedTab,
+                    child: switch (_selectedTab) {
+                      0 => _buildCablingAndOsi(),
+                      1 => _buildIpAddressing(),
+                      2 => _buildPortsAndDhcp(),
+                      3 => _buildIosCliNotes(),
+                      4 => _buildVlansAndSwitching(),
+                      5 => _buildRoutingAndSecurity(),
+                      6 => _buildFieldLessons(unlocked),
+                      _ => _buildScratchpad(),
+                    },
+                  ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          Flexible(
-            child: GameContentTransition(
-              selection: _selectedTab,
-              child: _selectedTab == 0
-                  ? _buildReferenceSheet()
-                  : _buildScratchpad(),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildReferenceSheet() {
-    final unlocked = NetTraceAppState.instance.unlockedLessons;
-
+  Widget _buildCablingAndOsi() {
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (unlocked.isNotEmpty) ...[
-            const Text(
-              'OROQUIETA FIELD LESSONS UNLOCKED',
-              style: TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Color(0xFF22C55E),
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
+          const Text(
+            'Straight-through or cross-over',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              color: Color(0xFFF8FAFC),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
             ),
-            const SizedBox(height: 6),
-            ...unlocked.map(
-              (item) => Container(
-                margin: const EdgeInsets.only(bottom: 5),
-                padding: const EdgeInsets.all(8),
-                color: const Color(0xFF141C2E),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      style: const TextStyle(
-                        fontFamily: 'Silkscreen',
-                        color: Color(0xFFF3A833),
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      item.summary,
-                      style: const TextStyle(
-                        color: Color(0xFFCBD5E1),
-                        fontSize: 11,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Use straight-through between unlike devices, such as a PC and a switch. Use cross-over between like devices, such as two switches.',
+            style: TextStyle(
+              color: Color(0xFFCBD5E1),
+              fontSize: 12.5,
+              height: 1.45,
             ),
-            const SizedBox(height: 10),
-          ],
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Unlocked in Computer Lab 1',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              color: Color(0xFF94A3B8),
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 14),
           const Text(
             'OSI MODEL',
             style: TextStyle(
               fontFamily: 'Silkscreen',
               color: Color(0xFF38E8FF),
-              fontSize: 11,
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -332,45 +406,122 @@ class _NoteDialogState extends State<_NoteDialog> {
               padding: const EdgeInsets.only(bottom: 4),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                color: const Color(0xFF141C2E),
+                color: const Color(0xFF101722),
                 child: Row(
                   children: [
                     SizedBox(
-                      width: 30,
+                      width: 28,
                       child: Text(
                         row[0],
                         style: const TextStyle(
                           fontFamily: 'Silkscreen',
                           color: Color(0xFFF3A833),
-                          fontSize: 10,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                    SizedBox(
-                      width: 105,
+                    Expanded(
+                      flex: 2,
                       child: Text(
                         row[1],
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    SizedBox(
-                      width: 70,
+                    const SizedBox(width: 6),
+                    Expanded(
+                      flex: 3,
                       child: Text(
-                        row[2],
+                        '${row[2]} · ${row[3]}',
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Color(0xFF94A3B8),
                           fontSize: 11,
                         ),
                       ),
                     ),
-                    Expanded(
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIpAddressing() {
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'IPV4 SUBNET MASKS',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: Color(0xFF38E8FF),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Match subnet masks and default gateways inside the same LAN before testing reachability across routers.',
+            style: TextStyle(
+              color: Color(0xFFCBD5E1),
+              fontSize: 12,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _noteCard(
+            title: '8-BIT BINARY WEIGHTS',
+            body:
+                'Each IPv4 octet uses 8 bit positions: 128, 64, 32, 16, 8, 4, 2, 1. Add the active 1-bits to convert binary to decimal.',
+          ),
+          const SizedBox(height: 10),
+          ..._subnetRows.map(
+            (row) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                color: const Color(0xFF101722),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 38,
                       child: Text(
-                        row[3],
+                        row[0],
+                        style: const TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: Color(0xFFF3A833),
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        row[1],
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        row[2],
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Color(0xFFCBD5E1),
                           fontSize: 11,
@@ -382,58 +533,221 @@ class _NoteDialogState extends State<_NoteDialog> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          const Text(
-            'IPV4 SUBNET MASKS',
-            style: TextStyle(
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPortsAndDhcp() {
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _noteSectionTitle('COMMON TCP/UDP PORTS'),
+          const SizedBox(height: 8),
+          _noteCard(
+            title: 'DHCP DORA LEASE CYCLE',
+            body:
+                'Hosts obtain automatic IPv4 leases in four steps: Discover -> Offer -> Request -> Acknowledge.',
+          ),
+          const SizedBox(height: 8),
+          ..._portRows.map(
+            (row) => _noteKeyValueRow(row[0], '${row[1]} · ${row[2]}'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIosCliNotes() {
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _noteSectionTitle('CISCO IOS CLI ESSENTIALS'),
+          const SizedBox(height: 8),
+          _noteCard(
+            title: 'HIERARCHY & HELP',
+            body:
+                'Router> (User EXEC) -> Router# (Privileged) -> Router(config)# (Global) -> Router(config-if)# (Interface). Type "?" anytime to list commands.',
+          ),
+          const SizedBox(height: 8),
+          ..._iosCommandRows.map((row) => _noteKeyValueRow(row[0], row[1])),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVlansAndSwitching() {
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _noteSectionTitle('VLANS, TRUNKS & PORT SECURITY'),
+          const SizedBox(height: 8),
+          _noteCard(
+            title: 'ACCESS VS 802.1Q TRUNK',
+            body:
+                'Access ports carry one VLAN to end hosts. Trunk ports carry multiple tagged VLANs between switches or a router-on-a-stick.',
+          ),
+          const SizedBox(height: 8),
+          ..._vlanRows.map((row) => _noteKeyValueRow(row[0], row[1])),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRoutingAndSecurity() {
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _noteSectionTitle('ROUTING, OSPF, NAT & WI-FI'),
+          const SizedBox(height: 8),
+          _noteCard(
+            title: 'TROUBLESHOOTING & WI-FI CHANNELS',
+            body:
+                'Check L1 cables and link lights first, then L2 VLANs/trunks, then L3 IP/subnet/routes. On 2.4 GHz Wi-Fi, use non-overlapping channels 1, 6, or 11.',
+          ),
+          const SizedBox(height: 8),
+          ..._routingSecurityRows.map((row) => _noteKeyValueRow(row[0], row[1])),
+        ],
+      ),
+    );
+  }
+
+  Widget _noteSectionTitle(String title) => Text(
+    title,
+    style: const TextStyle(
+      fontFamily: 'Silkscreen',
+      color: Color(0xFF38E8FF),
+      fontSize: 10.5,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+
+  Widget _noteCard({required String title, required String body}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      color: const Color(0xFF101722),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
               fontFamily: 'Silkscreen',
-              color: Color(0xFF38E8FF),
-              fontSize: 11,
+              color: Color(0xFFF3A833),
+              fontSize: 9.5,
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 6),
-          ..._subnetRows.map(
-            (row) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                color: const Color(0xFF141C2E),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 44,
-                      child: Text(
-                        row[0],
-                        style: const TextStyle(
-                          fontFamily: 'Silkscreen',
-                          color: Color(0xFFF3A833),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 140,
-                      child: Text(
-                        row[1],
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        row[2],
-                        style: const TextStyle(
-                          color: Color(0xFFCBD5E1),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
+          const SizedBox(height: 4),
+          Text(
+            body,
+            style: const TextStyle(
+              color: Color(0xFFCBD5E1),
+              fontSize: 11.5,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _noteKeyValueRow(String keyText, String valueText) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        color: const Color(0xFF101722),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 2,
+              child: Text(
+                keyText,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  color: Color(0xFFF3A833),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
                 ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 3,
+              child: Text(
+                valueText,
+                style: const TextStyle(
+                  color: Color(0xFFCBD5E1),
+                  fontSize: 11,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFieldLessons(List<UnlockedLessonNote> unlocked) {
+    if (unlocked.isEmpty) {
+      return const Center(
+        child: Text(
+          'Complete Oroquieta Field Labs to unlock campus notes here.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, height: 1.4),
+        ),
+      );
+    }
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'OROQUIETA FIELD LESSONS',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: Color(0xFF22C55E),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...unlocked.map(
+            (item) => Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              color: const Color(0xFF101722),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: const TextStyle(
+                      fontFamily: 'Silkscreen',
+                      color: Color(0xFFF3A833),
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.summary,
+                    style: const TextStyle(
+                      color: Color(0xFFCBD5E1),
+                      fontSize: 11.5,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -444,82 +758,79 @@ class _NoteDialogState extends State<_NoteDialog> {
 
   Widget _buildScratchpad() {
     return Column(
-      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Flexible(
-          child: CustomPaint(
-            painter: const PixelChamferPainter(
-              fillColor: Color(0xFF141C2E),
-              borderColor: Color(0xFF546082),
-              notchSize: 4,
-              borderWidth: 2,
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF101722),
+              border: Border.all(color: const Color(0xFF334155), width: 1.1),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: TextField(
-                controller: _notesController,
-                maxLines: 6,
-                minLines: 4,
-                onChanged: (_) {
-                  if (_savedFeedback) {
-                    setState(() => _savedFeedback = false);
-                  }
-                },
-                cursorColor: const Color(0xFFF3A833),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  height: 1.4,
-                ),
-                decoration: const InputDecoration(
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  hintText:
-                      'Write IP plans, VLAN IDs, or router commands here...',
-                  hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12),
-                ),
+            child: TextField(
+              controller: _notesController,
+              maxLines: null,
+              expands: true,
+              textAlignVertical: TextAlignVertical.top,
+              onChanged: (_) {
+                if (_savedFeedback) {
+                  setState(() => _savedFeedback = false);
+                }
+              },
+              cursorColor: const Color(0xFFF3A833),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12.5,
+                height: 1.4,
+              ),
+              decoration: const InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                hintText:
+                    'Write IP plans, VLAN IDs, or router commands here...',
+                hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        if (_savedFeedback) ...[
+          const SizedBox(height: 6),
+          const Text(
+            'NOTES SAVED',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: Color(0xFF38E8FF),
+              fontSize: 9.5,
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              _savedFeedback ? 'NOTES SAVED' : '',
-              style: const TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Color(0xFF38E8FF),
-                fontSize: 10,
+            Expanded(
+              child: CyberButton(
+                label: 'CLEAR',
+                width: double.infinity,
+                height: 34,
+                variant: PixelButtonVariant.secondary,
+                showChevron: false,
+                onTap: () {
+                  _notesController.clear();
+                  NetTraceAppState.instance.saveScratchpad('');
+                  setState(() => _savedFeedback = false);
+                },
               ),
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CyberButton(
-                  label: 'CLEAR',
-                  width: 110,
-                  height: 36,
-                  variant: PixelButtonVariant.secondary,
-                  showChevron: false,
-                  onTap: () {
-                    _notesController.clear();
-                    NetTraceAppState.instance.saveScratchpad('');
-                    setState(() => _savedFeedback = false);
-                  },
-                ),
-                const SizedBox(width: 10),
-                CyberButton(
-                  label: 'SAVE NOTES',
-                  width: 155,
-                  height: 36,
-                  variant: PixelButtonVariant.primary,
-                  showChevron: false,
-                  onTap: _saveNotes,
-                ),
-              ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: CyberButton(
+                label: 'SAVE NOTES',
+                width: double.infinity,
+                height: 34,
+                variant: PixelButtonVariant.primary,
+                showChevron: false,
+                onTap: _saveNotes,
+              ),
             ),
           ],
         ),
@@ -528,41 +839,39 @@ class _NoteDialogState extends State<_NoteDialog> {
   }
 }
 
-class _TabToggle extends StatelessWidget {
-  const _TabToggle({
+class _NoteTopicTile extends StatelessWidget {
+  const _NoteTopicTile({
     required this.label,
-    required this.active,
+    required this.selected,
     required this.onTap,
   });
 
   final String label;
-  final bool active;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return GamePressable(
       onTap: onTap,
-      child: CustomPaint(
-        painter: PixelChamferPainter(
-          fillColor: active ? const Color(0xFF1E293B) : const Color(0xFF141C2E),
-          borderColor: active
-              ? const Color(0xFFF3A833)
-              : const Color(0xFF546082),
-          notchSize: 3,
-          borderWidth: 2,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6.5),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF141C2E) : const Color(0xFF0B1220),
+          border: Border.all(
+            color: selected ? const Color(0xFFF3A833) : const Color(0xFF2B3550),
+            width: 1.3,
+          ),
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Silkscreen',
-              color: active ? Colors.white : const Color(0xFF94A3B8),
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
+        child: Text(
+          label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'Silkscreen',
+            color: selected ? const Color(0xFFF3A833) : const Color(0xFF94A3B8),
+            fontSize: 8.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
       ),

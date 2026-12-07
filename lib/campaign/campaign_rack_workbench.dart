@@ -508,6 +508,7 @@ class _CampaignRackWorkbenchScreenState
                 description: s.description,
                 hint: s.effectiveHint,
                 completed: s.completed,
+                cliCommands: s.cliCommands,
               ),
             )
             .toList();
@@ -639,36 +640,52 @@ class _CampaignRackWorkbenchScreenState
         ChapterStepCheck(
           description: 'Server has power.',
           completed: c.practiceServerOn,
+          hint: 'Tap Server, then switch the PWR toggle to ON.',
         ),
       if (buildingLink || !c.practicePcWired)
         ChapterStepCheck(
           description: 'Computer has a link to Switch.',
           completed: c.practicePcWired,
+          hint:
+              'Select Copper Straight-Through cable in the tray, then tap Computer (Fa0) -> Switch (Fa0/1).',
         ),
       if (buildingLink || !c.practiceLinkUp)
         ChapterStepCheck(
           description: 'The switch forwards traffic on the Computer link.',
           completed: c.practiceLinkUp,
+          hint:
+              'Tap Fast Forward Time in the top toolbar so the amber switch LED turns green.',
         ),
       if (c.practiceServerOn && !c.practiceServerLinkUp)
         const ChapterStepCheck(
           description: 'Server has a working link to Switch.',
           completed: false,
+          hint:
+              'Select Copper Straight-Through cable, then tap Server (Fa0) -> Switch (Fa0/2).',
         ),
       if (!buildingLink && (!testing || !c.practicePcAddressSet))
         ChapterStepCheck(
           description: 'Computer needs ${OroquietaCampaignController.practicePcIp} with mask ${OroquietaCampaignController.practiceSubnetMask}.',
           completed: c.practicePcAddressSet,
+          hint:
+              'Tap Computer -> IP Config tab, enter IP ${OroquietaCampaignController.practicePcIp} and Mask ${OroquietaCampaignController.practiceSubnetMask}, then tap APPLY.',
         ),
       if (!buildingLink && !c.practiceServerAddressSet)
         const ChapterStepCheck(
           description: 'Set the Server IP to ${OroquietaCampaignController.practiceServerIp} with mask ${OroquietaCampaignController.practiceSubnetMask}.',
           completed: false,
+          hint:
+              'Tap Server -> IP Config tab, enter IP ${OroquietaCampaignController.practiceServerIp} and Mask ${OroquietaCampaignController.practiceSubnetMask}, then tap APPLY.',
         ),
       if (testing)
         ChapterStepCheck(
           description: 'Demonstrate a successful packet exchange from Computer to Server.',
           completed: c.practicePduSent,
+          hint:
+              'Tap PDU Ping in the toolbar, then tap Computer and Server (or open Computer -> Terminal and run):',
+          cliCommands: const [
+            'ping ${OroquietaCampaignController.practiceServerIp}',
+          ],
         ),
     ];
   }
@@ -1487,6 +1504,12 @@ class _CampaignRackWorkbenchScreenState
                                       height: 1.35,
                                     ),
                                   ),
+                                  if (steps[i].cliCommands.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    CliCommandSequenceBox(
+                                      commands: steps[i].cliCommands,
+                                    ),
+                                  ],
                                 ],
                               ],
                             ),

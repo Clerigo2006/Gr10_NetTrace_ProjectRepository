@@ -13,11 +13,13 @@ class DeviceTaskStepHint {
     required this.description,
     required this.hint,
     required this.completed,
+    this.cliCommands = const <String>[],
   });
 
   final String description;
   final String hint;
   final bool completed;
+  final List<String> cliCommands;
 }
 
 Future<void> showDeviceInspectorModal({
@@ -91,14 +93,17 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final double availH =
-        math.max(110.0, mq.size.height - mq.viewInsets.bottom - 14.0);
-    final double maxH = availH.clamp(110.0, 480.0);
+    final double rawAvailH = mq.size.height - mq.viewInsets.bottom - 12.0;
+    final double maxH = rawAvailH.clamp(52.0, 480.0);
     final bool compactKeyboard = mq.viewInsets.bottom > 60.0 && maxH < 250.0;
+    final bool ultraCompactKeyboard = mq.viewInsets.bottom > 60.0 && maxH < 155.0;
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: ultraCompactKeyboard ? 2 : 6,
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 700,
@@ -118,9 +123,9 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
                   14,
-                  compactKeyboard ? 6 : 10,
+                  ultraCompactKeyboard ? 4 : (compactKeyboard ? 6 : 10),
                   14,
-                  compactKeyboard ? 6 : 12,
+                  ultraCompactKeyboard ? 4 : (compactKeyboard ? 6 : 12),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,56 +257,60 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                         ),
                       ],
                     ),
-                    SizedBox(height: compactKeyboard ? 4 : 8),
+                    SizedBox(
+                      height: ultraCompactKeyboard ? 3 : (compactKeyboard ? 4 : 8),
+                    ),
 
-                    // Tab Strip
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: List.generate(_tabs.length, (i) {
-                          final active = _tabIndex == i;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: GamePressable(
-                              onTap: () => setState(() {
-                                _tabIndex = i;
-                                widget.device.lastInspectorTab = i;
-                              }),
-                              child: Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: compactKeyboard ? 3 : 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: active
-                                      ? const Color(0xFF17243B)
-                                      : const Color(0xFF0F182B),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: active
-                                        ? const Color(0xFFFBBF24)
-                                        : const Color(0xFF3B4D6B),
-                                    width: 1.3,
+                    if (!ultraCompactKeyboard) ...[
+                      // Tab Strip
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: List.generate(_tabs.length, (i) {
+                            final active = _tabIndex == i;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: GamePressable(
+                                onTap: () => setState(() {
+                                  _tabIndex = i;
+                                  widget.device.lastInspectorTab = i;
+                                }),
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: compactKeyboard ? 3 : 6,
                                   ),
-                                ),
-                                child: Text(
-                                  _tabs[i],
-                                  style: TextStyle(
-                                    fontFamily: 'Silkscreen',
+                                  decoration: BoxDecoration(
                                     color: active
-                                        ? Colors.white
-                                        : const Color(0xFF94A3B8),
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
+                                        ? const Color(0xFF17243B)
+                                        : const Color(0xFF0F182B),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: active
+                                          ? const Color(0xFFFBBF24)
+                                          : const Color(0xFF3B4D6B),
+                                      width: 1.3,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _tabs[i],
+                                    style: TextStyle(
+                                      fontFamily: 'Silkscreen',
+                                      color: active
+                                          ? Colors.white
+                                          : const Color(0xFF94A3B8),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        }),
+                            );
+                          }),
+                        ),
                       ),
-                    ),
-                    SizedBox(height: compactKeyboard ? 5 : 10),
+                      SizedBox(height: compactKeyboard ? 5 : 10),
+                    ],
 
                     // Active Tab Body
                     Expanded(
@@ -416,6 +425,12 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                                       height: 1.35,
                                     ),
                                   ),
+                                  if (widget.taskSteps[i].cliCommands.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    CliCommandSequenceBox(
+                                      commands: widget.taskSteps[i].cliCommands,
+                                    ),
+                                  ],
                                 ],
                               ],
                             ),
@@ -828,8 +843,13 @@ class _CliStepHintStrip extends StatelessWidget {
     final doneCount = taskSteps.where((s) => s.completed).length;
     final nextIdx = taskSteps.indexWhere((s) => !s.completed);
     final nextStep = nextIdx >= 0 ? taskSteps[nextIdx] : null;
+    final cliPreview = nextStep != null && nextStep.cliCommands.isNotEmpty
+        ? nextStep.cliCommands
+            .where((line) => !line.startsWith('#'))
+            .join(' -> ')
+        : null;
     final text = nextStep != null
-        ? 'STEP ${nextIdx + 1}/${taskSteps.length}: ${nextStep.description} — ${nextStep.hint}'
+        ? 'STEP ${nextIdx + 1}/${taskSteps.length}: ${nextStep.description} | ${cliPreview ?? nextStep.hint}'
         : 'ALL ${taskSteps.length} STEPS COMPLETE ($doneCount/${taskSteps.length})';
 
     return Container(
@@ -1096,6 +1116,7 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
         final bool showHintStrip = widget.taskSteps.isNotEmpty && availH >= 170;
         final bool showShortcuts = availH >= 115;
         final bool showLog = availH >= 64;
+        final double inputH = availH < 40 ? math.max(24.0, availH) : 36.0;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1146,9 +1167,9 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
                   ),
                 ),
               )
-            else
+            else if (availH >= 48)
               const Spacer(),
-            const SizedBox(height: 5),
+            if (showLog || showShortcuts) const SizedBox(height: 5),
 
             if (showShortcuts)
               _CliShortcutChipBar(
@@ -1160,7 +1181,7 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
 
             // Command Input Row (always pinned visible above mobile keyboard)
             Container(
-              height: 36,
+              height: inputH,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
                 color: const Color(0xFF070B14),
@@ -1539,6 +1560,7 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
         final bool showHintStrip = widget.taskSteps.isNotEmpty && availH >= 170;
         final bool showShortcuts = availH >= 115;
         final bool showLog = availH >= 64;
+        final double inputH = availH < 40 ? math.max(24.0, availH) : 36.0;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1582,9 +1604,9 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
                         ),
                 ),
               )
-            else
+            else if (availH >= 48)
               const Spacer(),
-            const SizedBox(height: 5),
+            if (showLog || showShortcuts) const SizedBox(height: 5),
             if (showShortcuts)
               _CliShortcutChipBar(
                 chips: const [
@@ -1599,7 +1621,7 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
                 onInsert: _insertShortcut,
               ),
             Container(
-              height: 36,
+              height: inputH,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
                 color: const Color(0xFF070B14),
@@ -2108,6 +2130,85 @@ class _LabeledField extends StatelessWidget {
           height: 36,
         ),
       ],
+    );
+  }
+}
+
+class CliCommandSequenceBox extends StatelessWidget {
+  const CliCommandSequenceBox({super.key, required this.commands});
+
+  final List<String> commands;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    int stepNumber = 1;
+    for (final raw in commands) {
+      final line = raw.trim();
+      if (line.isEmpty) continue;
+      if (line.startsWith('#')) {
+        stepNumber = 1;
+        rows.add(
+          Padding(
+            padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 6, bottom: 2),
+            child: Text(
+              line.replaceFirst(RegExp(r'^#\s*'), ''),
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: Color(0xFF38E8FF),
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        );
+      } else {
+        final numLabel = '${stepNumber++}. ';
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 1.5),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  numLabel,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    color: Color(0xFF94A3B8),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Expanded(
+                  child: SelectableText(
+                    line,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      color: Color(0xFF4ADE80),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A101D),
+        border: Border.all(color: const Color(0xFF23334F)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: rows,
+      ),
     );
   }
 }

@@ -1978,6 +1978,56 @@ class SandboxTopology extends ChangeNotifier {
           'dnsServer': dev.dnsServer,
           'dhcpServiceEnabled': dev.dhcpServiceEnabled,
           'dnsServiceEnabled': dev.dnsServiceEnabled,
+          'managementIp': dev.managementIp,
+          'managementMask': dev.managementMask,
+          'rapidPvstEnabled': dev.rapidPvstEnabled,
+          'stpPriority': dev.stpPriority,
+          'dhcpPools': [
+            for (final pool in dev.dhcpPools.values)
+              {
+                'name': pool.name,
+                'network': pool.network,
+                'mask': pool.mask,
+                'defaultGateway': pool.defaultGateway,
+                'dnsServer': pool.dnsServer,
+                'startIp': pool.startIp,
+                'maxUsers': pool.maxUsers,
+              },
+          ],
+          'dhcpExcluded': dev.dhcpExcluded.toList(),
+          if (dev.ospfProcessId != null) 'ospfProcessId': dev.ospfProcessId,
+          'ospfRouterId': dev.ospfRouterId,
+          'ospfNetworks': [
+            for (final net in dev.ospfNetworks)
+              {
+                'network': net.network,
+                'wildcard': net.wildcard,
+                'area': net.area,
+              },
+          ],
+          'ospfPassiveInterfaces': dev.ospfPassiveInterfaces.toList(),
+          'aclRules': [
+            for (final rule in dev.aclRules)
+              {
+                'listId': rule.listId,
+                'permit': rule.permit,
+                'protocol': rule.protocol,
+                'srcIp': rule.srcIp,
+                'srcWildcard': rule.srcWildcard,
+                'dstIp': rule.dstIp,
+                'dstWildcard': rule.dstWildcard,
+              },
+          ],
+          'natOverloadEnabled': dev.natOverloadEnabled,
+          'natSourceAcl': dev.natSourceAcl,
+          'natOutsideInterface': dev.natOutsideInterface,
+          'sshEnabled': dev.sshEnabled,
+          'enableSecret': dev.enableSecret,
+          'bannerMotd': dev.bannerMotd,
+          'ipv6RoutingEnabled': dev.ipv6RoutingEnabled,
+          'wirelessWlanEnabled': dev.wirelessWlanEnabled,
+          'wirelessSsid': dev.wirelessSsid,
+          'wirelessSecurityMode': dev.wirelessSecurityMode,
           'serverDhcpPool': {
             'name': dev.serverDhcpPool.name,
             'network': dev.serverDhcpPool.network,
@@ -2016,6 +2066,16 @@ class SandboxTopology extends ChangeNotifier {
                 'accessVlan': port.accessVlan,
                 'nativeVlan': port.nativeVlan,
                 'helperAddress': port.helperAddress,
+                if (port.channelGroup != null) 'channelGroup': port.channelGroup,
+                'channelMode': port.channelMode,
+                'ipv6Address': port.ipv6Address,
+                'portSecurityEnabled': port.portSecurityEnabled,
+                'portSecurityMaxMac': port.portSecurityMaxMac,
+                'portSecuritySticky': port.portSecuritySticky,
+                'portSecurityViolation': port.portSecurityViolation,
+                'natDirection': port.natDirection,
+                if (port.inboundAcl != null) 'inboundAcl': port.inboundAcl,
+                if (port.outboundAcl != null) 'outboundAcl': port.outboundAcl,
               },
           ],
         },
@@ -2077,7 +2137,18 @@ class SandboxTopology extends ChangeNotifier {
               accessVlan: (pm['accessVlan'] as num?)?.toInt() ?? 1,
             )
               ..nativeVlan = (pm['nativeVlan'] as num?)?.toInt() ?? 1
-              ..helperAddress = pm['helperAddress'] as String? ?? '',
+              ..helperAddress = pm['helperAddress'] as String? ?? ''
+              ..channelGroup = (pm['channelGroup'] as num?)?.toInt()
+              ..channelMode = pm['channelMode'] as String? ?? ''
+              ..ipv6Address = pm['ipv6Address'] as String? ?? ''
+              ..portSecurityEnabled = pm['portSecurityEnabled'] as bool? ?? false
+              ..portSecurityMaxMac = (pm['portSecurityMaxMac'] as num?)?.toInt() ?? 1
+              ..portSecuritySticky = pm['portSecuritySticky'] as bool? ?? false
+              ..portSecurityViolation =
+                  pm['portSecurityViolation'] as String? ?? 'shutdown'
+              ..natDirection = pm['natDirection'] as String? ?? ''
+              ..inboundAcl = pm['inboundAcl'] as String?
+              ..outboundAcl = pm['outboundAcl'] as String?,
           );
         }
       }
@@ -2097,7 +2168,85 @@ class SandboxTopology extends ChangeNotifier {
         ..defaultGateway = map['defaultGateway'] as String? ?? ''
         ..dnsServer = map['dnsServer'] as String? ?? ''
         ..dhcpServiceEnabled = map['dhcpServiceEnabled'] as bool? ?? false
-        ..dnsServiceEnabled = map['dnsServiceEnabled'] as bool? ?? false;
+        ..dnsServiceEnabled = map['dnsServiceEnabled'] as bool? ?? false
+        ..managementIp = map['managementIp'] as String? ?? ''
+        ..managementMask = map['managementMask'] as String? ?? ''
+        ..rapidPvstEnabled = map['rapidPvstEnabled'] as bool? ?? false
+        ..stpPriority = (map['stpPriority'] as num?)?.toInt() ?? 32768
+        ..ospfProcessId = (map['ospfProcessId'] as num?)?.toInt()
+        ..ospfRouterId = map['ospfRouterId'] as String? ?? ''
+        ..natOverloadEnabled = map['natOverloadEnabled'] as bool? ?? false
+        ..natSourceAcl = map['natSourceAcl'] as String? ?? ''
+        ..natOutsideInterface = map['natOutsideInterface'] as String? ?? ''
+        ..sshEnabled = map['sshEnabled'] as bool? ?? false
+        ..enableSecret = map['enableSecret'] as String? ?? ''
+        ..bannerMotd = map['bannerMotd'] as String? ?? ''
+        ..ipv6RoutingEnabled = map['ipv6RoutingEnabled'] as bool? ?? false
+        ..wirelessWlanEnabled = map['wirelessWlanEnabled'] as bool? ?? false
+        ..wirelessSsid = map['wirelessSsid'] as String? ?? ''
+        ..wirelessSecurityMode = map['wirelessSecurityMode'] as String? ?? '';
+
+      if (map['dhcpPools'] is Iterable) {
+        for (final p in map['dhcpPools'] as Iterable) {
+          if (p is! Map) continue;
+          final pm = Map<String, dynamic>.from(p);
+          final name = pm['name'] as String? ?? '';
+          if (name.isEmpty) continue;
+          dev.dhcpPools[name] = DhcpPool(
+            name: name,
+            network: pm['network'] as String? ?? '192.168.1.0',
+            mask: pm['mask'] as String? ?? '255.255.255.0',
+            defaultGateway: pm['defaultGateway'] as String? ?? '',
+            dnsServer: pm['dnsServer'] as String? ?? '',
+            startIp: pm['startIp'] as String? ?? '',
+            maxUsers: (pm['maxUsers'] as num?)?.toInt() ?? 50,
+          );
+        }
+      }
+
+      if (map['dhcpExcluded'] is Iterable) {
+        for (final ip in map['dhcpExcluded'] as Iterable) {
+          dev.dhcpExcluded.add(ip.toString());
+        }
+      }
+
+      if (map['ospfNetworks'] is Iterable) {
+        for (final n in map['ospfNetworks'] as Iterable) {
+          if (n is! Map) continue;
+          final nm = Map<String, dynamic>.from(n);
+          dev.ospfNetworks.add(
+            OspfNetwork(
+              network: nm['network'] as String? ?? '',
+              wildcard: nm['wildcard'] as String? ?? '',
+              area: (nm['area'] as num?)?.toInt() ?? 0,
+            ),
+          );
+        }
+      }
+
+      if (map['ospfPassiveInterfaces'] is Iterable) {
+        for (final iface in map['ospfPassiveInterfaces'] as Iterable) {
+          dev.ospfPassiveInterfaces.add(iface.toString());
+        }
+      }
+
+      if (map['aclRules'] is Iterable) {
+        for (final a in map['aclRules'] as Iterable) {
+          if (a is! Map) continue;
+          final am = Map<String, dynamic>.from(a);
+          dev.aclRules.add(
+            AclRule(
+              listId: am['listId'] as String? ?? '1',
+              permit: am['permit'] as bool? ?? true,
+              protocol: am['protocol'] as String? ?? 'ip',
+              srcIp: am['srcIp'] as String? ?? '0.0.0.0',
+              srcWildcard: am['srcWildcard'] as String? ?? '255.255.255.255',
+              dstIp: am['dstIp'] as String? ?? '0.0.0.0',
+              dstWildcard: am['dstWildcard'] as String? ?? '255.255.255.255',
+            ),
+          );
+        }
+      }
 
       if (map['serverDhcpPool'] is Map) {
         final pool = Map<String, dynamic>.from(map['serverDhcpPool'] as Map);

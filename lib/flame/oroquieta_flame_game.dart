@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
-import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
@@ -22,7 +21,7 @@ import 'package:nettrace_development/state/app_state.dart';
 
 /// Flutter Flame overworld & multi-room interior renderer using the rebuilt
 /// 120x100 campus, 48 interior rooms, and `nettrace_sprites_v3` cast.
-class OroquietaFlameGame extends FlameGame with TapCallbacks {
+class OroquietaFlameGame extends FlameGame {
   OroquietaFlameGame({required this.controller});
 
   final OroquietaCampaignController controller;
@@ -1692,20 +1691,6 @@ class OroquietaFlameGame extends FlameGame with TapCallbacks {
       return null;
     }
     return Offset(sx, sy);
-  }
-
-  @override
-  void onTapUp(TapUpEvent event) {
-    if (_switchingMap || inputLocked) return;
-    final center = size / 2;
-    final delta = event.canvasPosition - center;
-    if (delta.length > 18) {
-      final norm = delta.normalized();
-      controller.movePlayerBy(
-        (norm.x + norm.y) * 0.55,
-        (norm.y - norm.x) * 0.55,
-      );
-    }
   }
 }
 

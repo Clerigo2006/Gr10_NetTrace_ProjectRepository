@@ -20,6 +20,7 @@ import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
+import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/top_bar_modals.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
@@ -55,7 +56,16 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
   bool _playingBusArrival = false;
   late bool _opening;
   bool _kitOpen = false;
+  bool _topRightDockOpen = true;
   bool _pauseOpen = false;
+
+  void _collapseTopRightHud() {
+    if (!_topRightDockOpen && !_kitOpen) return;
+    setState(() {
+      _topRightDockOpen = false;
+      _kitOpen = false;
+    });
+  }
   int? _tourStepIndex;
   int? _pendingUnlockShowcaseChapter;
   final Set<int> _shownEvidenceWallChapters = <int>{};
@@ -227,6 +237,9 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
 
   void _setMoveVector(Offset screenDir) {
     _flameGame.moveInput.setValues(screenDir.dx, screenDir.dy);
+    if (screenDir != Offset.zero) {
+      _collapseTopRightHud();
+    }
   }
 
   void _clearNotificationImmediate() {
@@ -1503,6 +1516,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
   Widget _buildCampus(ContextActionTarget? nearAction, int notesUnlocked) {
     return Scaffold(
       backgroundColor: const Color(0xFF070D18),
+      resizeToAvoidBottomInset: false,
       body: Focus(
         focusNode: _keyboardFocus,
         autofocus: true,
@@ -1530,6 +1544,15 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                 uniformsListenable: _flameGame.lightingUniforms,
               ),
             ),
+
+            // Collapse top-right HUD dock when tapping anywhere on open world
+            if (!_opening && !_playingBusArrival)
+              Positioned.fill(
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (_) => _collapseTopRightHud(),
+                ),
+              ),
 
             // Keep HUD controls and popups inside safe display cutouts
             if (!_opening)
@@ -1580,7 +1603,7 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                               ),
                             ),
 
-                          // Top-right unified action dock
+                          // Top-right unified action dock (slides right on world tap)
                           if (!_playingBusArrival)
                             Positioned(
                               right: 12,
@@ -1588,23 +1611,30 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                               child: GameEntrance(
                                 from: const Offset(18, 0),
                                 order: 1,
-                                child: _TopRightHudBar(
-                                  indoors:
-                                      _controller.currentMapFolder != 'campus',
-                                  inWhiteRoom: _controller.inWhiteRoom,
-                                  kitCount: _kitItemCount,
-                                  kitOpen: _kitOpen,
-                                  notesBadge: '$notesUnlocked/12',
-                                  onExitToCampus: () =>
-                                      _transitionMap(_controller.exitToCampus),
-                                  onOpenFieldGuide: _openFieldGuide,
-                                  onToggleKit: () =>
-                                      setState(() => _kitOpen = !_kitOpen),
-                                  onOpenNotes: () {
-                                    _clearMovementInputs();
-                                    showNoteModal(context);
-                                  },
-                                  onOpenMenu: _showPauseMenu,
+                                child: _CollapsibleTopRightHud(
+                                  open: _topRightDockOpen,
+                                  onExpand: () => setState(
+                                    () => _topRightDockOpen = true,
+                                  ),
+                                  dock: _TopRightHudBar(
+                                    indoors:
+                                        _controller.currentMapFolder !=
+                                        'campus',
+                                    inWhiteRoom: _controller.inWhiteRoom,
+                                    kitCount: _kitItemCount,
+                                    kitOpen: _kitOpen,
+                                    notesBadge: '$notesUnlocked/12',
+                                    onExitToCampus: () =>
+                                        _transitionMap(_controller.exitToCampus),
+                                    onOpenFieldGuide: _openFieldGuide,
+                                    onToggleKit: () =>
+                                        setState(() => _kitOpen = !_kitOpen),
+                                    onOpenNotes: () {
+                                      _clearMovementInputs();
+                                      showNoteModal(context);
+                                    },
+                                    onOpenMenu: _showPauseMenu,
+                                  ),
                                 ),
                               ),
                             ),
@@ -2240,78 +2270,60 @@ class _CampaignObjectivePill extends StatelessWidget {
     final destination = showBuilding
         ? '${controller.currentChapter.targetZone.displayName} · '
         : '';
-    const accent = HudPalette.blue;
     final tour = controller.campusTourStop;
     final guidedRoute =
         controller.guidedNavigationAvailable && controller.campusTourEnabled;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
-      child: Container(
+      child: PixelHudPanel(
         key: const Key('hud_objective_pill'),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: HudPalette.bgDark,
-          borderRadius: BorderRadius.circular(11),
-          border: Border.all(color: accent, width: 1.2),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x66000000),
-              blurRadius: 10,
-              offset: Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
+        fillColor: HudPalette.bgDark,
+        borderColor: HudPalette.borderSlate,
+        notchSize: 2.5,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (guidedRoute) ...[
-              Image.asset(
-                'assets/images/portraits/ping.png',
-                width: 30,
-                height: 34,
-                filterQuality: FilterQuality.none,
-                excludeFromSemantics: true,
+            Text(
+              tour != null
+                  ? 'PING · CAMPUS TOUR'
+                  : 'CH ${controller.currentChapter.number}/12 · ${controller.currentChapter.targetZone.displayName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: HudPalette.amber,
+                fontSize: 8.5,
+                fontWeight: FontWeight.w700,
               ),
-              const SizedBox(width: 6),
-            ],
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Wrap(
-                    spacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        tour != null ? 'PING · CAMPUS TOUR' : 'CH ${controller.currentChapter.number}/12',
-                        style: const TextStyle(fontFamily: 'Silkscreen', color: HudPalette.amber, fontSize: 9),
-                      ),
-                      _DayPhaseBadge(phase: controller.currentDayPhase),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    guidedRoute ? controller.guidedNavigationPrompt : '$destination${controller.currentObjectiveBannerLabel()}',
-                    style: const TextStyle(color: HudPalette.textPrimary, fontSize: 13, height: 1.16, fontWeight: FontWeight.w600),
-                  ),
-                ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              guidedRoute
+                  ? controller.guidedNavigationPrompt
+                  : '$destination${controller.currentObjectiveBannerLabel()}',
+              style: const TextStyle(
+                color: HudPalette.textPrimary,
+                fontSize: 12,
+                height: 1.2,
+                fontWeight: FontWeight.w600,
               ),
             ),
             if (canStartHere) ...[
-              const SizedBox(width: 8),
+              const SizedBox(height: 6),
               GamePressable(
                 key: const Key('hud_start_lesson_btn'),
                 onTap: () => onStartLesson(roomSlug),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
+                    horizontal: 8,
+                    vertical: 3,
                   ),
                   decoration: BoxDecoration(
                     color: HudPalette.amber,
-                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
                   ),
                   child: const Text(
                     'Start Lesson',
@@ -2371,39 +2383,119 @@ class _WhiteRoomStepPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
-      child: Container(
+      child: PixelHudPanel(
+        fillColor: HudPalette.bgDark,
+        borderColor: HudPalette.borderSlate,
+        notchSize: 2.5,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: const Color(0xDE0B1220),
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: HudPalette.blue, width: 1.2),
-        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'STEP ${step.index + 1}/${WhiteRoomStep.values.length} · ${step.title}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontFamily: 'Silkscreen',
-                color: HudPalette.blue,
-                fontSize: 8,
+                color: HudPalette.amber,
+                fontSize: 8.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             CampaignInstructionText(
               step.prompt,
               targets: targets,
               style: const TextStyle(
-                color: Color(0xFFE2E8F0),
-                fontSize: 10,
-                height: 1.2,
+                color: HudPalette.textPrimary,
+                fontSize: 11,
+                height: 1.25,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CollapsibleTopRightHud extends StatelessWidget {
+  const _CollapsibleTopRightHud({
+    required this.open,
+    required this.onExpand,
+    required this.dock,
+  });
+
+  final bool open;
+  final VoidCallback onExpand;
+  final Widget dock;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = gameMotionDuration(
+      context,
+      const Duration(milliseconds: 220),
+    );
+    return Stack(
+      alignment: Alignment.topRight,
+      children: [
+        IgnorePointer(
+          ignoring: !open,
+          child: AnimatedSlide(
+            offset: open ? Offset.zero : const Offset(1.15, 0),
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            child: AnimatedOpacity(
+              opacity: open ? 1 : 0,
+              duration: duration,
+              child: dock,
+            ),
+          ),
+        ),
+        IgnorePointer(
+          ignoring: open,
+          child: AnimatedSlide(
+            offset: open ? const Offset(1.15, 0) : Offset.zero,
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            child: AnimatedOpacity(
+              opacity: open ? 0 : 1,
+              duration: duration,
+              child: Tooltip(
+                message: 'Show Controls',
+                child: GamePressable(
+                  key: const Key('hud_dock_expand_btn'),
+                  onTap: onExpand,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: PixelHudPanel(
+                        fillColor: HudPalette.bgDark,
+                        borderColor: HudPalette.borderSlate,
+                        notchSize: 2.5,
+                        child: const SizedBox(
+                          width: 38,
+                          height: 38,
+                          child: Center(
+                            child: Icon(
+                              Icons.chevron_left,
+                              color: HudPalette.cyan,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -2433,87 +2525,57 @@ class _TopRightHudBar extends StatelessWidget {
   final VoidCallback onOpenNotes;
   final VoidCallback onOpenMenu;
 
-  static const Color _dividerColor = Color(0xFF1F2E46);
-
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 48,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 6,
-            bottom: 6,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: HudPalette.bgDark,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: HudPalette.borderSlate, width: 1.2),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 10,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (indoors && !inWhiteRoom) ...[
+          _DockSegment(
+            key: const Key('hud_exit_btn'),
+            icon: PixelIconKind.exitDoor,
+            accentColor: HudPalette.cyan,
+            tooltip: 'Exit to Campus',
+            onTap: onExitToCampus,
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (indoors && !inWhiteRoom) ...[
-                _DockSegment(
-                  key: const Key('hud_exit_btn'),
-                  icon: PixelIconKind.exitDoor,
-                  label: 'EXIT',
-                  accentColor: HudPalette.cyan,
-                  onTap: onExitToCampus,
-                ),
-                Container(width: 1, height: 34, color: _dividerColor),
-              ],
-              _DockSegment(
-                key: const Key('hud_field_guide_btn'),
-                icon: PixelIconKind.wrench,
-                label: 'FIELD GUIDE',
-                accentColor: HudPalette.amber,
-                fillColor: const Color(0x1FF3A833),
-                onTap: onOpenFieldGuide,
-              ),
-              Container(width: 1, height: 34, color: _dividerColor),
-              _DockSegment(
-                key: const Key('hud_kit_toggle'),
-                icon: PixelIconKind.kitBag,
-                label: '$kitCount',
-                accentColor: kitOpen ? HudPalette.amber : HudPalette.cyan,
-                fillColor: kitOpen ? const Color(0x22F3A833) : null,
-                tooltip: 'Field Kit',
-                onTap: onToggleKit,
-              ),
-              Container(width: 1, height: 34, color: _dividerColor),
-              _DockSegment(
-                key: const Key('hud_notes_btn'),
-                icon: PixelIconKind.notebook,
-                label: notesBadge,
-                accentColor: HudPalette.cyan,
-                tooltip: 'Study Notes',
-                onTap: onOpenNotes,
-              ),
-              Container(width: 1, height: 34, color: _dividerColor),
-              _DockSegment(
-                key: const Key('hud_menu_btn'),
-                icon: PixelIconKind.menu,
-                accentColor: HudPalette.textPrimary,
-                tooltip: 'Pause Menu',
-                onTap: onOpenMenu,
-              ),
-            ],
-          ),
+          const SizedBox(width: 6),
         ],
-      ),
+        _DockSegment(
+          key: const Key('hud_field_guide_btn'),
+          icon: PixelIconKind.wrench,
+          accentColor: HudPalette.amber,
+          borderColor: HudPalette.borderSlate,
+          tooltip: 'Field Guide',
+          onTap: onOpenFieldGuide,
+        ),
+        const SizedBox(width: 6),
+        _DockSegment(
+          key: const Key('hud_kit_toggle'),
+          icon: PixelIconKind.kitBag,
+          accentColor: kitOpen ? HudPalette.amber : HudPalette.cyan,
+          borderColor: kitOpen ? HudPalette.amber : HudPalette.borderSlate,
+          tooltip: 'Field Kit ($kitCount)',
+          onTap: onToggleKit,
+        ),
+        const SizedBox(width: 6),
+        _DockSegment(
+          key: const Key('hud_notes_btn'),
+          icon: PixelIconKind.notebook,
+          accentColor: HudPalette.cyan,
+          borderColor: HudPalette.borderSlate,
+          tooltip: 'Study Notes ($notesBadge)',
+          onTap: onOpenNotes,
+        ),
+        const SizedBox(width: 6),
+        _DockSegment(
+          key: const Key('hud_menu_btn'),
+          icon: PixelIconKind.menu,
+          accentColor: HudPalette.textPrimary,
+          borderColor: HudPalette.borderSlate,
+          tooltip: 'Pause Menu',
+          onTap: onOpenMenu,
+        ),
+      ],
     );
   }
 }
@@ -2524,50 +2586,35 @@ class _DockSegment extends StatelessWidget {
     required this.icon,
     required this.accentColor,
     required this.onTap,
-    this.label,
-    this.fillColor,
+    this.borderColor = const Color(0xFF475569),
     this.tooltip,
   });
 
   final PixelIconKind icon;
   final Color accentColor;
   final VoidCallback onTap;
-  final String? label;
-  final Color? fillColor;
+  final Color borderColor;
   final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
     final child = GamePressable(
       onTap: onTap,
-      child: Container(
+      child: SizedBox(
+        width: 48,
         height: 48,
-        constraints: const BoxConstraints(minWidth: 48),
-        alignment: Alignment.center,
-        padding: EdgeInsets.symmetric(horizontal: label != null ? 7 : 8),
-        child: Container(
-          height: 34,
-          padding: EdgeInsets.symmetric(horizontal: label != null ? 4 : 6),
-          alignment: Alignment.center,
-          color: fillColor ?? Colors.transparent,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              PixelHudIcon(kind: icon, color: accentColor, size: 13),
-              if (label != null) ...[
-                const SizedBox(width: 4),
-                Text(
-                  label!,
-                  style: TextStyle(
-                    fontFamily: 'Silkscreen',
-                    color: accentColor,
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.0,
-                  ),
-                ),
-              ],
-            ],
+        child: Center(
+          child: PixelHudPanel(
+            fillColor: HudPalette.bgDark,
+            borderColor: borderColor,
+            notchSize: 2.5,
+            child: SizedBox(
+              width: 38,
+              height: 38,
+              child: Center(
+                child: PixelHudIcon(kind: icon, color: accentColor, size: 16),
+              ),
+            ),
           ),
         ),
       ),
@@ -2931,30 +2978,8 @@ class _PopInActionButton extends StatelessWidget {
   final bool showKeyHint;
   final VoidCallback? onTap;
 
-  PixelIconKind _iconFor(ContextActionKind kind) {
-    switch (kind) {
-      case ContextActionKind.talkNpc:
-        return PixelIconKind.chat;
-      case ContextActionKind.enterDoor:
-        return PixelIconKind.exitDoor;
-      case ContextActionKind.inspectRack:
-        return PixelIconKind.rack;
-      case ContextActionKind.restockShelf:
-        return PixelIconKind.kitBag;
-      case ContextActionKind.openWorkstation:
-        return PixelIconKind.monitor;
-      case ContextActionKind.openFieldLab:
-        return PixelIconKind.wrench;
-      case ContextActionKind.openBulletin:
-        return PixelIconKind.notebook;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final accent = action?.lockedReason == null
-        ? HudPalette.blue
-        : HudPalette.amber;
     return AnimatedSwitcher(
       duration: gameMotionDuration(context, const Duration(milliseconds: 160)),
       switchInCurve: Curves.easeOutCubic,
@@ -2974,86 +2999,98 @@ class _PopInActionButton extends StatelessWidget {
       layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
       child: action == null
           ? const SizedBox.shrink(key: ValueKey<String>('idle'))
-          : GamePressable(
+          : GamePressable.builder(
               key: ValueKey<String>(
                 '${action!.kind.name}:${action!.promptLabel}',
               ),
               onTap: onTap,
-              child: Container(
-                height: 36,
-                constraints: const BoxConstraints(minWidth: 104, maxWidth: 196),
-                decoration: BoxDecoration(
-                  color: HudPalette.bgDark,
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: accent, width: 1.4),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 10,
-                      offset: Offset(0, 2),
+              builder: (hovered, pressed) {
+                final Color fillColor = pressed
+                    ? const Color(0xFFF59E0B)
+                    : const Color(0xFF121B2E);
+                final Color borderColor = pressed
+                    ? const Color(0xFFB45309)
+                    : (hovered
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFF3E4E6E));
+                final Color textColor =
+                    pressed ? const Color(0xFF121B2E) : Colors.white;
+
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 92, maxWidth: 196),
+                  child: CustomPaint(
+                    painter: PixelChamferPainter(
+                      fillColor: fillColor,
+                      borderColor: borderColor,
+                      notchSize: 4,
+                      borderWidth: 2,
                     ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border(left: BorderSide(color: accent, width: 3)),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 9),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        PixelHudIcon(
-                          kind: _iconFor(action!.kind),
-                          color: accent,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            action!.promptLabel,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 2,
-                            style: TextStyle(
-                              fontFamily: 'Silkscreen',
-                              color: HudPalette.textPrimary,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (showKeyHint) ...[
-                          const SizedBox(width: 6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: HudPalette.bgSlot,
-                              borderRadius: BorderRadius.circular(5),
-                              border: Border.all(
-                                color: HudPalette.cyan,
-                                width: 1,
-                              ),
-                            ),
-                            child: const Text(
-                              'E',
+                            width: 6,
+                            height: 6,
+                            color: pressed
+                                ? const Color(0xFF121B2E)
+                                : const Color(0xFF38BDF8),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              action!.promptLabel,
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 2,
                               style: TextStyle(
                                 fontFamily: 'Silkscreen',
-                                color: HudPalette.cyan,
-                                fontSize: 7.5,
+                                color: textColor,
+                                fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
+                          if (showKeyHint) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: pressed
+                                    ? const Color(0x28121B2E)
+                                    : HudPalette.bgSlot,
+                                border: Border.all(
+                                  color: pressed
+                                      ? const Color(0xFF121B2E)
+                                      : const Color(0xFF38BDF8),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                'E',
+                                style: TextStyle(
+                                  fontFamily: 'Silkscreen',
+                                  color: pressed
+                                      ? const Color(0xFF121B2E)
+                                      : const Color(0xFF38BDF8),
+                                  fontSize: 7.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
     );
   }
@@ -3066,22 +3103,15 @@ class _ToastNotificationBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 320),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xEB0B1220),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: HudPalette.cyan, width: 1.2),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x66000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: PixelHudPanel(
+        fillColor: HudPalette.bgDark,
+        borderColor: HudPalette.cyan,
+        accentColor: HudPalette.cyan,
+        notchSize: 2.5,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const PixelHudIcon(
@@ -3104,6 +3134,7 @@ class _ToastNotificationBanner extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

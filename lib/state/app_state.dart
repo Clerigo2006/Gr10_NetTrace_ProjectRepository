@@ -28,6 +28,19 @@ class CampaignSaveSlot {
     this.campusTourPingMet = false,
     this.updatedAtMs = 0,
     this.previewImageBase64,
+    this.topologyJson,
+    this.practiceTopologyJson,
+    this.btledRouterId,
+    this.bfptSoakedCableReplaced = false,
+    this.bfptGatewayPingVerified = false,
+    this.btledBurntRouterUnbolted = false,
+    this.practiceCables = 0,
+    this.practicePduSent = false,
+    this.gateWelcomeShown = false,
+    this.playerPlacedLinkKeys = const <String>{},
+    this.shownIntroChapters = const <int>{},
+    this.encounteredChapters = const <int>{},
+    this.turnInEncounteredChapters = const <int>{},
   });
 
   final int slotId;
@@ -54,6 +67,19 @@ class CampaignSaveSlot {
   final bool campusTourPingMet;
   final int updatedAtMs;
   final String? previewImageBase64;
+  final Map<String, dynamic>? topologyJson;
+  final Map<String, dynamic>? practiceTopologyJson;
+  final String? btledRouterId;
+  final bool bfptSoakedCableReplaced;
+  final bool bfptGatewayPingVerified;
+  final bool btledBurntRouterUnbolted;
+  final int practiceCables;
+  final bool practicePduSent;
+  final bool gateWelcomeShown;
+  final Set<String> playerPlacedLinkKeys;
+  final Set<int> shownIntroChapters;
+  final Set<int> encounteredChapters;
+  final Set<int> turnInEncounteredChapters;
 
   Map<String, dynamic> toJson() => {
     'slotId': slotId,
@@ -80,6 +106,24 @@ class CampaignSaveSlot {
     'campusTourPingMet': campusTourPingMet,
     'updatedAtMs': updatedAtMs,
     if (previewImageBase64 != null) 'previewImageBase64': previewImageBase64,
+    if (topologyJson != null) 'topologyJson': topologyJson,
+    if (practiceTopologyJson != null)
+      'practiceTopologyJson': practiceTopologyJson,
+    if (btledRouterId != null) 'btledRouterId': btledRouterId,
+    'bfptSoakedCableReplaced': bfptSoakedCableReplaced,
+    'bfptGatewayPingVerified': bfptGatewayPingVerified,
+    'btledBurntRouterUnbolted': btledBurntRouterUnbolted,
+    'practiceCables': practiceCables,
+    'practicePduSent': practicePduSent,
+    'gateWelcomeShown': gateWelcomeShown,
+    if (playerPlacedLinkKeys.isNotEmpty)
+      'playerPlacedLinkKeys': playerPlacedLinkKeys.toList(),
+    if (shownIntroChapters.isNotEmpty)
+      'shownIntroChapters': shownIntroChapters.toList(),
+    if (encounteredChapters.isNotEmpty)
+      'encounteredChapters': encounteredChapters.toList(),
+    if (turnInEncounteredChapters.isNotEmpty)
+      'turnInEncounteredChapters': turnInEncounteredChapters.toList(),
   };
 
   factory CampaignSaveSlot.fromJson(Map<String, dynamic> json) {
@@ -89,6 +133,25 @@ class CampaignSaveSlot {
         return raw.map((e) => e.toString()).toSet();
       }
       return <String>{};
+    }
+
+    Set<int> readIntSet(String key) {
+      final raw = json[key];
+      if (raw is Iterable) {
+        return raw
+            .map((e) => e is num ? e.toInt() : int.tryParse(e.toString()))
+            .whereType<int>()
+            .toSet();
+      }
+      return <int>{};
+    }
+
+    Map<String, dynamic>? readMap(String key) {
+      final raw = json[key];
+      if (raw is Map) {
+        return Map<String, dynamic>.from(raw);
+      }
+      return null;
     }
 
     return CampaignSaveSlot(
@@ -117,6 +180,20 @@ class CampaignSaveSlot {
       campusTourPingMet: json['campusTourPingMet'] as bool? ?? false,
       updatedAtMs: (json['updatedAtMs'] as num?)?.toInt() ?? 0,
       previewImageBase64: json['previewImageBase64'] as String?,
+      topologyJson: readMap('topologyJson'),
+      practiceTopologyJson: readMap('practiceTopologyJson'),
+      btledRouterId: json['btledRouterId'] as String?,
+      bfptSoakedCableReplaced: json['bfptSoakedCableReplaced'] as bool? ?? false,
+      bfptGatewayPingVerified: json['bfptGatewayPingVerified'] as bool? ?? false,
+      btledBurntRouterUnbolted:
+          json['btledBurntRouterUnbolted'] as bool? ?? false,
+      practiceCables: (json['practiceCables'] as num?)?.toInt() ?? 0,
+      practicePduSent: json['practicePduSent'] as bool? ?? false,
+      gateWelcomeShown: json['gateWelcomeShown'] as bool? ?? false,
+      playerPlacedLinkKeys: readSet('playerPlacedLinkKeys'),
+      shownIntroChapters: readIntSet('shownIntroChapters'),
+      encounteredChapters: readIntSet('encounteredChapters'),
+      turnInEncounteredChapters: readIntSet('turnInEncounteredChapters'),
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:nettrace_development/classroom/classroom_screen.dart';
 import 'package:nettrace_development/load_assets_screen.dart';
 import 'package:nettrace_development/login_page.dart';
 import 'package:nettrace_development/main_menu.dart';
+import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
 import 'package:nettrace_development/sandbox/sandbox_screen.dart';
 import 'package:nettrace_development/state/app_state.dart';
@@ -257,4 +258,56 @@ void main() {
       );
     });
   }
+
+  testWidgets('DeviceInspectorModal CLI has no bottom overflow under Android landscape keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final topology = SandboxTopology();
+    addTearDown(topology.dispose);
+    final router = topology.addDevice(
+      DeviceType.router2911,
+      const Offset(200, 160),
+    );
+    router.lastInspectorTab = 1; // IOS CLI tab
+
+    final errors = <FlutterErrorDetails>[];
+    final prevOnError = FlutterError.onError;
+    FlutterError.onError = (details) => errors.add(details);
+    addTearDown(() => FlutterError.onError = prevOnError);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(800, 360),
+            viewInsets: EdgeInsets.only(bottom: 265),
+          ),
+          child: Scaffold(
+            resizeToAvoidBottomInset: false,
+            body: Builder(
+              builder: (ctx) => Center(
+                child: ElevatedButton(
+                  onPressed: () => showDeviceInspectorModal(
+                    context: ctx,
+                    topology: topology,
+                    device: router,
+                  ),
+                  child: const Text('OPEN'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('OPEN'));
+    await tester.pumpAndSettle();
+
+    expect(errors, isEmpty);
+  });
 }
