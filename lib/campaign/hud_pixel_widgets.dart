@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:nettrace_development/theme/nettrace_theme.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 
 /// Shared palette constants for campaign HUD widgets.
 class HudPalette {
   const HudPalette._();
 
-  static const Color bgDark = Color(0xEB0B1220);
-  static const Color bgCard = Color(0xF0111B2E);
-  static const Color bgSlot = Color(0xFF17243B);
-  static const Color bgSlotMuted = Color(0xFF0F182B);
-  static const Color borderSlate = Color(0xFF3B4D6B);
-  static const Color borderDim = Color(0xFF233047);
-  static const Color cyan = Color(0xFF38BDF8);
-  static const Color amber = Color(0xFFFBBF24);
-  static const Color green = Color(0xFF34D399);
+  static const Color bgDark = Color(0xEB1B2140);
+  static const Color bgCard = Color(0xF01B2140);
+  static const Color bgSlot = NetColors.slot;
+  static const Color bgSlotMuted = Color(0xFF141932);
+  static const Color borderSlate = NetColors.frame;
+  static const Color borderDim = Color(0xFF3D3A6B);
+  static const Color cyan = NetColors.cyan;
+  static const Color amber = NetColors.amber;
+  static const Color green = NetColors.linkUp;
   static const Color blue = Color(0xFF60A5FA);
-  static const Color textPrimary = Color(0xFFF8FAFC);
-  static const Color textMuted = Color(0xFF94A3B8);
+  static const Color textPrimary = NetColors.text;
+  static const Color textMuted = NetColors.muted;
 }
 
 class CampaignInstructionText extends StatelessWidget {
@@ -65,7 +66,7 @@ class CampaignInstructionText extends StatelessWidget {
   }
 }
 
-/// Stepped pixel-bevel panel with drop shadow, top rim highlight, and optional accent bar.
+/// Notched pixel panel with a hard drop shadow and optional accent bar.
 class PixelHudPanel extends StatelessWidget {
   const PixelHudPanel({
     super.key,
@@ -73,7 +74,7 @@ class PixelHudPanel extends StatelessWidget {
     this.fillColor = HudPalette.bgDark,
     this.borderColor = HudPalette.borderSlate,
     this.notchSize = 3,
-    this.borderWidth = 1.5,
+    this.borderWidth = 2,
     this.accentColor,
     this.glowColor,
     this.padding = EdgeInsets.zero,
@@ -91,123 +92,73 @@ class PixelHudPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: _PixelBevelPainter(
-        fillColor: fillColor,
-        borderColor: borderColor,
-        notchSize: notchSize,
-        borderWidth: borderWidth,
-        accentColor: accentColor,
-        glowColor: glowColor,
-      ),
-      child: Padding(
-        padding: padding,
-        child: child,
-      ),
+      painter: _PixelPanelPainter(this),
+      child: Padding(padding: padding, child: child),
     );
   }
 }
 
-class _PixelBevelPainter extends CustomPainter {
-  const _PixelBevelPainter({
-    required this.fillColor,
-    required this.borderColor,
-    required this.notchSize,
-    required this.borderWidth,
-    this.accentColor,
-    this.glowColor,
-  });
+class _PixelPanelPainter extends CustomPainter {
+  const _PixelPanelPainter(this.panel);
 
-  final Color fillColor;
-  final Color borderColor;
-  final double notchSize;
-  final double borderWidth;
-  final Color? accentColor;
-  final Color? glowColor;
+  final PixelHudPanel panel;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 8 || size.height <= 8) return;
 
-    final double bw = borderWidth;
-    final double radius = (notchSize * 2.5).clamp(8.0, 16.0);
-    final Rect rect = Rect.fromLTWH(
-      bw / 2,
-      bw / 2,
-      size.width - bw,
-      size.height - bw,
-    );
-    final RRect frameRRect = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(radius),
-    );
+    final shape = PixelBorder(notch: panel.notchSize);
+    final bw = panel.borderWidth;
+    final rect = Offset.zero & size;
+    final outline = shape.getOuterPath(rect.deflate(bw / 2));
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..isAntiAlias = false;
 
-    if (glowColor != null) {
-      canvas.drawRRect(
-        frameRRect,
-        Paint()
-          ..color = glowColor!
-          ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 8),
+    canvas.drawPath(
+      outline.shift(const Offset(3, 3)),
+      Paint()..color = const Color(0x80000000),
+    );
+    if (panel.glowColor != null) {
+      canvas.drawPath(
+        shape.getOuterPath(rect.inflate(2)),
+        stroke
+          ..color = panel.glowColor!
+          ..strokeWidth = 3,
       );
     }
+    canvas.drawPath(outline, Paint()..color = panel.fillColor);
 
-    // Soft ambient drop shadow
-    canvas.drawRRect(
-      frameRRect.shift(const Offset(0, 4)),
-      Paint()
-        ..color = const Color(0x55000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    // Top highlight, like a lit bezel.
+    canvas.drawRect(
+      Rect.fromLTWH(panel.notchSize + bw, bw, size.width - (panel.notchSize + bw) * 2, 2),
+      Paint()..color = const Color(0x26FFFFFF),
     );
 
-    canvas.drawRRect(
-      frameRRect,
-      Paint()
-        ..color = fillColor
-        ..style = PaintingStyle.fill,
-    );
-
-    // Subtle top sheen
-    if (size.width > (radius + bw) * 2) {
-      canvas.drawLine(
-        Offset(radius + bw, bw + 0.5),
-        Offset(size.width - radius - bw, bw + 0.5),
-        Paint()
-          ..color = const Color(0x26FFFFFF)
-          ..strokeWidth = 1.0,
-      );
-    }
-
-    if (accentColor != null && size.height > 20) {
-      final double barTop = (radius * 0.65).clamp(6.0, 14.0);
-      final double barHeight = size.height - barTop * 2;
-      if (barHeight > 4) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(bw + 4, barTop, 3.5, barHeight),
-            const Radius.circular(2),
-          ),
-          Paint()..color = accentColor!,
-        );
+    // Accent shown as a column of port LEDs.
+    if (panel.accentColor != null && size.height > 20) {
+      final led = Paint()..color = panel.accentColor!;
+      for (var y = 8.0; y + 4 <= size.height - 8; y += 7) {
+        canvas.drawRect(Rect.fromLTWH(bw + 3, y, 4, 4), led);
       }
     }
 
-    canvas.drawRRect(
-      frameRRect,
-      Paint()
-        ..color = borderColor
-        ..style = PaintingStyle.stroke
+    canvas.drawPath(
+      outline,
+      stroke
+        ..color = panel.borderColor
         ..strokeWidth = bw,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _PixelBevelPainter oldDelegate) {
-    return oldDelegate.fillColor != fillColor ||
-        oldDelegate.borderColor != borderColor ||
-        oldDelegate.notchSize != notchSize ||
-        oldDelegate.borderWidth != borderWidth ||
-        oldDelegate.accentColor != accentColor ||
-        oldDelegate.glowColor != glowColor;
-  }
+  bool shouldRepaint(covariant _PixelPanelPainter old) =>
+      old.panel.fillColor != panel.fillColor ||
+      old.panel.borderColor != panel.borderColor ||
+      old.panel.notchSize != panel.notchSize ||
+      old.panel.borderWidth != panel.borderWidth ||
+      old.panel.accentColor != panel.accentColor ||
+      old.panel.glowColor != panel.glowColor;
 }
 
 /// Pixel-art icon variants rendered on a 12x12 integer grid.
@@ -249,316 +200,68 @@ class PixelHudIcon extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _PixelMatrixPainter(
-          rows: _matrixFor(kind),
-          color: color,
-        ),
-      ),
+      child: CustomPaint(painter: _PixelMatrixPainter(_matrixFor(kind), color)),
     );
   }
 
-  static List<String> _matrixFor(PixelIconKind kind) {
-    switch (kind) {
-      case PixelIconKind.wrench:
-        return const [
-          '......###...',
-          '.....##.##..',
-          '.....##..##.',
-          '.....#####..',
-          '....#####...',
-          '...####.....',
-          '..####......',
-          '.####.......',
-          '###o#.......',
-          '#o##........',
-          '###.........',
-          '............',
-        ];
-      case PixelIconKind.kitBag:
-        return const [
-          '....####....',
-          '...##..##...',
-          '.##########.',
-          '############',
-          '##oo####oo##',
-          '############',
-          '###oooooo###',
-          '############',
-          '############',
-          '.##########.',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.notebook:
-        return const [
-          '..########..',
-          '.##########.',
-          '.#o########.',
-          '.##.######..',
-          '.#o########.',
-          '.##.######..',
-          '.#o########.',
-          '.##.######..',
-          '.#o########.',
-          '.##########.',
-          '..########..',
-          '............',
-        ];
-      case PixelIconKind.menu:
-        return const [
-          '............',
-          '.##########.',
-          '.##########.',
-          '............',
-          '.##########.',
-          '.##########.',
-          '............',
-          '.##########.',
-          '.##########.',
-          '............',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.exitDoor:
-        return const [
-          '.######.....',
-          '.#oooo#.....',
-          '.#oooo#..##.',
-          '.#oooo#.####',
-          '.#o##o######',
-          '.#oooo#.####',
-          '.#oooo#..##.',
-          '.#oooo#.....',
-          '.#oooo#.....',
-          '.######.....',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.chat:
-        return const [
-          '.##########.',
-          '############',
-          '##ooo##ooo##',
-          '############',
-          '##oooooooo##',
-          '############',
-          '.##########.',
-          '..####......',
-          '..###.......',
-          '..#.........',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.rack:
-        return const [
-          '..########..',
-          '..#oo##oo#..',
-          '..########..',
-          '..#oooooo#..',
-          '..########..',
-          '..#oo##oo#..',
-          '..########..',
-          '..#oooooo#..',
-          '..########..',
-          '..#oo##oo#..',
-          '..########..',
-          '............',
-        ];
-      case PixelIconKind.monitor:
-        return const [
-          '.##########.',
-          '############',
-          '##oooooooo##',
-          '##oooooooo##',
-          '##oooooooo##',
-          '############',
-          '.##########.',
-          '....####....',
-          '...######...',
-          '..########..',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.chevronUp:
-        return const [
-          '............',
-          '............',
-          '.....##.....',
-          '....####....',
-          '...######...',
-          '..###..###..',
-          '.###....###.',
-          '..#......#..',
-          '............',
-          '............',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.chevronDown:
-        return const [
-          '............',
-          '............',
-          '............',
-          '..#......#..',
-          '.###....###.',
-          '..###..###..',
-          '...######...',
-          '....####....',
-          '.....##.....',
-          '............',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.waypointArrow:
-        return const [
-          '.....##.....',
-          '....####....',
-          '...######...',
-          '..########..',
-          '.##########.',
-          '.####oo####.',
-          '..##....##..',
-          '.....##.....',
-          '.....##.....',
-          '.....##.....',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.check:
-        return const [
-          '............',
-          '.........##.',
-          '........###.',
-          '.......###..',
-          '..#...###...',
-          '.###.###....',
-          '..#####.....',
-          '...###......',
-          '....#.......',
-          '............',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.cableStraight:
-        return const [
-          '..###..###..',
-          '..#o#..#o#..',
-          '..###..###..',
-          '...#....#...',
-          '...#....#...',
-          '...######...',
-          '.....##.....',
-          '.....##.....',
-          '.....##.....',
-          '....####....',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.cableCross:
-        return const [
-          '.###....###.',
-          '.#o#....#o#.',
-          '..##....##..',
-          '...##..##...',
-          '....####....',
-          '.....##.....',
-          '....####....',
-          '...##..##...',
-          '..##....##..',
-          '.###....###.',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.cableConsole:
-        return const [
-          '.##########.',
-          '############',
-          '##oo####oo##',
-          '##o##oo#####',
-          '##oo###oo###',
-          '############',
-          '.##########.',
-          '.....##.....',
-          '.....##.....',
-          '....####....',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.router:
-        return const [
-          '...#....#...',
-          '...#....#...',
-          '...#....#...',
-          '.##########.',
-          '############',
-          '##o#o##o#o##',
-          '############',
-          '.##########.',
-          '..##....##..',
-          '............',
-          '............',
-          '............',
-        ];
-      case PixelIconKind.info:
-        return const [
-          '...######...',
-          '..########..',
-          '.####oo####.',
-          '.##########.',
-          '.####oo####.',
-          '.####oo####.',
-          '.####oo####.',
-          '.####oo####.',
-          '..########..',
-          '...######...',
-          '............',
-          '............',
-        ];
-    }
-  }
+  // Rows are separated by spaces. Empty trailing rows are omitted.
+  static String _matrixFor(PixelIconKind kind) => switch (kind) {
+        PixelIconKind.wrench => '......###... .....##.##.. .....##..##. .....#####.. ....#####... ...####..... ..####...... .####....... ###o#....... #o##........ ###.........',
+        PixelIconKind.kitBag => '....####.... ...##..##... .##########. ############ ##oo####oo## ############ ###oooooo### ############ ############ .##########.',
+        PixelIconKind.notebook => '..########.. .##########. .#o########. .##.######.. .#o########. .##.######.. .#o########. .##.######.. .#o########. .##########. ..########..',
+        PixelIconKind.menu => '............ .##########. .##########. ............ .##########. .##########. ............ .##########. .##########.',
+        PixelIconKind.exitDoor => '.######..... .#oooo#..... .#oooo#..##. .#oooo#.#### .#o##o###### .#oooo#.#### .#oooo#..##. .#oooo#..... .#oooo#..... .######.....',
+        PixelIconKind.chat => '.##########. ############ ##ooo##ooo## ############ ##oooooooo## ############ .##########. ..####...... ..###....... ..#.........',
+        PixelIconKind.rack => '..########.. ..#oo##oo#.. ..########.. ..#oooooo#.. ..########.. ..#oo##oo#.. ..########.. ..#oooooo#.. ..########.. ..#oo##oo#.. ..########..',
+        PixelIconKind.monitor => '.##########. ############ ##oooooooo## ##oooooooo## ##oooooooo## ############ .##########. ....####.... ...######... ..########..',
+        PixelIconKind.chevronUp => '............ ............ .....##..... ....####.... ...######... ..###..###.. .###....###. ..#......#..',
+        PixelIconKind.chevronDown => '............ ............ ............ ..#......#.. .###....###. ..###..###.. ...######... ....####.... .....##.....',
+        PixelIconKind.waypointArrow => '.....##..... ....####.... ...######... ..########.. .##########. .####oo####. ..##....##.. .....##..... .....##..... .....##.....',
+        PixelIconKind.check => '............ .........##. ........###. .......###.. ..#...###... .###.###.... ..#####..... ...###...... ....#.......',
+        PixelIconKind.cableStraight => '..###..###.. ..#o#..#o#.. ..###..###.. ...#....#... ...#....#... ...######... .....##..... .....##..... .....##..... ....####....',
+        PixelIconKind.cableCross => '.###....###. .#o#....#o#. ..##....##.. ...##..##... ....####.... .....##..... ....####.... ...##..##... ..##....##.. .###....###.',
+        PixelIconKind.cableConsole => '.##########. ############ ##oo####oo## ##o##oo##### ##oo###oo### ############ .##########. .....##..... .....##..... ....####....',
+        PixelIconKind.router => '...#....#... ...#....#... ...#....#... .##########. ############ ##o#o##o#o## ############ .##########. ..##....##..',
+        PixelIconKind.info => '...######... ..########.. .####oo####. .##########. .####oo####. .####oo####. .####oo####. .####oo####. ..########.. ...######...',
+      };
 }
 
 class _PixelMatrixPainter extends CustomPainter {
-  const _PixelMatrixPainter({
-    required this.rows,
-    required this.color,
-  });
+  const _PixelMatrixPainter(this.matrix, this.color);
 
-  final List<String> rows;
+  final String matrix;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double cellW = size.width / 12.0;
-    final double cellH = size.height / 12.0;
-    final Paint primaryPaint = Paint()
+    final cellW = size.width / 12.0;
+    final cellH = size.height / 12.0;
+    final primary = Paint()
       ..color = color
       ..isAntiAlias = false;
-    final Paint detailPaint = Paint()
+    final detail = Paint()
       ..color = color.withValues(alpha: 0.42)
       ..isAntiAlias = false;
+    final rows = matrix.split(' ');
 
-    for (int r = 0; r < rows.length && r < 12; r++) {
-      final String row = rows[r];
-      for (int c = 0; c < row.length && c < 12; c++) {
-        final String ch = row[c];
+    for (var r = 0; r < rows.length && r < 12; r++) {
+      for (var c = 0; c < rows[r].length && c < 12; c++) {
+        final ch = rows[r][c];
         if (ch == '.') continue;
         canvas.drawRect(
           Rect.fromLTWH(c * cellW, r * cellH, cellW + 0.25, cellH + 0.25),
-          ch == 'o' ? detailPaint : primaryPaint,
+          ch == 'o' ? detail : primary,
         );
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _PixelMatrixPainter oldDelegate) {
-    return oldDelegate.color != color || oldDelegate.rows != rows;
-  }
+  bool shouldRepaint(covariant _PixelMatrixPainter old) =>
+      old.color != color || old.matrix != matrix;
 }
 
-/// Square 38x38 pixel-beveled icon button with optional corner count badge.
+/// Square 38x38 pixel icon button with optional corner count badge.
 class PixelIconSquareButton extends StatelessWidget {
   const PixelIconSquareButton({
     super.key,
@@ -585,20 +288,14 @@ class PixelIconSquareButton extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           PixelHudPanel(
-            fillColor: active ? const Color(0xF017253D) : HudPalette.bgDark,
+            fillColor: active ? HudPalette.bgSlot : HudPalette.bgDark,
             borderColor: active ? HudPalette.cyan : HudPalette.borderSlate,
-            glowColor: active ? const Color(0x4438E8FF) : null,
-            notchSize: 3,
-            borderWidth: 1.5,
+            glowColor: active ? const Color(0x554FD8F5) : null,
             child: SizedBox(
               width: 38,
               height: 38,
               child: Center(
-                child: PixelHudIcon(
-                  kind: icon,
-                  color: iconColor,
-                  size: 18,
-                ),
+                child: PixelHudIcon(kind: icon, color: iconColor, size: 18),
               ),
             ),
           ),
@@ -609,10 +306,9 @@ class PixelIconSquareButton extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0D1526),
+                  color: NetColors.night,
                   border: Border.all(
                     color: active ? HudPalette.cyan : HudPalette.amber,
-                    width: 1,
                   ),
                 ),
                 child: Text(
@@ -637,7 +333,6 @@ class PixelIconSquareButton extends StatelessWidget {
     return button;
   }
 }
-
 
 class NetworkStatusMessage extends StatelessWidget {
   const NetworkStatusMessage(this.message, {super.key});
