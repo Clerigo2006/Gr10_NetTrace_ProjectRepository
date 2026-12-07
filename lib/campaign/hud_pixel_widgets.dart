@@ -1,22 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:nettrace_development/theme/nettrace_theme.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
+import 'package:nettrace_development/widget/pixel_frame.dart';
 
 /// Shared palette constants for campaign HUD widgets.
+/// Values match [NetTraceColors]; kept under this name for existing callers.
 class HudPalette {
   const HudPalette._();
 
   static const Color bgDark = Color(0xEB0B1220);
   static const Color bgCard = Color(0xF0111B2E);
-  static const Color bgSlot = Color(0xFF17243B);
-  static const Color bgSlotMuted = Color(0xFF0F182B);
-  static const Color borderSlate = Color(0xFF3B4D6B);
-  static const Color borderDim = Color(0xFF233047);
-  static const Color cyan = Color(0xFF38BDF8);
-  static const Color amber = Color(0xFFFBBF24);
-  static const Color green = Color(0xFF34D399);
-  static const Color blue = Color(0xFF60A5FA);
-  static const Color textPrimary = Color(0xFFF8FAFC);
-  static const Color textMuted = Color(0xFF94A3B8);
+  static const Color bgSlot = NetTraceColors.slot;
+  static const Color bgSlotMuted = NetTraceColors.slotMuted;
+  static const Color borderSlate = NetTraceColors.border;
+  static const Color borderDim = NetTraceColors.borderDim;
+  static const Color cyan = NetTraceColors.cyan;
+  static const Color amber = NetTraceColors.goldBright;
+  static const Color green = NetTraceColors.green;
+  static const Color blue = NetTraceColors.blue;
+  static const Color textPrimary = NetTraceColors.text;
+  static const Color textMuted = NetTraceColors.textMuted;
 }
 
 class CampaignInstructionText extends StatelessWidget {
@@ -65,7 +68,8 @@ class CampaignInstructionText extends StatelessWidget {
   }
 }
 
-/// Stepped pixel-bevel panel with drop shadow, top rim highlight, and optional accent bar.
+/// Pixel-corner HUD panel with hard drop shadow, rim highlight and optional
+/// accent tabs and glow.
 class PixelHudPanel extends StatelessWidget {
   const PixelHudPanel({
     super.key,
@@ -73,7 +77,7 @@ class PixelHudPanel extends StatelessWidget {
     this.fillColor = HudPalette.bgDark,
     this.borderColor = HudPalette.borderSlate,
     this.notchSize = 3,
-    this.borderWidth = 1.5,
+    this.borderWidth = 2,
     this.accentColor,
     this.glowColor,
     this.padding = EdgeInsets.zero,
@@ -90,123 +94,16 @@ class PixelHudPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _PixelBevelPainter(
-        fillColor: fillColor,
-        borderColor: borderColor,
-        notchSize: notchSize,
-        borderWidth: borderWidth,
-        accentColor: accentColor,
-        glowColor: glowColor,
-      ),
-      child: Padding(
-        padding: padding,
-        child: child,
-      ),
+    return PixelFrame(
+      fillColor: fillColor,
+      borderColor: borderColor,
+      notchSize: notchSize,
+      borderWidth: borderWidth,
+      accentColor: accentColor,
+      glowColor: glowColor,
+      padding: padding,
+      child: child,
     );
-  }
-}
-
-class _PixelBevelPainter extends CustomPainter {
-  const _PixelBevelPainter({
-    required this.fillColor,
-    required this.borderColor,
-    required this.notchSize,
-    required this.borderWidth,
-    this.accentColor,
-    this.glowColor,
-  });
-
-  final Color fillColor;
-  final Color borderColor;
-  final double notchSize;
-  final double borderWidth;
-  final Color? accentColor;
-  final Color? glowColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 8 || size.height <= 8) return;
-
-    final double bw = borderWidth;
-    final double radius = (notchSize * 2.5).clamp(8.0, 16.0);
-    final Rect rect = Rect.fromLTWH(
-      bw / 2,
-      bw / 2,
-      size.width - bw,
-      size.height - bw,
-    );
-    final RRect frameRRect = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(radius),
-    );
-
-    if (glowColor != null) {
-      canvas.drawRRect(
-        frameRRect,
-        Paint()
-          ..color = glowColor!
-          ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 8),
-      );
-    }
-
-    // Soft ambient drop shadow
-    canvas.drawRRect(
-      frameRRect.shift(const Offset(0, 4)),
-      Paint()
-        ..color = const Color(0x55000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-    );
-
-    canvas.drawRRect(
-      frameRRect,
-      Paint()
-        ..color = fillColor
-        ..style = PaintingStyle.fill,
-    );
-
-    // Subtle top sheen
-    if (size.width > (radius + bw) * 2) {
-      canvas.drawLine(
-        Offset(radius + bw, bw + 0.5),
-        Offset(size.width - radius - bw, bw + 0.5),
-        Paint()
-          ..color = const Color(0x26FFFFFF)
-          ..strokeWidth = 1.0,
-      );
-    }
-
-    if (accentColor != null && size.height > 20) {
-      final double barTop = (radius * 0.65).clamp(6.0, 14.0);
-      final double barHeight = size.height - barTop * 2;
-      if (barHeight > 4) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(bw + 4, barTop, 3.5, barHeight),
-            const Radius.circular(2),
-          ),
-          Paint()..color = accentColor!,
-        );
-      }
-    }
-
-    canvas.drawRRect(
-      frameRRect,
-      Paint()
-        ..color = borderColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = bw,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _PixelBevelPainter oldDelegate) {
-    return oldDelegate.fillColor != fillColor ||
-        oldDelegate.borderColor != borderColor ||
-        oldDelegate.notchSize != notchSize ||
-        oldDelegate.borderWidth != borderWidth ||
-        oldDelegate.accentColor != accentColor ||
-        oldDelegate.glowColor != glowColor;
   }
 }
 
@@ -229,6 +126,14 @@ enum PixelIconKind {
   cableConsole,
   router,
   info,
+  profile,
+  settings,
+  play,
+  resume,
+  folder,
+  flask,
+  board,
+  bell,
 }
 
 /// Crisp 12x12 integer-grid pixel icon without anti-alias blur.
@@ -515,6 +420,126 @@ class PixelHudIcon extends StatelessWidget {
           '............',
           '............',
         ];
+      case PixelIconKind.profile:
+        return const [
+          '....####....',
+          '...######...',
+          '...######...',
+          '...######...',
+          '....####....',
+          '............',
+          '..########..',
+          '.##########.',
+          '############',
+          '############',
+          '............',
+          '............',
+        ];
+      case PixelIconKind.settings:
+        return const [
+          '.....##.....',
+          '.##.####.##.',
+          '.##########.',
+          '..###oo###..',
+          '#####oo#####',
+          '#####oo#####',
+          '..###oo###..',
+          '.##########.',
+          '.##.####.##.',
+          '.....##.....',
+          '............',
+          '............',
+        ];
+      case PixelIconKind.play:
+        return const [
+          '............',
+          '...##.......',
+          '...####.....',
+          '...######...',
+          '...########.',
+          '...#########',
+          '...#########',
+          '...########.',
+          '...######...',
+          '...####.....',
+          '...##.......',
+          '............',
+        ];
+      case PixelIconKind.resume:
+        return const [
+          '............',
+          '.#...#......',
+          '.##..##.....',
+          '.###.###....',
+          '.####.####..',
+          '.#####.#####',
+          '.#####.#####',
+          '.####.####..',
+          '.###.###....',
+          '.##..##.....',
+          '.#...#......',
+          '............',
+        ];
+      case PixelIconKind.folder:
+        return const [
+          '............',
+          '.####.......',
+          '.#####......',
+          '.##########.',
+          '.#oooooooo#.',
+          '.#oooooooo#.',
+          '.#oooooooo#.',
+          '.#oooooooo#.',
+          '.##########.',
+          '............',
+          '............',
+          '............',
+        ];
+      case PixelIconKind.flask:
+        return const [
+          '....####....',
+          '.....##.....',
+          '.....##.....',
+          '....####....',
+          '...######...',
+          '..###oo###..',
+          '.####oo####.',
+          '.##########.',
+          '.##########.',
+          '..########..',
+          '............',
+          '............',
+        ];
+      case PixelIconKind.board:
+        return const [
+          '............',
+          '.##########.',
+          '.#oooooooo#.',
+          '.#o####ooo#.',
+          '.#oooooooo#.',
+          '.#o###oooo#.',
+          '.#oooooooo#.',
+          '.##########.',
+          '.....##.....',
+          '....#..#....',
+          '...#....#...',
+          '............',
+        ];
+      case PixelIconKind.bell:
+        return const [
+          '.....##.....',
+          '....####....',
+          '...######...',
+          '...######...',
+          '..########..',
+          '..########..',
+          '.##########.',
+          '.##########.',
+          '............',
+          '.....##.....',
+          '............',
+          '............',
+        ];
     }
   }
 }
@@ -558,7 +583,7 @@ class _PixelMatrixPainter extends CustomPainter {
   }
 }
 
-/// Square 38x38 pixel-beveled icon button with optional corner count badge.
+/// Square pixel-corner icon button with optional corner count badge.
 class PixelIconSquareButton extends StatelessWidget {
   const PixelIconSquareButton({
     super.key,
@@ -568,6 +593,7 @@ class PixelIconSquareButton extends StatelessWidget {
     this.active = false,
     this.badge,
     this.tooltip,
+    this.size = 38,
   });
 
   final PixelIconKind icon;
@@ -576,68 +602,79 @@ class PixelIconSquareButton extends StatelessWidget {
   final bool active;
   final String? badge;
   final String? tooltip;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final Widget button = GamePressable(
+    final Widget button = GamePressable.builder(
       onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          PixelHudPanel(
-            fillColor: active ? const Color(0xF017253D) : HudPalette.bgDark,
-            borderColor: active ? HudPalette.cyan : HudPalette.borderSlate,
-            glowColor: active ? const Color(0x4438E8FF) : null,
-            notchSize: 3,
-            borderWidth: 1.5,
-            child: SizedBox(
-              width: 38,
-              height: 38,
-              child: Center(
-                child: PixelHudIcon(
-                  kind: icon,
-                  color: iconColor,
-                  size: 18,
-                ),
-              ),
-            ),
-          ),
-          if (badge != null)
-            Positioned(
-              right: -3,
-              bottom: -3,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0D1526),
-                  border: Border.all(
-                    color: active ? HudPalette.cyan : HudPalette.amber,
-                    width: 1,
-                  ),
-                ),
-                child: Text(
-                  badge!,
-                  style: const TextStyle(
-                    fontFamily: 'Silkscreen',
-                    color: HudPalette.amber,
-                    fontSize: 7,
-                    fontWeight: FontWeight.w700,
-                    height: 1.0,
+      builder: (hovered, pressed) {
+        final bool lit = active || hovered;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            PixelHudPanel(
+              fillColor: pressed
+                  ? NetTraceColors.gold
+                  : (active ? const Color(0xF017253D) : HudPalette.bgDark),
+              borderColor: pressed
+                  ? NetTraceColors.goldDark
+                  : (lit ? NetTraceColors.gold : HudPalette.borderSlate),
+              glowColor: active ? const Color(0x4438E8FF) : null,
+              notchSize: 3,
+              borderWidth: 2,
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: Center(
+                  child: PixelHudIcon(
+                    kind: icon,
+                    color: pressed ? NetTraceColors.bgDeep : iconColor,
+                    size: size * 0.47,
                   ),
                 ),
               ),
             ),
-        ],
-      ),
+            if (badge != null)
+              Positioned(
+                right: -3,
+                bottom: -3,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: NetTraceColors.bgDeep,
+                    border: Border.all(
+                      color: active ? HudPalette.cyan : HudPalette.amber,
+                      width: 1,
+                    ),
+                  ),
+                  child: Text(
+                    badge!,
+                    style: NetTraceText.pixel(
+                      size: 7,
+                      color: HudPalette.amber,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
 
+    final Widget labeled = Semantics(
+      button: true,
+      label: tooltip,
+      excludeSemantics: tooltip != null,
+      child: button,
+    );
     if (tooltip != null) {
-      return Tooltip(message: tooltip!, child: button);
+      return Tooltip(message: tooltip!, child: labeled);
     }
-    return button;
+    return labeled;
   }
 }
-
 
 class NetworkStatusMessage extends StatelessWidget {
   const NetworkStatusMessage(this.message, {super.key});

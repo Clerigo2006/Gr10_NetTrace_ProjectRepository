@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/campaign/campaign_modals.dart';
+import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
+import 'package:nettrace_development/theme/nettrace_theme.dart';
 import 'package:nettrace_development/widget/animated_background.dart';
-import 'package:nettrace_development/widget/cyber_button.dart';
-import 'package:nettrace_development/widget/game_button.dart';
-import 'package:nettrace_development/widget/nettrace_branding.dart';
-import 'package:nettrace_development/widget/top_bar_modals.dart';
-import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
+import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/nettrace_branding.dart';
+import 'package:nettrace_development/widget/pixel_frame.dart';
+import 'package:nettrace_development/widget/pixel_menu_button.dart';
+import 'package:nettrace_development/widget/top_bar_modals.dart';
 
 class MainMenu extends StatefulWidget {
   const MainMenu({super.key, this.hasSavedProgress});
@@ -20,46 +22,10 @@ class MainMenu extends StatefulWidget {
 }
 
 class _MainMenuState extends State<MainMenu> {
-  static const List<String> _buttonAssets = [
-    'assets/buttons_icon/header_buttons/notes.png',
-    'assets/buttons_icon/header_buttons/profile.png',
-    'assets/buttons_icon/header_buttons/settings.png',
-    'assets/buttons_icon/continue_buttons/continue_default.png',
-    'assets/buttons_icon/continue_buttons/continue_pressed.png',
-    'assets/buttons_icon/load_game_buttons/loadGame_default.png',
-    'assets/buttons_icon/load_game_buttons/loadGame_hovered.png',
-    'assets/buttons_icon/load_game_buttons/loadGame_pressed.png',
-    'assets/buttons_icon/start_game_buttons/startGame_default.png',
-    'assets/buttons_icon/start_game_buttons/startGame_hovered.png',
-    'assets/buttons_icon/start_game_buttons/startGame_pressed.png',
-    'assets/buttons_icon/sandbox_buttons/sandbox_default.png',
-    'assets/buttons_icon/sandbox_buttons/sandbox_hovered.png',
-    'assets/buttons_icon/sandbox_buttons/sandbox_pressed.png',
-    'assets/buttons_icon/instructor_mode_buttons/instructorMode_default.png',
-    'assets/buttons_icon/instructor_mode_buttons/instructorMode_hovered.png',
-    'assets/buttons_icon/instructor_mode_buttons/instructorMode_pressed.png',
-  ];
-
   @override
   void initState() {
     super.initState();
     GameAudioService.instance.setMusicScene(GameMusicScene.menu);
-  }
-
-  void _safePrecache(String assetPath) {
-    precacheImage(
-      AssetImage(assetPath),
-      context,
-      onError: (exception, stackTrace) {},
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    for (final asset in _buttonAssets) {
-      _safePrecache(asset);
-    }
   }
 
   Future<void> _openLoadGameModal() async {
@@ -80,23 +46,13 @@ class _MainMenuState extends State<MainMenu> {
 
     final double leftPadding = (screenWidth * (52.0 / 991.0)).clamp(20.0, 68.0);
     final double buttonIndent = (screenWidth * (14.0 / 991.0)).clamp(6.0, 14.0);
-    final double rightPadding = (screenWidth * (28.0 / 991.0)).clamp(
-      14.0,
-      32.0,
-    );
-    final double menuButtonWidth = (screenWidth * (250.0 / 991.0)).clamp(
-      210.0,
-      255.0,
-    );
-    final double menuButtonHeight = menuButtonWidth * (52.0 / 300.0);
-    final double logoIconSize = (screenWidth * (54.0 / 991.0)).clamp(
-      42.0,
-      54.0,
-    );
-    final double wordmarkHeight = (screenWidth * (28.0 / 991.0)).clamp(
-      22.0,
-      28.0,
-    );
+    final double rightPadding = (screenWidth * (28.0 / 991.0)).clamp(14.0, 32.0);
+    final double menuButtonWidth =
+        (screenWidth * (250.0 / 991.0)).clamp(210.0, 270.0);
+    final double menuButtonHeight = screenSize.height < 380 ? 40.0 : 46.0;
+    final double logoIconSize = (screenWidth * (54.0 / 991.0)).clamp(42.0, 54.0);
+    final double wordmarkHeight =
+        (screenWidth * (28.0 / 991.0)).clamp(22.0, 28.0);
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -120,19 +76,34 @@ class _MainMenuState extends State<MainMenu> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // ── Left Rail: Top-Left Logo + 5 Stacked Menu Buttons ──
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           GameEntrance(
                             from: const Offset(-20, 0),
-                            child: NetTraceBranding.horizontal(
-                              iconSize: logoIconSize,
-                              wordmarkHeight: wordmarkHeight,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                NetTraceBranding.horizontal(
+                                  iconSize: logoIconSize,
+                                  wordmarkHeight: wordmarkHeight,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'CCNA FIELD TRAINING',
+                                  style: NetTraceText.pixel(
+                                    size: 8,
+                                    color: NetTraceColors.textMuted,
+                                    letterSpacing: 1.2,
+                                    weight: FontWeight.w400,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                           Expanded(
                             child: Align(
                               alignment: Alignment.centerLeft,
@@ -142,42 +113,30 @@ class _MainMenuState extends State<MainMenu> {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      GameEntrance(
-                                        from: const Offset(-23, 0),
-                                        order: 1,
-                                        child: GameButton(
-                                          defaultAsset: hasSave
-                                              ? 'assets/buttons_icon/start_game_buttons/startGame_default.png'
-                                              : 'assets/buttons_icon/start_game_buttons/startGame_hovered.png',
-                                          hoveredAsset: 'assets/buttons_icon/start_game_buttons/startGame_hovered.png',
-                                          pressedAsset: 'assets/buttons_icon/start_game_buttons/startGame_pressed.png',
+                                      _entrance(
+                                        1,
+                                        PixelMenuButton(
+                                          label: 'START GAME',
+                                          icon: PixelIconKind.play,
+                                          primary: !hasSave,
                                           width: menuButtonWidth,
                                           height: menuButtonHeight,
-                                          scaleOnHover: 1.02,
-                                          scaleOnPress: 0.97,
-                                          semanticLabel: 'Start Game',
-                                          onTap: () =>
-                                              Navigator.of(context)
-                                                  .pushNamed('/campaign'),
+                                          onTap: () => Navigator.of(context)
+                                              .pushNamed('/campaign'),
                                         ),
                                       ),
                                       const SizedBox(height: 8),
-                                      GameEntrance(
-                                        from: const Offset(-23, 0),
-                                        order: 2,
-                                        child: GameButton(
-                                          defaultAsset: 'assets/buttons_icon/continue_buttons/continue_default.png',
-                                          hoveredAsset: 'assets/buttons_icon/continue_buttons/continue_default.png',
-                                          pressedAsset: 'assets/buttons_icon/continue_buttons/continue_pressed.png',
+                                      _entrance(
+                                        2,
+                                        PixelMenuButton(
+                                          label: 'CONTINUE',
+                                          icon: PixelIconKind.resume,
+                                          primary: hasSave,
                                           width: menuButtonWidth,
                                           height: menuButtonHeight,
-                                          scaleOnHover: 1.02,
-                                          scaleOnPress: 0.97,
-                                          semanticLabel: 'Continue Game',
                                           onTap: hasSave
                                               ? () => Navigator.of(context)
                                                     .pushNamed(
@@ -189,57 +148,38 @@ class _MainMenuState extends State<MainMenu> {
                                         ),
                                       ),
                                       const SizedBox(height: 8),
-                                      GameEntrance(
-                                        from: const Offset(-23, 0),
-                                        order: 3,
-                                        child: GameButton(
-                                          defaultAsset: 'assets/buttons_icon/load_game_buttons/loadGame_default.png',
-                                          hoveredAsset: 'assets/buttons_icon/load_game_buttons/loadGame_hovered.png',
-                                          pressedAsset: 'assets/buttons_icon/load_game_buttons/loadGame_pressed.png',
+                                      _entrance(
+                                        3,
+                                        PixelMenuButton(
+                                          label: 'LOAD GAME',
+                                          icon: PixelIconKind.folder,
                                           width: menuButtonWidth,
                                           height: menuButtonHeight,
-                                          scaleOnHover: 1.02,
-                                          scaleOnPress: 0.97,
-                                          semanticLabel: 'Load Game',
-                                          onTap: hasSave
-                                              ? _openLoadGameModal
-                                              : null,
+                                          onTap: hasSave ? _openLoadGameModal : null,
                                         ),
                                       ),
                                       const SizedBox(height: 8),
-                                      GameEntrance(
-                                        from: const Offset(-23, 0),
-                                        order: 4,
-                                        child: GameButton(
-                                          defaultAsset: 'assets/buttons_icon/sandbox_buttons/sandbox_default.png',
-                                          hoveredAsset: 'assets/buttons_icon/sandbox_buttons/sandbox_hovered.png',
-                                          pressedAsset: 'assets/buttons_icon/sandbox_buttons/sandbox_pressed.png',
+                                      _entrance(
+                                        4,
+                                        PixelMenuButton(
+                                          label: 'SANDBOX',
+                                          icon: PixelIconKind.flask,
                                           width: menuButtonWidth,
                                           height: menuButtonHeight,
-                                          scaleOnHover: 1.02,
-                                          scaleOnPress: 0.97,
-                                          semanticLabel: 'Sandbox Mode',
-                                          onTap: () =>
-                                              Navigator.of(context)
-                                                  .pushNamed('/sandbox'),
+                                          onTap: () => Navigator.of(context)
+                                              .pushNamed('/sandbox'),
                                         ),
                                       ),
                                       const SizedBox(height: 8),
-                                      GameEntrance(
-                                        from: const Offset(-23, 0),
-                                        order: 5,
-                                        child: GameButton(
-                                          defaultAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_default.png',
-                                          hoveredAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_hovered.png',
-                                          pressedAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_pressed.png',
+                                      _entrance(
+                                        5,
+                                        PixelMenuButton(
+                                          label: 'INSTRUCTOR',
+                                          icon: PixelIconKind.board,
                                           width: menuButtonWidth,
                                           height: menuButtonHeight,
-                                          scaleOnHover: 1.02,
-                                          scaleOnPress: 0.97,
-                                          semanticLabel: 'Instructor Mode',
-                                          onTap: () =>
-                                              Navigator.of(context)
-                                                  .pushNamed('/instructor'),
+                                          onTap: () => Navigator.of(context)
+                                              .pushNamed('/instructor'),
                                         ),
                                       ),
                                     ],
@@ -252,7 +192,7 @@ class _MainMenuState extends State<MainMenu> {
                       ),
                     ),
 
-                    // ── Right Edge Rail: Nickname Chip + Vertical Icon Column ──
+                    // Right rail: nickname chip, notifications, tool dock.
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -261,64 +201,39 @@ class _MainMenuState extends State<MainMenu> {
                           children: [
                             GamePressable(
                               onTap: () => showProfileModal(context),
-                              child: CustomPaint(
-                                painter: const PixelChamferPainter(
-                                  fillColor: Color(0xDD141C2E),
-                                  borderColor: Color(0xFF546082),
-                                  notchSize: 3,
-                                  borderWidth: 2,
+                              child: PixelFrame(
+                                fillColor: const Color(0xDD111B2E),
+                                notchSize: 3,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 13,
                                 ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 14,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: screenWidth * 0.2,
                                   ),
-                                  child: ConstrainedBox(
-                                    constraints: BoxConstraints(maxWidth: screenWidth * 0.2),
-                                    child: Text(
+                                  child: Text(
                                     state.nickname.toUpperCase(),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontFamily: 'Silkscreen',
-                                      color: Color(0xFFF3A833),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                                    style: NetTraceText.pixel(
+                                      size: 11,
+                                      color: NetTraceColors.gold,
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            Semantics(
-                              button: true,
-                              label: 'Notifications',
-                              child: GamePressable(
-                                onTap: () => showNotificationsModal(context),
-                                child: CustomPaint(
-                                  painter: const PixelChamferPainter(
-                                    fillColor: Color(0xDD141C2E),
-                                    borderColor: Color(0xFF546082),
-                                    notchSize: 3,
-                                    borderWidth: 2,
-                                  ),
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(13),
-                                    child: Icon(
-                                      Icons.notifications_outlined,
-                                      color: Colors.white,
-                                      size: 22,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                            const SizedBox(width: 8),
+                            PixelIconSquareButton(
+                              icon: PixelIconKind.bell,
+                              tooltip: 'Notifications',
+                              size: 42,
+                              onTap: () => showNotificationsModal(context),
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 8),
-
                         Expanded(
                           child: Align(
                             alignment: Alignment.centerRight,
@@ -328,52 +243,44 @@ class _MainMenuState extends State<MainMenu> {
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerRight,
-                                child: CustomPaint(
-                                  painter: PixelChamferPainter(
-                                    fillColor: const Color(0xFF141C2E)
-                                        .withValues(alpha: 0.88),
-                                    borderColor: const Color(0xFF546082),
-                                    notchSize: 4,
-                                    borderWidth: 2,
+                                child: PixelFrame(
+                                  fillColor: const Color(0xE0111B2E),
+                                  notchSize: 4,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 10,
                                   ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 10,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _RightRailIconSlot(
-                                          asset: 'assets/buttons_icon/header_buttons/notes.png',
-                                          label: 'Notes',
-                                          onTap: () => showNoteModal(context),
-                                        ),
-                                        const _RailDivider(),
-                                        _RightRailIconSlot(
-                                          asset: 'assets/buttons_icon/header_buttons/profile.png',
-                                          label: 'Profile',
-                                          onTap: () =>
-                                              showProfileModal(context),
-                                        ),
-                                        const _RailDivider(),
-                                        _RightRailIconSlot(
-                                          asset: 'assets/buttons_icon/header_buttons/settings.png',
-                                          label: 'Settings',
-                                          onTap: () =>
-                                              showSettingsModal(context),
-                                        ),
-                                      ],
-                                    ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      PixelIconSquareButton(
+                                        icon: PixelIconKind.notebook,
+                                        tooltip: 'Notes',
+                                        size: 44,
+                                        onTap: () => showNoteModal(context),
+                                      ),
+                                      const _RailDivider(),
+                                      PixelIconSquareButton(
+                                        icon: PixelIconKind.profile,
+                                        tooltip: 'Profile',
+                                        size: 44,
+                                        onTap: () => showProfileModal(context),
+                                      ),
+                                      const _RailDivider(),
+                                      PixelIconSquareButton(
+                                        icon: PixelIconKind.settings,
+                                        tooltip: 'Settings',
+                                        size: 44,
+                                        onTap: () => showSettingsModal(context),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-
                         const SizedBox(height: 8),
-
                       ],
                     ),
                   ],
@@ -385,29 +292,12 @@ class _MainMenuState extends State<MainMenu> {
       ),
     );
   }
-}
 
-class _RightRailIconSlot extends StatelessWidget {
-  const _RightRailIconSlot({
-    required this.asset,
-    required this.label,
-    required this.onTap,
-  });
-
-  final String asset;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GameButton(
-      defaultAsset: asset,
-      width: 52,
-      height: 40,
-      scaleOnHover: 1.08,
-      scaleOnPress: 0.94,
-      semanticLabel: label,
-      onTap: onTap,
+  Widget _entrance(int order, Widget child) {
+    return GameEntrance(
+      from: const Offset(-23, 0),
+      order: order,
+      child: child,
     );
   }
 }
@@ -420,12 +310,9 @@ class _RailDivider extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Container(
-        width: 36,
-        height: 1.5,
-        decoration: BoxDecoration(
-          color: const Color(0xFF334155),
-          borderRadius: BorderRadius.circular(1),
-        ),
+        width: 32,
+        height: 2,
+        color: NetTraceColors.borderDim,
       ),
     );
   }
