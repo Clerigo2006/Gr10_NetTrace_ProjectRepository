@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/auth_service.dart';
+import 'package:nettrace_development/services/game_updates_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/security_report_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
@@ -53,10 +54,19 @@ Future<void> showTouchControlTestModal(BuildContext context) {
 }
 
 Future<void> showNotificationsModal(BuildContext context) {
+  GameUpdatesService.instance.loadAndMergeNotifications();
   return showGameDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.72),
     builder: (_) => const _NotificationsDialog(),
+  );
+}
+
+Future<void> showPlayerReportModal(BuildContext context) {
+  return showGameDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.72),
+    builder: (_) => const _SecurityPrivacyDialog(),
   );
 }
 
@@ -90,15 +100,21 @@ class _PixelModalShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Size screen = MediaQuery.of(context).size;
+    final mq = MediaQuery.of(context);
+    final bool keyboardOpen = mq.viewInsets.bottom > 60.0;
+    final double availH =
+        mq.size.height - mq.viewInsets.bottom - (keyboardOpen ? 8.0 : 28.0);
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: keyboardOpen ? 12 : 24,
+        vertical: keyboardOpen ? 4 : 14,
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: maxWidth,
-          maxHeight: (screen.height - 28).clamp(240.0, 440.0),
+          maxHeight: availH.clamp(64.0, 440.0),
         ),
         child: CustomPaint(
           painter: const PixelChamferPainter(
@@ -108,7 +124,9 @@ class _PixelModalShell extends StatelessWidget {
             borderWidth: 2,
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+            padding: keyboardOpen
+                ? const EdgeInsets.fromLTRB(14, 8, 14, 8)
+                : const EdgeInsets.fromLTRB(20, 14, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -120,10 +138,10 @@ class _PixelModalShell extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Silkscreen',
-                          color: Color(0xFFF3A833),
-                          fontSize: 14,
+                          color: const Color(0xFFF3A833),
+                          fontSize: keyboardOpen ? 12 : 14,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.8,
                         ),
@@ -158,9 +176,9 @@ class _PixelModalShell extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: keyboardOpen ? 4 : 8),
                 Container(height: 2, color: const Color(0xFF2B3550)),
-                const SizedBox(height: 12),
+                SizedBox(height: keyboardOpen ? 6 : 12),
                 Flexible(child: child),
               ],
             ),
@@ -757,84 +775,91 @@ class _NoteDialogState extends State<_NoteDialog> {
   }
 
   Widget _buildScratchpad() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: const Color(0xFF101722),
-              border: Border.all(color: const Color(0xFF334155), width: 1.1),
-            ),
-            child: TextField(
-              controller: _notesController,
-              maxLines: null,
-              expands: true,
-              textAlignVertical: TextAlignVertical.top,
-              onChanged: (_) {
-                if (_savedFeedback) {
-                  setState(() => _savedFeedback = false);
-                }
-              },
-              cursorColor: const Color(0xFFF3A833),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12.5,
-                height: 1.4,
-              ),
-              decoration: const InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText:
-                    'Write IP plans, VLAN IDs, or router commands here...',
-                hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12),
-              ),
-            ),
-          ),
-        ),
-        if (_savedFeedback) ...[
-          const SizedBox(height: 6),
-          const Text(
-            'NOTES SAVED',
-            style: TextStyle(
-              fontFamily: 'Silkscreen',
-              color: Color(0xFF38E8FF),
-              fontSize: 9.5,
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool tight = constraints.maxHeight < 110;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: CyberButton(
-                label: 'CLEAR',
-                width: double.infinity,
-                height: 34,
-                variant: PixelButtonVariant.secondary,
-                showChevron: false,
-                onTap: () {
-                  _notesController.clear();
-                  NetTraceAppState.instance.saveScratchpad('');
-                  setState(() => _savedFeedback = false);
-                },
+              child: Container(
+                padding: EdgeInsets.all(tight ? 6 : 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF101722),
+                  border: Border.all(color: const Color(0xFF334155), width: 1.1),
+                ),
+                child: TextField(
+                  controller: _notesController,
+                  maxLines: null,
+                  expands: true,
+                  textAlignVertical: TextAlignVertical.top,
+                  onChanged: (_) {
+                    if (_savedFeedback) {
+                      setState(() => _savedFeedback = false);
+                    }
+                  },
+                  cursorColor: const Color(0xFFF3A833),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    height: 1.4,
+                  ),
+                  decoration: const InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    hintText:
+                        'Write IP plans, VLAN IDs, or router commands here...',
+                    hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: CyberButton(
-                label: 'SAVE NOTES',
-                width: double.infinity,
-                height: 34,
-                variant: PixelButtonVariant.primary,
-                showChevron: false,
-                onTap: _saveNotes,
+            if (!tight && _savedFeedback) ...[
+              const SizedBox(height: 6),
+              const Text(
+                'NOTES SAVED',
+                style: TextStyle(
+                  fontFamily: 'Silkscreen',
+                  color: Color(0xFF38E8FF),
+                  fontSize: 9.5,
+                ),
               ),
-            ),
+            ],
+            if (!tight) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: CyberButton(
+                      label: 'CLEAR',
+                      width: double.infinity,
+                      height: 34,
+                      variant: PixelButtonVariant.secondary,
+                      showChevron: false,
+                      onTap: () {
+                        _notesController.clear();
+                        NetTraceAppState.instance.saveScratchpad('');
+                        setState(() => _savedFeedback = false);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: CyberButton(
+                      label: 'SAVE NOTES',
+                      width: double.infinity,
+                      height: 34,
+                      variant: PixelButtonVariant.primary,
+                      showChevron: false,
+                      onTap: _saveNotes,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -1129,6 +1154,7 @@ class _SecurityPrivacyDialog extends StatefulWidget {
 }
 
 class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
+  final TextEditingController _targetController = TextEditingController();
   final TextEditingController _detailsController = TextEditingController();
   String _category = SecurityReportService.categories.keys.first;
   bool _submitting = false;
@@ -1157,6 +1183,7 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
 
   @override
   void dispose() {
+    _targetController.dispose();
     _detailsController.dispose();
     super.dispose();
   }
@@ -1170,11 +1197,13 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
       await SecurityReportService.instance.submit(
         category: _category,
         details: _detailsController.text,
+        reportedPlayer: _targetController.text,
       );
       if (!mounted) return;
       setState(() {
         _submitting = false;
         _submitted = true;
+        _targetController.clear();
         _detailsController.clear();
       });
     } catch (error, stackTrace) {
@@ -1271,6 +1300,17 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
                 : (value) {
                     if (value != null) setState(() => _category = value);
                   },
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _targetController,
+            enabled: signedIn && !_submitting && !_submitted,
+            maxLength: 60,
+            decoration: const InputDecoration(
+              labelText: 'Player or target (optional)',
+              hintText: 'Nickname or classroom code if reporting a player',
+              counterText: '',
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -2941,15 +2981,15 @@ class _BackupRestoreDialogState extends State<_BackupRestoreDialog> {
     return _PixelModalShell(
       title: 'BACKUP & RECOVERY',
       maxWidth: 540,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ListView(
         children: [
           const Text(
             'Export your progress and settings as JSON, or paste a saved backup to recover progress.',
             style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11.5),
           ),
           const SizedBox(height: 10),
-          Expanded(
+          SizedBox(
+            height: 110,
             child: TextField(
               controller: _controller,
               enabled: !_busy,

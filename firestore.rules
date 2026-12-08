@@ -3,6 +3,15 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function ownAccount(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      return signedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email != null && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.token.email)) ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()))
+        ))
+      );
+    }
     function room(code) { return /databases/$(database)/documents/classrooms/$(code); }
     function member(code, uid) { return /databases/$(database)/documents/classrooms/$(code)/members/$(uid); }
     function setting(uid, kind) { return /databases/$(database)/documents/classroomAccounts/$(uid)/settings/$(kind); }
@@ -32,8 +41,39 @@ service cloud.firestore {
         (count < 5 || option(answers[4]));
     }
 
+    match /admins/{adminId} {
+      allow get: if signedIn() && (
+        request.auth.uid == adminId ||
+        (request.auth.token.email != null && (
+          request.auth.token.email == adminId ||
+          request.auth.token.email.lower() == adminId
+        ))
+      );
+      allow list, write: if false;
+    }
+
+    match /gameUpdates/{updateId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
     match /users/{uid} {
-      allow read, write: if ownAccount(uid);
+      allow read, write: if ownAccount(uid) || isAdmin();
+    }
+
+    match /userActivityLogs/{logId} {
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly(['uid', 'action', 'actor', 'target', 'details', 'timestampMs', 'createdAt']) &&
+        request.resource.data.uid == request.auth.uid &&
+        text(request.resource.data.action, 60) &&
+        text(request.resource.data.actor, 80) &&
+        request.resource.data.target is string &&
+        request.resource.data.target.size() <= 120 &&
+        text(request.resource.data.details, 400) &&
+        request.resource.data.timestampMs is int &&
+        request.resource.data.createdAt == request.time;
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if false;
     }
 
     match /classroomAccounts/{uid}/settings/{kind} {
@@ -50,18 +90,25 @@ service cloud.firestore {
 
     match /securityReports/{reportId} {
       allow create: if signedIn() &&
-        request.resource.data.keys().hasOnly(['reporterUid', 'category', 'details', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['reporterUid', 'category', 'details', 'reportedPlayer', 'status', 'createdAt']) &&
         request.resource.data.reporterUid == request.auth.uid &&
-        request.resource.data.category in ['account_access', 'privacy_data', 'classroom_access', 'other'] &&
+        request.resource.data.category in ['account_access', 'privacy_data', 'classroom_access', 'player_behavior', 'bug_report', 'cheating', 'other'] &&
         request.resource.data.details is string &&
         request.resource.data.details.size() >= 20 &&
         request.resource.data.details.size() <= 2000 &&
+        (!('reportedPlayer' in request.resource.data) || request.resource.data.reportedPlayer is string) &&
+        (!('status' in request.resource.data) || request.resource.data.status == 'open') &&
         request.resource.data.createdAt == request.time;
-      allow read, update, delete: if false;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /{path=**}/tasks/{taskId} {
+      allow read: if isAdmin();
     }
 
     match /classrooms/{code} {
-      allow get: if signedIn() && (resource.data.ownerId == request.auth.uid || student(code));
+      allow get: if isAdmin() || (signedIn() && (resource.data.ownerId == request.auth.uid || student(code)));
+      allow list: if isAdmin();
       allow create: if signedIn() && validCode(code) &&
         request.resource.data.keys().hasOnly(['name', 'ownerId']) &&
         text(request.resource.data.name, 60) && request.resource.data.ownerId == request.auth.uid &&

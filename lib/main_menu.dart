@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/campaign/campaign_modals.dart';
+import 'package:nettrace_development/services/admin_service.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
+import 'package:nettrace_development/services/game_updates_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/animated_background.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
@@ -40,10 +42,17 @@ class _MainMenuState extends State<MainMenu> {
     'assets/buttons_icon/instructor_mode_buttons/instructorMode_pressed.png',
   ];
 
+  bool _isAdmin = false;
+
   @override
   void initState() {
     super.initState();
     GameAudioService.instance.setMusicScene(GameMusicScene.menu);
+    AdminService.instance.isCurrentUserAdmin().then((admin) {
+      if (mounted && admin != _isAdmin) {
+        setState(() => _isAdmin = admin);
+      }
+    });
   }
 
   void _safePrecache(String assetPath) {
@@ -62,7 +71,24 @@ class _MainMenuState extends State<MainMenu> {
     }
   }
 
+  bool _checkAccountAllowed() {
+    final state = NetTraceAppState.instance;
+    if (!state.isAccountRestricted) return true;
+    final label = state.isAccountBanned ? 'banned' : 'suspended';
+    final reason = state.statusReason.isNotEmpty
+        ? ' Reason: ${state.statusReason}'
+        : '';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Your account is $label.$reason'),
+        backgroundColor: const Color(0xFF7F1D1D),
+      ),
+    );
+    return false;
+  }
+
   Future<void> _openLoadGameModal() async {
+    if (!_checkAccountAllowed()) return;
     final chosen = await showSaveSlotsModal(
       context: context,
       isSaveMode: false,
@@ -100,6 +126,7 @@ class _MainMenuState extends State<MainMenu> {
 
     return Scaffold(
       backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       body: NetTraceBackground(
         showScrim: false,
         child: SafeArea(
@@ -256,9 +283,16 @@ class _MainMenuState extends State<MainMenu> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: screenWidth * 0.45,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                             GamePressable(
                               onTap: () => showProfileModal(context),
                               child: CustomPaint(
@@ -291,6 +325,59 @@ class _MainMenuState extends State<MainMenu> {
                               ),
                             ),
                             const SizedBox(width: 6),
+                            if (_isAdmin) ...[
+                              Semantics(
+                                button: true,
+                                label: 'Admin Dashboard',
+                                child: GamePressable(
+                                  key: const Key('main_menu_admin_btn'),
+                                  onTap: () =>
+                                      Navigator.of(context).pushNamed('/admin'),
+                                  child: CustomPaint(
+                                    painter: const PixelChamferPainter(
+                                      fillColor: Color(0xDD1A2540),
+                                      borderColor: Color(0xFFF3A833),
+                                      notchSize: 3,
+                                      borderWidth: 2,
+                                    ),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(13),
+                                      child: Icon(
+                                        Icons.admin_panel_settings_outlined,
+                                        color: Color(0xFFF3A833),
+                                        size: 22,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Semantics(
+                              button: true,
+                              label: 'Report Issue',
+                              child: GamePressable(
+                                key: const Key('main_menu_report_btn'),
+                                onTap: () => showPlayerReportModal(context),
+                                child: CustomPaint(
+                                  painter: const PixelChamferPainter(
+                                    fillColor: Color(0xDD141C2E),
+                                    borderColor: Color(0xFF546082),
+                                    notchSize: 3,
+                                    borderWidth: 2,
+                                  ),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(13),
+                                    child: Icon(
+                                      Icons.flag_outlined,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
                             Semantics(
                               button: true,
                               label: 'Notifications',
@@ -303,19 +390,21 @@ class _MainMenuState extends State<MainMenu> {
                                     notchSize: 3,
                                     borderWidth: 2,
                                   ),
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(13),
-                                    child: Icon(
-                                      Icons.notifications_outlined,
-                                      color: Colors.white,
-                                      size: 22,
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(13),
+                                      child: Icon(
+                                        Icons.notifications_outlined,
+                                        color: Colors.white,
+                                        size: 22,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
+                      ),
 
                         const SizedBox(height: 8),
 
@@ -372,7 +461,18 @@ class _MainMenuState extends State<MainMenu> {
                           ),
                         ),
 
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            AppReleaseInfo.displayVersion,
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: Colors.white.withValues(alpha: 0.55),
+                              fontSize: 9,
+                            ),
+                          ),
+                        ),
 
                       ],
                     ),

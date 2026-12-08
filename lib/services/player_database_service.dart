@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
+import 'package:nettrace_development/services/game_updates_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,9 +16,26 @@ class ProfileRestoreException implements Exception {
   const ProfileRestoreException();
 }
 
+class AccountRestrictedException implements Exception {
+  const AccountRestrictedException({
+    required this.status,
+    required this.reason,
+    this.suspendedUntilMs,
+  });
+
+  final String status; // 'banned' | 'suspended'
+  final String reason;
+  final int? suspendedUntilMs;
+
+  bool get isBanned => status == 'banned';
+  bool get isSuspended => status == 'suspended';
+}
+
 abstract class CloudUserStore {
   Future<Map<String, dynamic>?> readUserDoc(String uid);
   Future<void> writeUserDoc(String uid, Map<String, dynamic> data);
+  Stream<Map<String, dynamic>?> watchUserDoc(String uid) =>
+      const Stream.empty();
 }
 
 Map<String, dynamic> _latestSlotRecords(
@@ -58,8 +77,19 @@ class FirestoreCloudUserStore implements CloudUserStore {
   }
 
   @override
+  Stream<Map<String, dynamic>?> watchUserDoc(String uid) {
+    if (Firebase.apps.isEmpty) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .snapshots()
+        .map((snap) => snap.data());
+  }
+
+  @override
   Future<void> writeUserDoc(String uid, Map<String, dynamic> data) async {
     if (Firebase.apps.isEmpty) return;
+    if (FirebaseAuth.instance.currentUser?.uid != uid) return;
     final firestore = FirebaseFirestore.instance;
     final ref = firestore.collection('users').doc(uid);
     await firestore.runTransaction((transaction) async {
@@ -96,6 +126,8 @@ class PlayerDatabaseService {
   String? _activeUid;
   String? _activeEmail;
   String? _activeProvider;
+  StreamSubscription<Map<String, dynamic>?>? _userDocSubscription;
+  void Function(AccountRestrictedException restriction)? onAccountRestricted;
   final ValueNotifier<PlayerSyncStatus> syncStatus = ValueNotifier(
     PlayerSyncStatus.idle,
   );
@@ -119,6 +151,9 @@ class PlayerDatabaseService {
     _activeUid = null;
     _activeEmail = null;
     _activeProvider = null;
+    unawaited(_userDocSubscription?.cancel());
+    _userDocSubscription = null;
+    onAccountRestricted = null;
     syncStatus.value = PlayerSyncStatus.idle;
     NetTraceAppState.instance.onPersistRequested = null;
     ActivityLogService.instance.onSyncRequested = null;
@@ -153,6 +188,7 @@ class PlayerDatabaseService {
       NetTraceAppState.instance.applyAccountSnapshotJson(local);
       _suppressPersist = false;
     }
+    unawaited(GameUpdatesService.instance.loadAndMergeNotifications());
   }
 
   /// Loads cloud and local progress for [uid], merges newer save slots by
@@ -189,6 +225,11 @@ class PlayerDatabaseService {
       localData: localData,
       displayName: displayName,
     );
+    final restriction = _extractActiveRestriction(cloudData ?? merged);
+    if (restriction != null) {
+      onAccountRestricted?.call(restriction);
+      throw restriction;
+    }
     if (_snapshotTime(merged) > _lastSnapshotTime) {
       _lastSnapshotTime = _snapshotTime(merged);
     }
@@ -197,6 +238,7 @@ class PlayerDatabaseService {
     NetTraceAppState.instance.applyAccountSnapshotJson(merged);
     await ActivityLogService.instance.loadForAccount(uid);
     ActivityLogService.instance.mergeFromCloud(cloudData);
+    unawaited(GameUpdatesService.instance.loadAndMergeNotifications());
     ActivityLogService.instance.recordAudit(
       action: 'sign_in',
       actor: uid,
@@ -217,10 +259,54 @@ class PlayerDatabaseService {
       syncStatus.value = PlayerSyncStatus.cloudSynced;
     }
 
+    _startUserModerationWatch(uid);
+
     final app = NetTraceAppState.instance;
     return !app.isGuest &&
         app.nickname.trim().isNotEmpty &&
         app.nickname.trim().toUpperCase() != 'GUEST';
+  }
+
+  static AccountRestrictedException? _extractActiveRestriction(
+    Map<String, dynamic>? data,
+  ) {
+    if (data == null) return null;
+    final status = (data['accountStatus'] as String? ?? 'active').trim();
+    if (status != 'banned' && status != 'suspended') return null;
+    final untilMs = (data['suspendedUntilMs'] as num?)?.toInt();
+    if (status == 'suspended' &&
+        untilMs != null &&
+        untilMs <= DateTime.now().millisecondsSinceEpoch) {
+      return null;
+    }
+    final reason = (data['statusReason'] as String? ?? '').trim();
+    return AccountRestrictedException(
+      status: status,
+      reason: reason.isNotEmpty
+          ? reason
+          : (status == 'banned'
+                ? 'Your account was permanently banned by an administrator.'
+                : 'Your account was temporarily suspended by an administrator.'),
+      suspendedUntilMs: untilMs,
+    );
+  }
+
+  void _startUserModerationWatch(String uid) {
+    unawaited(_userDocSubscription?.cancel());
+    _userDocSubscription = _cloudStore.watchUserDoc(uid).listen(
+      (data) {
+        if (_activeUid != uid) return;
+        final restriction = _extractActiveRestriction(data);
+        if (restriction != null) {
+          unawaited(_userDocSubscription?.cancel());
+          _userDocSubscription = null;
+          onAccountRestricted?.call(restriction);
+        }
+      },
+      onError: (Object error) {
+        debugPrint('User moderation stream error: $error');
+      },
+    );
   }
 
   Future<void> syncCurrentState() async {
@@ -264,13 +350,17 @@ class PlayerDatabaseService {
   }
 
   void clearActiveSession() {
+    unawaited(_userDocSubscription?.cancel());
+    _userDocSubscription = null;
     if (_activeUid != null) {
+      _suppressPersist = true;
       ActivityLogService.instance.recordAudit(
         action: 'sign_out',
         actor: _activeUid!,
         target: _activeProvider ?? 'account',
         details: 'Signed out of NetTrace session.',
       );
+      _suppressPersist = false;
     }
     _activeUid = null;
     _activeEmail = null;

@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nettrace_development/account_setup.dart';
+import 'package:nettrace_development/admin/admin_dashboard_screen.dart';
 import 'package:nettrace_development/campaign/isometric_campus_screen.dart';
 import 'package:nettrace_development/classroom/classroom_screen.dart';
 import 'package:nettrace_development/firebase_options.dart';
@@ -16,6 +17,7 @@ import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/services/offline_guard_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
+import 'package:nettrace_development/widget/account_restriction_overlay.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 
 Future<void> main() async {
@@ -70,6 +72,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       navigatorKey: MyApp.navigatorKey,
       scaffoldMessengerKey: MyApp.scaffoldMessengerKey,
     );
+    PlayerDatabaseService.instance.onAccountRestricted = (restriction) {
+      unawaited(
+        AccountModerationGuard.instance.enforce(
+          restriction: restriction,
+          navigatorKey: MyApp.navigatorKey,
+        ),
+      );
+    };
   }
 
   @override
@@ -145,6 +155,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/main-menu': (context) => const MainMenu(),
         '/sandbox': (context) => const SandboxScreen(),
         '/instructor': (context) => const InstructorScreen(),
+        '/admin': (context) => const AdminDashboardScreen(),
       },
       onGenerateRoute: (settings) {
         if (settings.name == '/campaign') {

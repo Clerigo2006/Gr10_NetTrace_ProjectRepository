@@ -60,6 +60,7 @@ class _LoginPageState extends State<LoginPage> {
 
     return Scaffold(
       backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       body: NetTraceBackground(
         showScrim: true,
         child: DecoratedBox(

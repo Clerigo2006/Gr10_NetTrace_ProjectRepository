@@ -144,6 +144,8 @@ class AuthService {
         user: user,
         hasRestoredProfile: restored,
       );
+    } on AccountRestrictedException {
+      return const AuthResult(success: false, cancelled: true);
     } on GoogleSignInException catch (e, stackTrace) {
       debugPrint('$name sign-in failed: $e\n$stackTrace');
       if (e.code == GoogleSignInExceptionCode.canceled) {
@@ -204,12 +206,16 @@ class AuthService {
     final provider = user.providerData.isNotEmpty
         ? user.providerData.first.providerId
         : null;
-    return PlayerDatabaseService.instance.loadForSignedInUser(
-      uid: user.uid,
-      email: user.email,
-      provider: provider,
-      displayName: user.displayName,
-    );
+    try {
+      return await PlayerDatabaseService.instance.loadForSignedInUser(
+        uid: user.uid,
+        email: user.email,
+        provider: provider,
+        displayName: user.displayName,
+      );
+    } on AccountRestrictedException {
+      return false;
+    }
   }
 
   bool get isGoogleConnected {

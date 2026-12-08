@@ -245,6 +245,9 @@ class NetTraceAppState extends ChangeNotifier {
   int? _termsAcceptedAtMs;
   String _termsVersion = '1.0';
   Map<String, dynamic>? _sandboxTopologyJson;
+  String _accountStatus = 'active';
+  String _statusReason = '';
+  int? _suspendedUntilMs;
 
   final Map<int, CampaignSaveSlot> _saveSlots = {};
   final Map<int, int> _deletedSaveSlots = {};
@@ -269,6 +272,15 @@ class NetTraceAppState extends ChangeNotifier {
   String get termsVersion => _termsVersion;
   bool get hasAcceptedTerms => _termsAcceptedAtMs != null;
   Map<String, dynamic>? get sandboxTopologyJson => _sandboxTopologyJson;
+  String get accountStatus => _accountStatus;
+  String get statusReason => _statusReason;
+  int? get suspendedUntilMs => _suspendedUntilMs;
+  bool get isAccountBanned => _accountStatus == 'banned';
+  bool get isAccountSuspended =>
+      _accountStatus == 'suspended' &&
+      (_suspendedUntilMs == null ||
+          _suspendedUntilMs! > DateTime.now().millisecondsSinceEpoch);
+  bool get isAccountRestricted => isAccountBanned || isAccountSuspended;
 
   Map<int, CampaignSaveSlot> get saveSlots => Map.unmodifiable(_saveSlots);
   int get activeSaveSlot => _activeSaveSlot;
@@ -483,6 +495,9 @@ class NetTraceAppState extends ChangeNotifier {
             .toDouble();
     _termsAcceptedAtMs = (data['termsAcceptedAtMs'] as num?)?.toInt();
     _termsVersion = (data['termsVersion'] as String?) ?? '1.0';
+    _accountStatus = (data['accountStatus'] as String?)?.trim() ?? 'active';
+    _statusReason = (data['statusReason'] as String?)?.trim() ?? '';
+    _suspendedUntilMs = (data['suspendedUntilMs'] as num?)?.toInt();
     _sandboxTopologyJson = data['sandboxTopology'] is Map
         ? Map<String, dynamic>.from(data['sandboxTopology'] as Map)
         : null;

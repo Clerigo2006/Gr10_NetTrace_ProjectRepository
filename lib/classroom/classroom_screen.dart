@@ -115,7 +115,8 @@ class InstructorScreen extends StatelessWidget {
                 color: Colors.transparent,
                 child: Column(
                   children: [
-                    _PanelHeading(
+                    if (MediaQuery.of(context).viewInsets.bottom <= 60)
+                      _PanelHeading(
                       title: 'Instructor Mode',
                       icon: PixelIconKind.monitor,
                       action: Navigator.canPop(context)

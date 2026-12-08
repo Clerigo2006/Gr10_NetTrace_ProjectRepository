@@ -310,4 +310,73 @@ void main() {
 
     expect(errors, isEmpty);
   });
+
+  testWidgets('Input modals and AccountSetup have no bottom overflow under Android landscape keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final errors = <FlutterErrorDetails>[];
+    final prevOnError = FlutterError.onError;
+    FlutterError.onError = (details) => errors.add(details);
+    addTearDown(() => FlutterError.onError = prevOnError);
+
+    Future<void> checkModalUnderKeyboard(
+      String label,
+      void Function(BuildContext) opener,
+    ) async {
+      errors.clear();
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(label),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(800, 360),
+              viewInsets: EdgeInsets.only(bottom: 265),
+            ),
+            child: Scaffold(
+              resizeToAvoidBottomInset: false,
+              body: Builder(
+                builder: (ctx) => Center(
+                  child: ElevatedButton(
+                    onPressed: () => opener(ctx),
+                    child: const Text('OPEN'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('OPEN'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(errors, isEmpty, reason: 'Overflow in $label under keyboard');
+    }
+
+    await checkModalUnderKeyboard('NoteModal', showNoteModal);
+    await checkModalUnderKeyboard('ProfileModal', showProfileModal);
+    await checkModalUnderKeyboard('PlayerReportModal', showPlayerReportModal);
+    await checkModalUnderKeyboard('BackupRestoreModal', showBackupRestoreModal);
+
+    errors.clear();
+    await tester.pumpWidget(
+      const MaterialApp(
+        key: ValueKey('AccountSetupKeyboard'),
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: Size(800, 360),
+            viewInsets: EdgeInsets.only(bottom: 265),
+          ),
+          child: AccountSetup(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(errors, isEmpty, reason: 'Overflow in AccountSetup under keyboard');
+  });
 }

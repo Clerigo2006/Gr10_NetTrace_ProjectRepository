@@ -1,7 +1,50 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+abstract class UserActivityLogStore {
+  Future<void> writeLog({
+    required String uid,
+    required AuditLogEntry entry,
+  });
+}
+
+class FirestoreUserActivityLogStore implements UserActivityLogStore {
+  @override
+  Future<void> writeLog({
+    required String uid,
+    required AuditLogEntry entry,
+  }) async {
+    if (Firebase.apps.isEmpty) return;
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+    if (currentUid == null || currentUid != uid) return;
+    await FirebaseFirestore.instance
+        .collection('userActivityLogs')
+        .doc(entry.id)
+        .set({
+      'uid': uid,
+      'action': entry.action.length > 60
+          ? entry.action.substring(0, 60)
+          : entry.action,
+      'actor': entry.actor.length > 80
+          ? entry.actor.substring(0, 80)
+          : entry.actor,
+      'target': entry.target.length > 120
+          ? entry.target.substring(0, 120)
+          : entry.target,
+      'details': entry.details.length > 400
+          ? entry.details.substring(0, 400)
+          : entry.details,
+      'timestampMs': entry.timestampMs,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+}
 
 class AuditLogEntry {
   const AuditLogEntry({
@@ -95,9 +138,15 @@ class ActivityLogService extends ChangeNotifier {
 
   final List<AuditLogEntry> _auditLogs = [];
   final List<AppNotification> _notifications = [];
+  UserActivityLogStore _remoteLogStore = FirestoreUserActivityLogStore();
   String _accountScope = 'guest';
   int _counter = 0;
   VoidCallback? onSyncRequested;
+
+  @visibleForTesting
+  void configureRemoteLogStoreForTesting(UserActivityLogStore? store) {
+    _remoteLogStore = store ?? FirestoreUserActivityLogStore();
+  }
 
   List<AuditLogEntry> get auditLogs => List.unmodifiable(_auditLogs);
   List<AppNotification> get notifications => List.unmodifiable(_notifications);
@@ -222,22 +271,29 @@ class ActivityLogService extends ChangeNotifier {
   }) {
     final now = DateTime.now().millisecondsSinceEpoch;
     _counter += 1;
-    _auditLogs.insert(
-      0,
-      AuditLogEntry(
-        id: 'audit_${now}_$_counter',
-        action: action,
-        actor: actor,
-        target: target,
-        details: details,
-        timestampMs: now,
-      ),
+    final entry = AuditLogEntry(
+      id: 'audit_${now}_$_counter',
+      action: action,
+      actor: actor,
+      target: target,
+      details: details,
+      timestampMs: now,
     );
+    _auditLogs.insert(0, entry);
     if (_auditLogs.length > _maxAuditEntries) {
       _auditLogs.removeRange(_maxAuditEntries, _auditLogs.length);
     }
     notifyListeners();
     _persist();
+    if (_accountScope != 'guest') {
+      unawaited(
+        _remoteLogStore
+            .writeLog(uid: _accountScope, entry: entry)
+            .catchError((Object error) {
+              debugPrint('Remote activity log write failed: $error');
+            }),
+      );
+    }
     onSyncRequested?.call();
   }
 
@@ -287,6 +343,39 @@ class ActivityLogService extends ChangeNotifier {
     notifyListeners();
     _persist();
     onSyncRequested?.call();
+  }
+
+  /// Merges global game update notifications while preserving each user's read state.
+  void mergeSystemNotifications(List<AppNotification> incoming) {
+    if (incoming.isEmpty) return;
+    final byId = {for (final note in _notifications) note.id: note};
+    var changed = false;
+    for (final note in incoming) {
+      if (note.id.isEmpty) continue;
+      final existing = byId[note.id];
+      if (existing == null) {
+        byId[note.id] = note;
+        changed = true;
+      } else if (existing.title != note.title || existing.body != note.body) {
+        byId[note.id] = AppNotification(
+          id: note.id,
+          title: note.title,
+          body: note.body,
+          category: note.category,
+          read: existing.read,
+          timestampMs: note.timestampMs,
+        );
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    final merged = byId.values.toList()
+      ..sort((a, b) => b.timestampMs.compareTo(a.timestampMs));
+    _notifications
+      ..clear()
+      ..addAll(merged.take(_maxNotifications));
+    notifyListeners();
+    _persist();
   }
 
   void _persist() {

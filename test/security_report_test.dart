@@ -5,6 +5,7 @@ class _ReportStore implements SecurityReportStore {
   String? reporterUid;
   String? category;
   String? details;
+  String? reportedPlayer;
   Object? failure;
 
   @override
@@ -12,12 +13,14 @@ class _ReportStore implements SecurityReportStore {
     required String reporterUid,
     required String category,
     required String details,
+    String? reportedPlayer,
   }) async {
     if (failure case final error?) throw error;
     this
       ..reporterUid = reporterUid
       ..category = category
-      ..details = details;
+      ..details = details
+      ..reportedPlayer = reportedPlayer;
   }
 }
 

@@ -11,6 +11,10 @@ class _InMemoryCloudUserStore implements CloudUserStore {
   bool simulateOffline = false;
 
   @override
+  Stream<Map<String, dynamic>?> watchUserDoc(String uid) =>
+      const Stream.empty();
+
+  @override
   Future<Map<String, dynamic>?> readUserDoc(String uid) async {
     if (simulateOffline) throw Exception('Network offline');
     final doc = docs[uid];
