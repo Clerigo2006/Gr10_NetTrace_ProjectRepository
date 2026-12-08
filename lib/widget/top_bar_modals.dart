@@ -445,12 +445,16 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 6),
           ...[
             ..._osiRows,
-            ...StudyNotesService.instance.extraRowsForTopic('osi').map((r) => [
-              r.isNotEmpty ? r[0] : 'NOTE',
-              r.length > 1 ? r[1] : '',
-              r.length > 2 ? r[2] : '',
-              r.length > 3 ? r[3] : '',
-            ]),
+            ...StudyNotesService.instance
+                .extraRowsForTopic('osi')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'NOTE',
+                    r.length > 1 ? r[1] : '',
+                    r.length > 2 ? r[2] : '',
+                    r.length > 3 ? r[3] : '',
+                  ],
+                ),
           ].map(
             (row) => Padding(
               padding: const EdgeInsets.only(bottom: 4),
@@ -531,17 +535,20 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 8),
           _noteCard(
             title: '8-BIT BINARY WEIGHTS',
-            body:
-                'Each IPv4 octet uses 8 bit positions: 128, 64, 32, 16, 8, 4, 2, 1. Add the active 1-bits to convert binary to decimal.',
+            body: 'Each IPv4 octet uses 8 bit positions: 128, 64, 32, 16, 8, 4, 2, 1. Add the active 1-bits to convert binary to decimal.',
           ),
           const SizedBox(height: 10),
           ...[
             ..._subnetRows,
-            ...StudyNotesService.instance.extraRowsForTopic('subnet').map((r) => [
-              r.isNotEmpty ? r[0] : 'NOTE',
-              r.length > 1 ? r[1] : '',
-              r.length > 2 ? r[2] : '',
-            ]),
+            ...StudyNotesService.instance
+                .extraRowsForTopic('subnet')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'NOTE',
+                    r.length > 1 ? r[1] : '',
+                    r.length > 2 ? r[2] : '',
+                  ],
+                ),
           ].map(
             (row) => Padding(
               padding: const EdgeInsets.only(bottom: 4),
@@ -604,20 +611,21 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 8),
           _noteCard(
             title: 'DHCP DORA LEASE CYCLE',
-            body:
-                'Hosts obtain automatic IPv4 leases in four steps: Discover -> Offer -> Request -> Acknowledge.',
+            body: 'Hosts obtain automatic IPv4 leases in four steps: Discover -> Offer -> Request -> Acknowledge.',
           ),
           const SizedBox(height: 8),
           ...[
             ..._portRows,
-            ...StudyNotesService.instance.extraRowsForTopic('ports').map((r) => [
-              r.isNotEmpty ? r[0] : 'NOTE',
-              r.length > 1 ? r[1] : 'Topic',
-              r.length > 2 ? r[2] : '',
-            ]),
-          ].map(
-            (row) => _noteKeyValueRow(row[0], '${row[1]} · ${row[2]}'),
-          ),
+            ...StudyNotesService.instance
+                .extraRowsForTopic('ports')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'NOTE',
+                    r.length > 1 ? r[1] : 'Topic',
+                    r.length > 2 ? r[2] : '',
+                  ],
+                ),
+          ].map((row) => _noteKeyValueRow(row[0], '${row[1]} · ${row[2]}')),
         ],
       ),
     );
@@ -632,16 +640,19 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 8),
           _noteCard(
             title: 'HIERARCHY & HELP',
-            body:
-                'Router> (User EXEC) -> Router# (Privileged) -> Router(config)# (Global) -> Router(config-if)# (Interface). Type "?" anytime to list commands.',
+            body: 'Router> (User EXEC) -> Router# (Privileged) -> Router(config)# (Global) -> Router(config-if)# (Interface). Type "?" anytime to list commands.',
           ),
           const SizedBox(height: 8),
           ...[
             ..._iosCommandRows,
-            ...StudyNotesService.instance.extraRowsForTopic('ios').map((r) => [
-              r.isNotEmpty ? r[0] : 'cmd',
-              r.length > 1 ? r[1] : '',
-            ]),
+            ...StudyNotesService.instance
+                .extraRowsForTopic('ios')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'cmd',
+                    r.length > 1 ? r[1] : '',
+                  ],
+                ),
           ].map((row) => _noteKeyValueRow(row[0], row[1])),
         ],
       ),
@@ -657,16 +668,19 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 8),
           _noteCard(
             title: 'ACCESS VS 802.1Q TRUNK',
-            body:
-                'Access ports carry one VLAN to end hosts. Trunk ports carry multiple tagged VLANs between switches or a router-on-a-stick.',
+            body: 'Access ports carry one VLAN to end hosts. Trunk ports carry multiple tagged VLANs between switches or a router-on-a-stick.',
           ),
           const SizedBox(height: 8),
           ...[
             ..._vlanRows,
-            ...StudyNotesService.instance.extraRowsForTopic('vlan').map((r) => [
-              r.isNotEmpty ? r[0] : 'vlan',
-              r.length > 1 ? r[1] : '',
-            ]),
+            ...StudyNotesService.instance
+                .extraRowsForTopic('vlan')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'vlan',
+                    r.length > 1 ? r[1] : '',
+                  ],
+                ),
           ].map((row) => _noteKeyValueRow(row[0], row[1])),
         ],
       ),
@@ -682,16 +696,19 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 8),
           _noteCard(
             title: 'TROUBLESHOOTING & WI-FI CHANNELS',
-            body:
-                'Check L1 cables and link lights first, then L2 VLANs/trunks, then L3 IP/subnet/routes. On 2.4 GHz Wi-Fi, use non-overlapping channels 1, 6, or 11.',
+            body: 'Check L1 cables and link lights first, then L2 VLANs/trunks, then L3 IP/subnet/routes. On 2.4 GHz Wi-Fi, use non-overlapping channels 1, 6, or 11.',
           ),
           const SizedBox(height: 8),
           ...[
             ..._routingSecurityRows,
-            ...StudyNotesService.instance.extraRowsForTopic('routing').map((r) => [
-              r.isNotEmpty ? r[0] : 'route',
-              r.length > 1 ? r[1] : '',
-            ]),
+            ...StudyNotesService.instance
+                .extraRowsForTopic('routing')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'route',
+                    r.length > 1 ? r[1] : '',
+                  ],
+                ),
           ].map((row) => _noteKeyValueRow(row[0], row[1])),
         ],
       ),
@@ -851,7 +868,10 @@ class _NoteDialogState extends State<_NoteDialog> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.all(Radius.circular(9)),
                   color: const Color(0xFF101722),
-                  border: Border.all(color: const Color(0xFF334155), width: 1.1),
+                  border: Border.all(
+                    color: const Color(0xFF334155),
+                    width: 1.1,
+                  ),
                 ),
                 child: TextField(
                   controller: _notesController,
@@ -874,7 +894,10 @@ class _NoteDialogState extends State<_NoteDialog> {
                     border: InputBorder.none,
                     hintText:
                         'Write IP plans, VLAN IDs, or router commands here...',
-                    hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                    hintStyle: TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ),
@@ -1930,7 +1953,11 @@ class _SettingsHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          NetTraceChip(label: 'DONE', tone: NetTraceChipTone.primary, onTap: onClose),
+          NetTraceChip(
+            label: 'DONE',
+            tone: NetTraceChipTone.primary,
+            onTap: onClose,
+          ),
         ],
       ),
     );
@@ -2039,9 +2066,7 @@ class _SettingsNavTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color accent = selected
-        ? NetTraceColors.gold
-        : NetTraceColors.muted;
+    final Color accent = selected ? NetTraceColors.gold : NetTraceColors.muted;
     final iconWidget = Icon(icon, size: 16, color: accent);
 
     final tab = Semantics(
