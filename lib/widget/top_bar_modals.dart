@@ -2886,24 +2886,40 @@ class _TermsAndConditionsDialog extends StatelessWidget {
 
   static const _sections = <(String, String)>[
     (
-      '1. EDUCATIONAL USE & FAIR PLAY',
-      'NetTrace teaches CCNA networking concepts through interactive missions and labs. Use the app for learning, practice, and classroom assignments.',
+      '1. ACCEPTANCE & EDUCATIONAL PURPOSE',
+      'NetTrace is an educational networking game designed to teach CCNA concepts including cabling, IPv4/IPv6 addressing, Cisco IOS CLI, VLANs, routing, OSPF, NAT, ACLs, and troubleshooting. All routers, switches, servers, and CLI prompts are simulated inside the app and do not modify real network hardware.',
     ),
     (
-      '2. ACCOUNTS, GUEST MODE & OFFLINE POLICY',
-      'Guest progress stays on your device. Google and GitHub accounts sync progress to Firebase Firestore. Google-connected sessions require an active internet connection and sign out when offline.',
+      '2. ACCOUNTS, GUEST MODE & FIREBASE CLOUD SAVES',
+      'Guest sessions keep progress on your device only. Signing in with Google or GitHub syncs your profile, exact campaign save slots (including live lab topologies and mid-chapter progress), study notes, and settings to Firebase Firestore. Google-connected sessions require an active internet connection and sign out when offline.',
     ),
     (
-      '3. CLASSROOMS & INSTRUCTOR ACCESS',
-      'Instructors create classrooms, manage tasks, and review student submissions. Students must join with a valid class code and submit their own work.',
+      '3. CLASSROOMS & INSTRUCTOR MODE',
+      'Instructors may create classrooms, publish tasks, and review student attempts. Students must join with a valid class code and submit their own work. Access to a classroom and its tasks may change when your membership or role changes.',
     ),
     (
-      '4. ACCEPTABLE CONTENT & PRIVACY',
-      'Do not enter real passwords, private keys, or sensitive personal data into classroom answers, nicknames, or study notes.',
+      '4. ACCEPTABLE USE & FAIR PLAY',
+      'Use NetTrace for learning and practice. You agree not to harass other players or instructors, cheat on classroom assessments, exploit bugs, tamper with save files, or submit false reports.',
     ),
     (
-      '5. SECURITY REPORTING & UPDATES',
-      'Report suspicious activity or access issues from Security & Privacy. Access may change when your classroom role changes or membership ends.',
+      '5. PRIVACY, DATA & ACTIVITY LOGS',
+      'NetTrace does not store your Google or GitHub password. For signed-in accounts, the app records account activity logs (such as sign-ins, sign-outs, backup actions, and submitted reports) in Firebase Firestore (userActivityLogs) to protect account security and support moderation. Do not enter real passwords, private keys, or sensitive personal data in nicknames, study notes, or classroom answers.',
+    ),
+    (
+      '6. PLAYER REPORTING & ADMIN MODERATION',
+      'Players can submit misconduct, cheating, bug, or security reports through the in-app Report tool. Authorized NetTrace administrators review reports and monitor platform activity to keep classrooms and player data safe.',
+    ),
+    (
+      '7. ACCOUNT SUSPENSION, BANS & DELETION',
+      'Administrators may temporarily suspend, permanently ban, or delete accounts that violate these terms. If your account is suspended or banned, the app signs you out on the spot, blocks sign-in while the restriction is active, and displays an overlay card with the reason and expiry time.',
+    ),
+    (
+      '8. GAME UPDATES & NOTIFICATIONS',
+      'NetTrace delivers release notes, maintenance alerts, and upcoming update notices through Firebase (gameUpdates) in the in-app Notifications panel. Features, game balance, and these terms may change in future versions.',
+    ),
+    (
+      '9. AVAILABILITY & BACKUPS',
+      'NetTrace is provided "as is" for educational use. Use the Backup & Recovery tool in Settings if you want an extra JSON copy of your local progress. By signing in, continuing as Guest, or tapping Accept, you agree to these Terms & Conditions.',
     ),
   ];
 
@@ -2916,7 +2932,7 @@ class _TermsAndConditionsDialog extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'By signing in or continuing as Guest, you agree to these NetTrace terms.',
+            'Terms Version 1.2 | NetTrace ${AppReleaseInfo.displayVersion} - By signing in or continuing as Guest, you agree to these terms.',
             style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
           ),
           const SizedBox(height: 10),

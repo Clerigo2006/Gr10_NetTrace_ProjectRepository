@@ -28,8 +28,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // 2. Login advances to Account Setup
+    // 2. Login advances to Account Setup after checking Terms & Conditions
     expect(find.text('SIGN UP | SIGN IN'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('login_terms_checkbox')));
+    await tester.pump();
     await tester.tap(find.text('CONTINUE WITH GOOGLE'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));

@@ -464,12 +464,21 @@ class _MainMenuState extends State<MainMenu> {
                         const SizedBox(height: 4),
                         Align(
                           alignment: Alignment.centerRight,
-                          child: Text(
-                            AppReleaseInfo.displayVersion,
-                            style: TextStyle(
-                              fontFamily: 'Silkscreen',
-                              color: Colors.white.withValues(alpha: 0.55),
-                              fontSize: 9,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: screenWidth * 0.35,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                'Version ${AppReleaseInfo.currentVersion}',
+                                style: TextStyle(
+                                  fontFamily: 'Silkscreen',
+                                  color: Colors.white.withValues(alpha: 0.55),
+                                  fontSize: 9,
+                                ),
+                              ),
                             ),
                           ),
                         ),

@@ -243,7 +243,7 @@ class NetTraceAppState extends ChangeNotifier {
   bool _leftHandedControls = false;
   double _touchControlScale = 1.0;
   int? _termsAcceptedAtMs;
-  String _termsVersion = '1.0';
+  String _termsVersion = '1.2';
   Map<String, dynamic>? _sandboxTopologyJson;
   String _accountStatus = 'active';
   String _statusReason = '';
@@ -430,7 +430,7 @@ class NetTraceAppState extends ChangeNotifier {
     onPersistRequested?.call();
   }
 
-  void recordTermsAccepted({String version = '1.0'}) {
+  void recordTermsAccepted({String version = '1.2'}) {
     _termsAcceptedAtMs = DateTime.now().millisecondsSinceEpoch;
     _termsVersion = version;
     notifyListeners();
@@ -494,7 +494,7 @@ class NetTraceAppState extends ChangeNotifier {
             .clamp(0.8, 1.3)
             .toDouble();
     _termsAcceptedAtMs = (data['termsAcceptedAtMs'] as num?)?.toInt();
-    _termsVersion = (data['termsVersion'] as String?) ?? '1.0';
+    _termsVersion = (data['termsVersion'] as String?) ?? '1.2';
     _accountStatus = (data['accountStatus'] as String?)?.trim() ?? 'active';
     _statusReason = (data['statusReason'] as String?)?.trim() ?? '';
     _suspendedUntilMs = (data['suspendedUntilMs'] as num?)?.toInt();

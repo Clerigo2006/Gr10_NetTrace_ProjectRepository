@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/services/auth_service.dart';
+import 'package:nettrace_development/services/game_updates_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/animated_background.dart';
@@ -19,12 +20,13 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   String? _activeProvider;
+  bool _acceptedTerms = false;
 
   Future<void> _handleSocialSignIn(
     String provider,
     Future<AuthResult> Function() signInFn,
   ) async {
-    if (_activeProvider != null) return;
+    if (_activeProvider != null || !_acceptedTerms) return;
     NetTraceAppState.instance.recordTermsAccepted();
     setState(() => _activeProvider = provider);
     late final AuthResult result;
@@ -98,7 +100,7 @@ class _LoginPageState extends State<LoginPage> {
                         vertical: 5,
                       ),
                       child: Text(
-                        'Version 1.0.0',
+                        'Version ${AppReleaseInfo.currentVersion}',
                         style: TextStyle(
                           fontFamily: 'Silkscreen',
                           color: NetTraceColors.body,
@@ -187,7 +189,7 @@ class _LoginPageState extends State<LoginPage> {
                                 badgeFillColor: Colors.white,
                                 badgeTextColor: const Color(0xFF1D4ED8),
                                 width: compact ? 220 : 210,
-                                onTap: _activeProvider != null
+                                onTap: (!_acceptedTerms || _activeProvider != null)
                                     ? null
                                     : () => _handleSocialSignIn(
                                         'google',
@@ -203,7 +205,7 @@ class _LoginPageState extends State<LoginPage> {
                                   badgeFillColor: const Color(0xFFF8FAFC),
                                   badgeTextColor: const Color(0xFF090E1A),
                                   width: compact ? 220 : 210,
-                                  onTap: _activeProvider != null
+                                  onTap: (!_acceptedTerms || _activeProvider != null)
                                       ? null
                                       : () => _handleSocialSignIn(
                                           'github',
@@ -217,7 +219,7 @@ class _LoginPageState extends State<LoginPage> {
                                 badgeFillColor: NetTraceColors.gold,
                                 badgeTextColor: const Color(0xFF090E1A),
                                 width: compact ? 220 : 184,
-                                onTap: _activeProvider != null
+                                onTap: (!_acceptedTerms || _activeProvider != null)
                                     ? null
                                     : () async {
                                         setState(
@@ -247,22 +249,54 @@ class _LoginPageState extends State<LoginPage> {
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Transform.rotate(
-                              angle: 0.785398,
-                              child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: NetTraceColors.success,
-                                  borderRadius: BorderRadius.circular(2),
+                            GestureDetector(
+                              key: const Key('login_terms_checkbox'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: _activeProvider != null
+                                  ? null
+                                  : () => setState(
+                                      () => _acceptedTerms = !_acceptedTerms,
+                                    ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(3),
+                                child: Container(
+                                  width: 12,
+                                  height: 12,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: _acceptedTerms
+                                        ? NetTraceColors.success
+                                        : const Color(0xFF0F182B),
+                                    borderRadius: BorderRadius.circular(2),
+                                    border: Border.all(
+                                      color: _acceptedTerms
+                                          ? NetTraceColors.success
+                                          : NetTraceColors.gold,
+                                      width: 1.2,
+                                    ),
+                                  ),
+                                  child: _acceptedTerms
+                                      ? const Icon(
+                                          Icons.check,
+                                          size: 9,
+                                          color: Color(0xFF090E1A),
+                                        )
+                                      : null,
                                 ),
                               ),
                             ),
-                            const Text(
-                              'I have read and agree to the',
-                              style: TextStyle(
-                                color: NetTraceColors.body,
-                                fontSize: 11,
+                            GestureDetector(
+                              onTap: _activeProvider != null
+                                  ? null
+                                  : () => setState(
+                                      () => _acceptedTerms = !_acceptedTerms,
+                                    ),
+                              child: const Text(
+                                'I have read and agree to the',
+                                style: TextStyle(
+                                  color: NetTraceColors.body,
+                                  fontSize: 11,
+                                ),
                               ),
                             ),
                             GestureDetector(

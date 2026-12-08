@@ -49,6 +49,12 @@ void main() {
         await openLogin();
         await tester.pump(const Duration(seconds: 1));
         final button = find.text('CONTINUE WITH ${provider.toUpperCase()}');
+        // Buttons stay disabled until the Terms & Conditions checkbox is checked.
+        await tester.tap(button);
+        await tester.pump();
+        expect(attempts, 0);
+        await tester.tap(find.byKey(const Key('login_terms_checkbox')));
+        await tester.pump();
         await tester.tap(button);
         await tester.pump();
         expect(find.text('CONNECTING...'), findsOneWidget);
@@ -66,6 +72,8 @@ void main() {
         expect(find.text('Choose nickname'), findsOneWidget);
         await openLogin();
         await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.byKey(const Key('login_terms_checkbox')));
+        await tester.pump();
         await tester.tap(button);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 450));
@@ -148,10 +156,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.text('1. EDUCATIONAL USE & FAIR PLAY'), findsOneWidget);
+    expect(find.text('1. ACCEPTANCE & EDUCATIONAL PURPOSE'), findsOneWidget);
     await tester.tap(find.text('CLOSE'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('1. EDUCATIONAL USE & FAIR PLAY'), findsNothing);
+    expect(find.text('1. ACCEPTANCE & EDUCATIONAL PURPOSE'), findsNothing);
   });
 }
