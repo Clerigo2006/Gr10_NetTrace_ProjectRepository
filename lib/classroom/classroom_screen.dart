@@ -5,6 +5,7 @@ import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/classroom/classroom_repository.dart';
 import 'package:nettrace_development/flame/flame_sprite_registry.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
+import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/nettrace_theme.dart';
@@ -223,7 +224,12 @@ enum _TaskFilter { all, quiz, npc, cisco }
 class _ClassroomBoardState extends State<_ClassroomBoard> {
   ClassroomRepository get _repository => widget.repository;
   Future<
-    ({Classroom? room, List<ClassroomTask> tasks, List<TaskAttempt?> attempts})
+    ({
+      Classroom? room,
+      List<ClassroomTask> tasks,
+      List<TaskAttempt?> attempts,
+      List<ClassroomAnnouncement> announcements,
+    })
   >?
   _board;
   _TaskFilter _filter = _TaskFilter.all;
@@ -236,22 +242,38 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
   }
 
   Future<
-    ({Classroom? room, List<ClassroomTask> tasks, List<TaskAttempt?> attempts})
+    ({
+      Classroom? room,
+      List<ClassroomTask> tasks,
+      List<TaskAttempt?> attempts,
+      List<ClassroomAnnouncement> announcements,
+    })
   >
   _load() async {
     final room = await _repository.activeClassroom(
       instructor: widget.instructor,
     );
     if (room == null) {
-      return (room: null, tasks: <ClassroomTask>[], attempts: <TaskAttempt?>[]);
+      return (
+        room: null,
+        tasks: <ClassroomTask>[],
+        attempts: <TaskAttempt?>[],
+        announcements: <ClassroomAnnouncement>[],
+      );
     }
     final tasks = await _repository.tasks(room.code);
+    List<ClassroomAnnouncement> notices = const [];
+    try {
+      notices = await _repository.announcements(room.code);
+    } catch (_) {
+      notices = const [];
+    }
     final attempts = widget.instructor
         ? List<TaskAttempt?>.filled(tasks.length, null)
         : await Future.wait(
             tasks.map((task) => _repository.attempt(room.code, task.id)),
           );
-    return (room: room, tasks: tasks, attempts: attempts);
+    return (room: room, tasks: tasks, attempts: attempts, announcements: notices);
   }
 
   void _refresh() => setState(() {
@@ -338,6 +360,99 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
         context: context,
         builder: (_) => _AuditLogDialog(repository: _repository, room: room),
       );
+
+  Future<void> _postAnnouncement(Classroom room) async {
+    final titleCtrl = TextEditingController();
+    final msgCtrl = TextEditingController();
+    final posted = await showGameDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: HudPalette.bgSlot,
+        title: Text(
+          'Post announcement',
+          style: _pixelTitle.copyWith(fontSize: 14),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                maxLength: 80,
+                decoration: const InputDecoration(labelText: 'Notice title'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: msgCtrl,
+                maxLines: 3,
+                maxLength: 300,
+                decoration: const InputDecoration(labelText: 'Message'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Post'),
+          ),
+        ],
+      ),
+    );
+    final title = titleCtrl.text.trim();
+    final message = msgCtrl.text.trim();
+    titleCtrl.dispose();
+    msgCtrl.dispose();
+    if (posted != true || title.isEmpty || message.isEmpty || !mounted) return;
+    try {
+      await _repository.postAnnouncement(
+        room.code,
+        title: title,
+        message: message,
+      );
+      if (mounted) _refresh();
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _classroomActionError(
+              error,
+              stackTrace,
+              action: 'post the announcement',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteAnnouncement(
+    Classroom room,
+    ClassroomAnnouncement item,
+  ) async {
+    try {
+      await _repository.deleteAnnouncement(room.code, item.id);
+      if (mounted) _refresh();
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _classroomActionError(
+              error,
+              stackTrace,
+              action: 'delete the announcement',
+            ),
+          ),
+        ),
+      );
+    }
+  }
 
   Future<void> _deleteTask(Classroom room, ClassroomTask task) async {
     final confirmed = await showGameConfirmDialog(
@@ -446,6 +561,7 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
         }
         final tasks = snapshot.data!.tasks;
         final attempts = snapshot.data!.attempts;
+        final announcements = snapshot.data!.announcements;
         final activeTaskCount = attempts
             .where((attempt) => attempt != null && attempt.answers == null)
             .length;
@@ -688,14 +804,37 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                             ),
                           ),
                         ),
-                        child: Text(
-                          widget.instructor
-                              ? 'Posted tasks · ${tasks.length}'
-                              : 'Posted · ${tasks.length}    Active · $activeTaskCount',
-                          style: _pixelTitle.copyWith(
-                            fontSize: 12,
-                            color: accent,
-                          ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                widget.instructor
+                                    ? 'Posted tasks · ${tasks.length}'
+                                    : 'Posted · ${tasks.length}    Active · $activeTaskCount',
+                                style: _pixelTitle.copyWith(
+                                  fontSize: 12,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                            if (widget.instructor)
+                              TextButton.icon(
+                                onPressed: () => _postAnnouncement(room),
+                                icon: const Icon(
+                                  Icons.campaign_outlined,
+                                  size: 16,
+                                  color: NetTraceColors.gold,
+                                ),
+                                label: const Text(
+                                  'Post notice',
+                                  style: TextStyle(
+                                    fontFamily: 'Silkscreen',
+                                    fontSize: 9.5,
+                                    color: NetTraceColors.gold,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -713,6 +852,65 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                         ),
                       ),
                       const SizedBox(height: 10),
+                      if (announcements.isNotEmpty) ...[
+                        for (final item in announcements)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              borderRadius: const BorderRadius.all(
+                                Radius.circular(9),
+                              ),
+                              color: const Color(0xFF14213A),
+                              border: Border.all(
+                                color: NetTraceColors.gold,
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.campaign_outlined,
+                                  color: NetTraceColors.gold,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.title,
+                                        style: NetTraceText.label(
+                                          size: 10.5,
+                                          color: NetTraceColors.gold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.message,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (widget.instructor)
+                                  IconButton(
+                                    tooltip: 'Delete notice',
+                                    onPressed: () =>
+                                        _deleteAnnouncement(room, item),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 17,
+                                      color: NetTraceColors.danger,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
                       if (filteredIndices.isEmpty)
                         Container(
                           padding: const EdgeInsets.all(14),
@@ -1045,6 +1243,8 @@ class _TaskEditorState extends State<_TaskEditor> {
   late String _instructions;
   late ClassroomTaskKind _kind;
   String? _targetNpcId;
+  late bool _isOpen;
+  int? _dueAtMs;
   late final List<_QuestionDraft> _questions;
   String? _error;
   bool _busy = false;
@@ -1061,12 +1261,16 @@ class _TaskEditorState extends State<_TaskEditor> {
       _instructions = '';
       _kind = ClassroomTaskKind.quiz;
       _targetNpcId = null;
+      _isOpen = true;
+      _dueAtMs = null;
       _questions = [_QuestionDraft()];
     } else {
       _title = initial.title;
       _instructions = initial.instructions;
       _kind = initial.kind;
       _targetNpcId = initial.targetNpcId;
+      _isOpen = initial.isOpen;
+      _dueAtMs = initial.dueAtMs;
       _questions = [
         for (var i = 0; i < initial.questions.length; i++)
           _QuestionDraft(
@@ -1131,6 +1335,8 @@ class _TaskEditorState extends State<_TaskEditor> {
         ],
         kind: _kind,
         targetNpcId: _targetNpcId,
+        dueAtMs: _dueAtMs,
+        isOpen: _isOpen,
       );
       final answerKey = _questions.map((question) => question.correct!).toList();
       if (_editing) {
@@ -1231,6 +1437,51 @@ class _TaskEditorState extends State<_TaskEditor> {
             ),
             onChanged: (value) => _instructions = value,
           ),
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Open for student submissions'),
+            value: _isOpen,
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _isOpen = value),
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text('Deadline:'),
+              for (final preset in <(String, Duration?)>[
+                ('None', null),
+                ('24h', Duration(hours: 24)),
+                ('3d', Duration(days: 3)),
+                ('7d', Duration(days: 7)),
+              ])
+                ChoiceChip(
+                  label: Text(preset.$1),
+                  selected: preset.$2 == null ? _dueAtMs == null : false,
+                  onSelected: _busy
+                      ? null
+                      : (_) => setState(() {
+                          _dueAtMs = preset.$2 == null
+                              ? null
+                              : DateTime.now()
+                                    .add(preset.$2!)
+                                    .millisecondsSinceEpoch;
+                        }),
+                ),
+              if (_dueAtMs != null)
+                Text(
+                  'Due ${DateTime.fromMillisecondsSinceEpoch(_dueAtMs!).toLocal().toString().substring(0, 16)}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: HudPalette.amber,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
           for (var i = 0; i < _questions.length; i++)
             _questionFields(i, _questions[i]),
           if (_error != null) _ErrorText(_error!),
@@ -1350,6 +1601,7 @@ class _PlayerTaskDialog extends StatefulWidget {
 class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
   late Future<TaskAttempt?> _attempt = _load();
   late final _answers = List<int?>.filled(widget.task.questions.length, null);
+  bool _attachTopology = true;
   bool _busy = false;
   String? _error;
 
@@ -1368,10 +1620,15 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
     });
     try {
       if (submit) {
+        final topo = widget.task.kind == ClassroomTaskKind.ciscoLab &&
+                _attachTopology
+            ? NetTraceAppState.instance.sandboxTopologyJson
+            : null;
         await widget.repository.submitTask(
           widget.room.code,
           widget.task.id,
           _answers.cast<int>(),
+          topologySnapshot: topo,
         );
       } else {
         await widget.repository.acceptTask(widget.room.code, widget.task.id);
@@ -1450,8 +1707,48 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
                   const SizedBox(height: 10),
                   if (widget.task.instructions.isNotEmpty)
                     _taskInstructions(widget.task),
-                  if (attempt?.answers != null)
-                    const Text('Submitted. Your instructor can see your score.')
+                  if (attempt?.answers != null) ...[
+                    const Text('Submitted. Your instructor can see your score.'),
+                    if (attempt!.isGraded ||
+                        (attempt.instructorFeedback ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      PixelHudPanel(
+                        fillColor: HudPalette.bgSlot,
+                        accentColor: HudPalette.green,
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (attempt.isGraded)
+                              Text(
+                                'Instructor grade: ${attempt.instructorScore} / ${widget.task.questions.length}',
+                                style: _pixelTitle.copyWith(
+                                  fontSize: 12,
+                                  color: HudPalette.green,
+                                ),
+                              ),
+                            if ((attempt.instructorFeedback ?? '').isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  'Feedback: ${attempt.instructorFeedback}',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ] else if (!widget.task.canAcceptSubmissions)
+                    PixelHudPanel(
+                      fillColor: HudPalette.bgSlot,
+                      accentColor: NetTraceColors.danger,
+                      padding: const EdgeInsets.all(10),
+                      child: Text(
+                        !widget.task.isOpen
+                            ? 'Submissions are closed for this task.'
+                            : 'The submission deadline has passed.',
+                      ),
+                    )
                   else if (npcMission && widget.npcEncounter && attempt == null)
                     Text('Accept this task from the campus bulletin first.')
                   else if (attempt == null)
@@ -1472,6 +1769,40 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
                     const Text(
                       'Choose one answer per question. You get one submission.',
                     ),
+                    if (widget.task.kind == ClassroomTaskKind.ciscoLab) ...[
+                      const SizedBox(height: 6),
+                      Builder(
+                        builder: (_) {
+                          final topo =
+                              NetTraceAppState.instance.sandboxTopologyJson;
+                          final devices =
+                              (topo?['devices'] as List?)?.length ?? 0;
+                          final links = (topo?['links'] as List?)?.length ?? 0;
+                          if (topo == null || devices == 0) {
+                            return const Text(
+                              'Tip: Build a topology in Network Sandbox to attach lab proof with your submission.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: HudPalette.amber,
+                              ),
+                            );
+                          }
+                          return CheckboxListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              'Attach Sandbox topology proof ($devices devices, $links links)',
+                            ),
+                            value: _attachTopology,
+                            onChanged: _busy
+                                ? null
+                                : (v) => setState(
+                                    () => _attachTopology = v ?? false,
+                                  ),
+                          );
+                        },
+                      ),
+                    ],
                     for (var i = 0; i < _answers.length; i++) _question(i),
                   ],
                   if (_error != null) _ErrorText(_error!),
@@ -1480,6 +1811,7 @@ class _PlayerTaskDialogState extends State<_PlayerTaskDialog> {
             ),
             if (attempt != null &&
                 !submitted &&
+                widget.task.canAcceptSubmissions &&
                 (!npcMission || widget.npcEncounter))
               _buttonFeedback(
                 FilledButton(
@@ -1598,6 +1930,88 @@ class _ScoreDialogState extends State<_ScoreDialog> {
     _results = _load();
   });
 
+  Future<void> _openGradeDialog(
+    TaskAttempt player,
+    List<int> answerKey,
+  ) async {
+    final initialScore = player.scoreAgainst(answerKey) ?? 0;
+    final scoreCtrl = TextEditingController(text: initialScore.toString());
+    final feedbackCtrl = TextEditingController(
+      text: player.instructorFeedback ?? '',
+    );
+    final saved = await showGameDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: HudPalette.bgSlot,
+        title: Text(
+          'Grade ${player.nickname}',
+          style: _pixelTitle.copyWith(fontSize: 14),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: scoreCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Score (0 - ${answerKey.length})',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: feedbackCtrl,
+                maxLines: 3,
+                maxLength: 300,
+                decoration: const InputDecoration(
+                  labelText: 'Instructor feedback (optional)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save grade'),
+          ),
+        ],
+      ),
+    );
+    final parsedScore = int.tryParse(scoreCtrl.text.trim());
+    final feedbackText = feedbackCtrl.text.trim();
+    scoreCtrl.dispose();
+    feedbackCtrl.dispose();
+    if (saved != true || parsedScore == null || !mounted) return;
+    try {
+      await widget.repository.gradeAttempt(
+        widget.room.code,
+        widget.task.id,
+        player.playerId,
+        score: parsedScore.clamp(0, answerKey.length),
+        feedback: feedbackText,
+      );
+      _refresh();
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _classroomActionError(
+              error,
+              stackTrace,
+              action: 'save the grade',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => _ClassroomDialog(
     title: '${widget.task.title} scores',
@@ -1643,15 +2057,47 @@ class _ScoreDialogState extends State<_ScoreDialog> {
                       size: 20,
                     ),
                     title: Text(player.nickname),
-                    subtitle: Text(
-                      'Player ${player.playerId.length <= 6 ? player.playerId : player.playerId.substring(0, 6)}',
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Player ${player.playerId.length <= 6 ? player.playerId : player.playerId.substring(0, 6)}',
+                        ),
+                        if (player.topologySnapshot != null)
+                          Text(
+                            'Lab proof: ${(player.topologySnapshot!['devices'] as List?)?.length ?? 0} devices, ${(player.topologySnapshot!['links'] as List?)?.length ?? 0} links',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: HudPalette.cyan,
+                            ),
+                          ),
+                        if ((player.instructorFeedback ?? '').isNotEmpty)
+                          Text(
+                            'Feedback: ${player.instructorFeedback}',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                      ],
                     ),
-                    trailing: Text(switch (player.scoreAgainst(
-                      results.answerKey,
-                    )) {
-                      final int score => '$score / ${results.answerKey.length}',
-                      null => 'Accepted',
-                    }, style: _pixelTitle.copyWith(fontSize: 14)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(switch (player.scoreAgainst(
+                          results.answerKey,
+                        )) {
+                          final int score =>
+                            '$score / ${results.answerKey.length}',
+                          null => 'Accepted',
+                        }, style: _pixelTitle.copyWith(fontSize: 14)),
+                        if (player.answers != null) ...[
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: () =>
+                                _openGradeDialog(player, results.answerKey),
+                            child: const Text('Grade'),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),

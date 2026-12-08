@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
@@ -5,9 +8,11 @@ import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/services/game_updates_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/security_report_service.dart';
+import 'package:nettrace_development/services/study_notes_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/input_field.dart';
+import 'package:nettrace_development/widget/leaderboard_screen.dart';
 import 'package:nettrace_development/widget/nettrace_theme.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
@@ -19,6 +24,14 @@ Future<void> showNoteModal(BuildContext context) {
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.72),
     builder: (_) => const _NoteDialog(),
+  );
+}
+
+Future<void> showLeaderboardModal(BuildContext context) {
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => const LeaderboardScreen(),
+    ),
   );
 }
 
@@ -268,12 +281,21 @@ class _NoteDialogState extends State<_NoteDialog> {
     _notesController = TextEditingController(
       text: NetTraceAppState.instance.scratchpadText,
     );
+    StudyNotesService.instance.addListener(_onRemoteNotesChanged);
+    if (Firebase.apps.isNotEmpty) {
+      unawaited(StudyNotesService.instance.fetchNotes());
+    }
   }
 
   @override
   void dispose() {
+    StudyNotesService.instance.removeListener(_onRemoteNotesChanged);
     _notesController.dispose();
     super.dispose();
+  }
+
+  void _onRemoteNotesChanged() {
+    if (mounted) setState(() {});
   }
 
   void _saveNotes() {
@@ -421,7 +443,19 @@ class _NoteDialogState extends State<_NoteDialog> {
             ),
           ),
           const SizedBox(height: 6),
-          ..._osiRows.map(
+          ...[
+            ..._osiRows,
+            ...StudyNotesService.instance
+                .extraRowsForTopic('osi')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'NOTE',
+                    r.length > 1 ? r[1] : '',
+                    r.length > 2 ? r[2] : '',
+                    r.length > 3 ? r[3] : '',
+                  ],
+                ),
+          ].map(
             (row) => Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Container(
@@ -501,11 +535,21 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 8),
           _noteCard(
             title: '8-BIT BINARY WEIGHTS',
-            body:
-                'Each IPv4 octet uses 8 bit positions: 128, 64, 32, 16, 8, 4, 2, 1. Add the active 1-bits to convert binary to decimal.',
+            body: 'Each IPv4 octet uses 8 bit positions: 128, 64, 32, 16, 8, 4, 2, 1. Add the active 1-bits to convert binary to decimal.',
           ),
           const SizedBox(height: 10),
-          ..._subnetRows.map(
+          ...[
+            ..._subnetRows,
+            ...StudyNotesService.instance
+                .extraRowsForTopic('subnet')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'NOTE',
+                    r.length > 1 ? r[1] : '',
+                    r.length > 2 ? r[2] : '',
+                  ],
+                ),
+          ].map(
             (row) => Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Container(
@@ -567,13 +611,21 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 8),
           _noteCard(
             title: 'DHCP DORA LEASE CYCLE',
-            body:
-                'Hosts obtain automatic IPv4 leases in four steps: Discover -> Offer -> Request -> Acknowledge.',
+            body: 'Hosts obtain automatic IPv4 leases in four steps: Discover -> Offer -> Request -> Acknowledge.',
           ),
           const SizedBox(height: 8),
-          ..._portRows.map(
-            (row) => _noteKeyValueRow(row[0], '${row[1]} · ${row[2]}'),
-          ),
+          ...[
+            ..._portRows,
+            ...StudyNotesService.instance
+                .extraRowsForTopic('ports')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'NOTE',
+                    r.length > 1 ? r[1] : 'Topic',
+                    r.length > 2 ? r[2] : '',
+                  ],
+                ),
+          ].map((row) => _noteKeyValueRow(row[0], '${row[1]} · ${row[2]}')),
         ],
       ),
     );
@@ -588,11 +640,20 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 8),
           _noteCard(
             title: 'HIERARCHY & HELP',
-            body:
-                'Router> (User EXEC) -> Router# (Privileged) -> Router(config)# (Global) -> Router(config-if)# (Interface). Type "?" anytime to list commands.',
+            body: 'Router> (User EXEC) -> Router# (Privileged) -> Router(config)# (Global) -> Router(config-if)# (Interface). Type "?" anytime to list commands.',
           ),
           const SizedBox(height: 8),
-          ..._iosCommandRows.map((row) => _noteKeyValueRow(row[0], row[1])),
+          ...[
+            ..._iosCommandRows,
+            ...StudyNotesService.instance
+                .extraRowsForTopic('ios')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'cmd',
+                    r.length > 1 ? r[1] : '',
+                  ],
+                ),
+          ].map((row) => _noteKeyValueRow(row[0], row[1])),
         ],
       ),
     );
@@ -607,11 +668,20 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 8),
           _noteCard(
             title: 'ACCESS VS 802.1Q TRUNK',
-            body:
-                'Access ports carry one VLAN to end hosts. Trunk ports carry multiple tagged VLANs between switches or a router-on-a-stick.',
+            body: 'Access ports carry one VLAN to end hosts. Trunk ports carry multiple tagged VLANs between switches or a router-on-a-stick.',
           ),
           const SizedBox(height: 8),
-          ..._vlanRows.map((row) => _noteKeyValueRow(row[0], row[1])),
+          ...[
+            ..._vlanRows,
+            ...StudyNotesService.instance
+                .extraRowsForTopic('vlan')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'vlan',
+                    r.length > 1 ? r[1] : '',
+                  ],
+                ),
+          ].map((row) => _noteKeyValueRow(row[0], row[1])),
         ],
       ),
     );
@@ -626,11 +696,20 @@ class _NoteDialogState extends State<_NoteDialog> {
           const SizedBox(height: 8),
           _noteCard(
             title: 'TROUBLESHOOTING & WI-FI CHANNELS',
-            body:
-                'Check L1 cables and link lights first, then L2 VLANs/trunks, then L3 IP/subnet/routes. On 2.4 GHz Wi-Fi, use non-overlapping channels 1, 6, or 11.',
+            body: 'Check L1 cables and link lights first, then L2 VLANs/trunks, then L3 IP/subnet/routes. On 2.4 GHz Wi-Fi, use non-overlapping channels 1, 6, or 11.',
           ),
           const SizedBox(height: 8),
-          ..._routingSecurityRows.map((row) => _noteKeyValueRow(row[0], row[1])),
+          ...[
+            ..._routingSecurityRows,
+            ...StudyNotesService.instance
+                .extraRowsForTopic('routing')
+                .map(
+                  (r) => [
+                    r.isNotEmpty ? r[0] : 'route',
+                    r.length > 1 ? r[1] : '',
+                  ],
+                ),
+          ].map((row) => _noteKeyValueRow(row[0], row[1])),
         ],
       ),
     );
@@ -789,7 +868,10 @@ class _NoteDialogState extends State<_NoteDialog> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.all(Radius.circular(9)),
                   color: const Color(0xFF101722),
-                  border: Border.all(color: const Color(0xFF334155), width: 1.1),
+                  border: Border.all(
+                    color: const Color(0xFF334155),
+                    width: 1.1,
+                  ),
                 ),
                 child: TextField(
                   controller: _notesController,
@@ -812,7 +894,10 @@ class _NoteDialogState extends State<_NoteDialog> {
                     border: InputBorder.none,
                     hintText:
                         'Write IP plans, VLAN IDs, or router commands here...',
-                    hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                    hintStyle: TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ),
@@ -1012,139 +1097,297 @@ class _ProfileDialogState extends State<_ProfileDialog> {
   @override
   Widget build(BuildContext context) {
     final state = NetTraceAppState.instance;
+    final chapters = state.highestCompletedChapters.clamp(0, 12);
+    int maxBadges = 0;
+    int maxLabs = 0;
+    for (final slot in state.saveSlots.values) {
+      if (slot.earnedBadges.length > maxBadges) {
+        maxBadges = slot.earnedBadges.length;
+      }
+      if (slot.completedFieldLabs.length > maxLabs) {
+        maxLabs = slot.completedFieldLabs.length;
+      }
+    }
+    final rankTitle = chapters >= 9
+        ? 'NET ARCHITECT'
+        : chapters >= 6
+        ? 'CCNA TECH'
+        : chapters >= 3
+        ? 'JR ADMIN'
+        : 'TRAINEE';
+    final cleanNick = state.nickname.trim().isEmpty
+        ? 'PLAYER'
+        : state.nickname.trim().toUpperCase();
+    final initials = cleanNick.length >= 2
+        ? cleanNick.substring(0, 2)
+        : cleanNick;
 
     return _PixelModalShell(
       title: 'PLAYER PROFILE',
-      maxWidth: 480,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _StatBox(
-                    label: 'RANK',
-                    value: state.highestCompletedChapters >= 6
-                        ? 'CCNA TECH'
-                        : (state.highestCompletedChapters >= 3
-                              ? 'JR ADMIN'
-                              : 'TRAINEE'),
+      maxWidth: 520,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Identity Summary Card
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: NetTraceColors.navyRaised,
+                      borderRadius: const BorderRadius.all(Radius.circular(10)),
+                      border: Border.all(color: NetTraceColors.rule, width: 1.5),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: NetTraceColors.amberFill,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(8),
+                            ),
+                            border: Border.all(
+                              color: NetTraceColors.gold,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Text(
+                            initials,
+                            style: NetTraceText.label(
+                              size: 13,
+                              color: NetTraceColors.gold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                cleanNick,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: NetTraceText.label(
+                                  size: 12.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                state.fullName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: NetTraceColors.body,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: state.isGuest
+                                ? NetTraceColors.amberFill
+                                : NetTraceColors.successFill,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(6),
+                            ),
+                            border: Border.all(
+                              color: state.isGuest
+                                  ? NetTraceColors.gold
+                                  : NetTraceColors.success,
+                            ),
+                          ),
+                          child: Text(
+                            state.isGuest ? 'OFFLINE' : 'CLOUD SYNC',
+                            style: NetTraceText.label(
+                              size: 8.5,
+                              color: state.isGuest
+                                  ? NetTraceColors.gold
+                                  : NetTraceColors.success,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _StatBox(
-                    label: 'CHAPTERS',
-                    value: '${state.highestCompletedChapters} / 6',
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatBox(
+                          label: 'RANK',
+                          value: rankTitle,
+                          accent: NetTraceColors.gold,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _StatBox(
+                          label: 'CHAPTERS',
+                          value: '$chapters / 12',
+                          accent: NetTraceColors.cyan,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _StatBox(
+                          label: 'BADGES · LABS',
+                          value: '$maxBadges · $maxLabs',
+                          accent: NetTraceColors.success,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _StatBox(
-                    label: 'SESSION',
-                    value: state.isGuest ? 'OFFLINE' : 'SIGNED IN',
+                  const SizedBox(height: 10),
+                  // Identity Form Section
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: NetTraceColors.panelDeep,
+                      borderRadius: const BorderRadius.all(Radius.circular(10)),
+                      border: Border.all(
+                        color: NetTraceColors.divider,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'ACCOUNT DETAILS',
+                          style: NetTraceText.label(
+                            size: 9,
+                            color: NetTraceColors.cyan,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'FULL NAME',
+                          style: NetTraceText.label(
+                            size: 9,
+                            color: NetTraceColors.body,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        NetTraceInputField(
+                          controller: _fullNameController,
+                          hintText: 'First M. Last Name',
+                          height: 38,
+                          errorText: _fullNameError,
+                          onChanged: (_) {
+                            if (_fullNameError != null) {
+                              setState(() => _fullNameError = null);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'NICKNAME',
+                          style: NetTraceText.label(
+                            size: 9,
+                            color: NetTraceColors.body,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        NetTraceInputField(
+                          controller: _nicknameController,
+                          hintText: '3 to 16 characters',
+                          height: 38,
+                          errorText: _nicknameError,
+                          onChanged: (_) {
+                            if (_nicknameError != null) {
+                              setState(() => _nicknameError = null);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              'FULL NAME',
-              style: TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 5),
-            NetTraceInputField(
-              controller: _fullNameController,
-              hintText: 'First M. Last Name',
-              height: 40,
-              errorText: _fullNameError,
-              onChanged: (_) {
-                if (_fullNameError != null) {
-                  setState(() => _fullNameError = null);
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'NICKNAME',
-              style: TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 5),
-            NetTraceInputField(
-              controller: _nicknameController,
-              hintText: '3 to 16 characters',
-              height: 40,
-              errorText: _nicknameError,
-              onChanged: (_) {
-                if (_nicknameError != null) {
-                  setState(() => _nicknameError = null);
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-            if (AuthService.instance.canLinkGitHub) ...[
-              if (!AuthService.instance.hasLinkedGitHub)
-                CyberButton(
-                  label: _linkingGitHub ? 'CONNECTING...' : 'LINK GITHUB',
-                  onTap: _linkingGitHub ? null : _linkGitHub,
-                ),
-              if (_gitHubStatus != null || AuthService.instance.hasLinkedGitHub)
-                Text(
-                  _gitHubStatus ?? 'GitHub is linked to your NetTrace account.',
-                ),
-              const SizedBox(height: 12),
-            ],
-            CyberButton(
-              label: 'SECURITY & PRIVACY',
-              onTap: _signingOut ? null : _openSecurityPrivacy,
-            ),
-            if (_signOutError != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _signOutError!,
-                style: const TextStyle(color: Color(0xFFF87171)),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: CyberButton(
-                    label: 'SIGN OUT',
+                  const SizedBox(height: 10),
+                  if (AuthService.instance.canLinkGitHub) ...[
+                    if (!AuthService.instance.hasLinkedGitHub)
+                      CyberButton(
+                        label: _linkingGitHub ? 'CONNECTING...' : 'LINK GITHUB',
+                        onTap: _linkingGitHub ? null : _linkGitHub,
+                      ),
+                    if (_gitHubStatus != null ||
+                        AuthService.instance.hasLinkedGitHub)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          _gitHubStatus ??
+                              'GitHub is linked to your NetTrace account.',
+                          style: const TextStyle(
+                            color: NetTraceColors.success,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                  ],
+                  CyberButton(
+                    label: 'SECURITY & PRIVACY',
                     width: double.infinity,
-                    height: 38,
-                    variant: PixelButtonVariant.secondary,
-                    showChevron: false,
-                    onTap: _linkingGitHub || _signingOut ? null : _signOut,
+                    height: 36,
+                    onTap: _signingOut ? null : _openSecurityPrivacy,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: CyberButton(
-                    label: 'SAVE PROFILE',
-                    width: double.infinity,
-                    height: 38,
-                    variant: PixelButtonVariant.primary,
-                    showChevron: false,
-                    onTap: _saveProfile,
-                  ),
-                ),
-              ],
+                  if (_signOutError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _signOutError!,
+                      style: const TextStyle(
+                        color: NetTraceColors.danger,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: CyberButton(
+                  label: 'SIGN OUT',
+                  width: double.infinity,
+                  height: 38,
+                  variant: PixelButtonVariant.secondary,
+                  showChevron: false,
+                  onTap: _linkingGitHub || _signingOut ? null : _signOut,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CyberButton(
+                  label: 'SAVE PROFILE',
+                  width: double.infinity,
+                  height: 38,
+                  variant: PixelButtonVariant.primary,
+                  showChevron: false,
+                  onTap: _saveProfile,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1427,19 +1670,24 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
 }
 
 class _StatBox extends StatelessWidget {
-  const _StatBox({required this.label, required this.value});
+  const _StatBox({
+    required this.label,
+    required this.value,
+    this.accent = NetTraceColors.cyan,
+  });
 
   final String label;
   final String value;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.all(Radius.circular(9)),
-        color: const Color(0xFF141C2E),
-        border: Border.all(color: const Color(0xFF2B3550), width: 1.5),
+        borderRadius: const BorderRadius.all(Radius.circular(9)),
+        color: NetTraceColors.navy,
+        border: Border.all(color: NetTraceColors.rule, width: 1.5),
       ),
       child: Column(
         children: [
@@ -1450,8 +1698,8 @@ class _StatBox extends StatelessWidget {
               maxLines: 1,
               style: const TextStyle(
                 fontFamily: 'Silkscreen',
-                color: Color(0xFF94A3B8),
-                fontSize: 9,
+                color: NetTraceColors.muted,
+                fontSize: 8.5,
               ),
             ),
           ),
@@ -1461,10 +1709,10 @@ class _StatBox extends StatelessWidget {
             child: Text(
               value,
               maxLines: 1,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Silkscreen',
-                color: NetTraceColors.cyan,
-                fontSize: 11,
+                color: accent,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1868,7 +2116,11 @@ class _SettingsHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          NetTraceChip(label: 'DONE', tone: NetTraceChipTone.primary, onTap: onClose),
+          NetTraceChip(
+            label: 'DONE',
+            tone: NetTraceChipTone.primary,
+            onTap: onClose,
+          ),
         ],
       ),
     );
@@ -1977,9 +2229,7 @@ class _SettingsNavTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color accent = selected
-        ? NetTraceColors.gold
-        : NetTraceColors.muted;
+    final Color accent = selected ? NetTraceColors.gold : NetTraceColors.muted;
     final iconWidget = Icon(icon, size: 16, color: accent);
 
     final tab = Semantics(

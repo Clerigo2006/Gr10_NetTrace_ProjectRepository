@@ -16,9 +16,11 @@ import 'package:nettrace_development/sandbox/sandbox_screen.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/services/offline_guard_service.dart';
+import 'package:nettrace_development/state/app_providers.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/account_restriction_overlay.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/leaderboard_screen.dart';
 import 'package:nettrace_development/widget/nettrace_theme.dart';
 
 Future<void> main() async {
@@ -106,7 +108,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    return MaterialApp(
+    return NetTraceProviders(
+      child: MaterialApp(
       navigatorKey: MyApp.navigatorKey,
       scaffoldMessengerKey: MyApp.scaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
@@ -149,6 +152,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/sandbox': (context) => const SandboxScreen(),
         '/instructor': (context) => const InstructorScreen(),
         '/admin': (context) => const AdminDashboardScreen(),
+        '/leaderboard': (context) => const LeaderboardScreen(),
       },
       onGenerateRoute: (settings) {
         if (settings.name == '/campaign') {
@@ -162,6 +166,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         }
         return null;
       },
+      ),
     );
   }
 }

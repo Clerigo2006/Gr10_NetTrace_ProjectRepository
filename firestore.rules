@@ -41,6 +41,30 @@ service cloud.firestore {
         (count < 5 || option(answers[4]));
     }
 
+    function moderationFieldsUnchanged() {
+      return resource == null
+        ? !request.resource.data.keys().hasAny([
+            'accountStatus',
+            'statusReason',
+            'suspendedUntilMs',
+            'moderatedBy',
+            'moderatedAtMs'
+          ])
+        : (!request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'accountStatus',
+            'statusReason',
+            'suspendedUntilMs',
+            'moderatedBy',
+            'moderatedAtMs'
+          ]) || (
+            resource.data.get('accountStatus', 'active') == 'suspended' &&
+            resource.data.get('suspendedUntilMs', null) is int &&
+            request.time.toMillis() >= resource.data.suspendedUntilMs &&
+            request.resource.data.get('accountStatus', 'active') == 'active' &&
+            request.resource.data.get('suspendedUntilMs', null) == null
+          ));
+    }
+
     match /admins/{adminId} {
       allow get: if signedIn() && (
         request.auth.uid == adminId ||
@@ -52,13 +76,126 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    match /appConfig/{docId} {
+      allow read: if true;
+      allow write: if isAdmin() && docId == 'runtime' &&
+        request.resource.data.keys().hasOnly([
+          'minSupportedVersion',
+          'maintenanceMode',
+          'maintenanceMessage',
+          'requiredTermsVersion',
+          'updatedAtMs',
+          'updatedBy',
+          'serverUpdatedAt'
+        ]) &&
+        text(request.resource.data.minSupportedVersion, 24) &&
+        request.resource.data.maintenanceMode is bool &&
+        request.resource.data.maintenanceMessage is string &&
+        request.resource.data.maintenanceMessage.size() <= 300 &&
+        text(request.resource.data.requiredTermsVersion, 16) &&
+        request.resource.data.updatedAtMs is int &&
+        text(request.resource.data.updatedBy, 128);
+    }
+
     match /gameUpdates/{updateId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
     }
 
+    match /studyNotes/{noteId} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['id', 'topicKey', 'title', 'rows', 'updatedAtMs', 'authorUid']) &&
+        text(request.resource.data.id, 64) &&
+        request.resource.data.topicKey in ['osi', 'subnet', 'ports', 'ios', 'vlan', 'routing'] &&
+        text(request.resource.data.title, 80) &&
+        request.resource.data.rows is list &&
+        request.resource.data.rows.size() >= 1 &&
+        request.resource.data.rows.size() <= 20 &&
+        request.resource.data.updatedAtMs is int &&
+        text(request.resource.data.authorUid, 128);
+      allow delete: if isAdmin();
+    }
+
+    match /leaderboards/{uid} {
+      allow read: if signedIn() || isAdmin();
+      allow create, update: if isAdmin() || (
+        ownAccount(uid) &&
+        request.resource.data.keys().hasOnly(['uid', 'nickname', 'highestChapter', 'badgeCount', 'fieldLabsCompleted', 'score', 'updatedAtMs']) &&
+        request.resource.data.uid == uid &&
+        text(request.resource.data.nickname, 32) &&
+        request.resource.data.highestChapter is int &&
+        request.resource.data.highestChapter >= 0 &&
+        request.resource.data.highestChapter <= 12 &&
+        request.resource.data.badgeCount is int &&
+        request.resource.data.badgeCount >= 0 &&
+        request.resource.data.fieldLabsCompleted is int &&
+        request.resource.data.fieldLabsCompleted >= 0 &&
+        request.resource.data.score is int &&
+        request.resource.data.score ==
+          (request.resource.data.highestChapter * 100) +
+          (request.resource.data.badgeCount * 30) +
+          (request.resource.data.fieldLabsCompleted * 20) &&
+        request.resource.data.updatedAtMs is int
+      );
+      allow delete: if ownAccount(uid) || isAdmin();
+    }
+
+    match /userModeration/{uid} {
+      allow read: if ownAccount(uid) || isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        ownAccount(uid) &&
+        resource.data.get('accountStatus', 'active') == 'suspended' &&
+        resource.data.get('suspendedUntilMs', null) is int &&
+        request.time.toMillis() >= resource.data.suspendedUntilMs &&
+        request.resource.data.get('accountStatus', 'active') == 'active' &&
+        request.resource.data.get('suspendedUntilMs', null) == null
+      );
+    }
+
+    match /adminModerationLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['action', 'targetUid', 'moderatorUid', 'reason', 'suspendedUntilMs', 'timestampMs', 'createdAt']) &&
+        text(request.resource.data.action, 40) &&
+        text(request.resource.data.targetUid, 128) &&
+        text(request.resource.data.moderatorUid, 128) &&
+        request.resource.data.reason is string &&
+        request.resource.data.reason.size() <= 400 &&
+        (!('suspendedUntilMs' in request.resource.data) || request.resource.data.suspendedUntilMs == null || request.resource.data.suspendedUntilMs is int) &&
+        request.resource.data.timestampMs is int &&
+        request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     match /users/{uid} {
-      allow read, write: if ownAccount(uid) || isAdmin();
+      allow read: if ownAccount(uid) || isAdmin();
+      allow write: if isAdmin() || (ownAccount(uid) && moderationFieldsUnchanged());
+
+      match /saves/{saveId} {
+        allow read, delete: if ownAccount(uid) || isAdmin();
+        allow create, update: if isAdmin() || (
+          ownAccount(uid) &&
+          saveId in ['1', '2', '3', 'sandbox']
+        );
+      }
+
+      match /sandboxPresets/{presetId} {
+        allow read, delete: if ownAccount(uid) || isAdmin();
+        allow create, update: if isAdmin() || (
+          ownAccount(uid) &&
+          request.resource.data.keys().hasOnly(['id', 'name', 'topology', 'deviceCount', 'linkCount', 'updatedAtMs']) &&
+          text(request.resource.data.id, 64) &&
+          text(request.resource.data.name, 48) &&
+          request.resource.data.topology is map &&
+          request.resource.data.deviceCount is int &&
+          request.resource.data.deviceCount >= 0 &&
+          request.resource.data.linkCount is int &&
+          request.resource.data.linkCount >= 0 &&
+          request.resource.data.updatedAtMs is int
+        );
+      }
     }
 
     match /userActivityLogs/{logId} {
@@ -78,7 +215,7 @@ service cloud.firestore {
 
     match /classroomAccounts/{uid}/settings/{kind} {
       allow get: if ownAccount(uid);
-      allow delete: if ownAccount(uid) && kind == 'joined';
+      allow delete: if isAdmin() || (ownAccount(uid) && kind == 'joined');
       allow create: if ownAccount(uid) && kind == 'owned' && validSetting() &&
         getAfter(room(request.resource.data.code)).data.ownerId == uid;
       allow create, update: if ownAccount(uid) && kind == 'joined' && validSetting() &&
@@ -136,21 +273,25 @@ service cloud.firestore {
       match /tasks/{taskId} {
         allow read: if instructor(code) || student(code);
         allow create: if instructor(code) &&
-          request.resource.data.keys().hasOnly(['title', 'instructions', 'kind', 'targetNpcId', 'questions', 'publishedAt']) &&
+          request.resource.data.keys().hasOnly(['title', 'instructions', 'kind', 'targetNpcId', 'isOpen', 'dueAtMs', 'questions', 'publishedAt']) &&
           text(request.resource.data.title, 80) && request.resource.data.instructions is string &&
           request.resource.data.get('kind', 'quiz') in ['quiz', 'npcMission', 'ciscoLab'] &&
           (request.resource.data.get('kind', 'quiz') == 'npcMission'
             ? text(request.resource.data.targetNpcId, 48)
             : !request.resource.data.keys().hasAny(['targetNpcId'])) &&
+          (!('isOpen' in request.resource.data) || request.resource.data.isOpen is bool) &&
+          (!('dueAtMs' in request.resource.data) || request.resource.data.dueAtMs is int) &&
           request.resource.data.instructions.size() <= 600 && questionList(request.resource.data.questions) &&
           request.resource.data.publishedAt == request.time && existsAfter(answerKey(code, taskId));
         allow update: if instructor(code) &&
-          request.resource.data.keys().hasOnly(['title', 'instructions', 'kind', 'targetNpcId', 'questions', 'publishedAt', 'updatedAt']) &&
+          request.resource.data.keys().hasOnly(['title', 'instructions', 'kind', 'targetNpcId', 'isOpen', 'dueAtMs', 'questions', 'publishedAt', 'updatedAt']) &&
           text(request.resource.data.title, 80) && request.resource.data.instructions is string &&
           request.resource.data.get('kind', 'quiz') in ['quiz', 'npcMission', 'ciscoLab'] &&
           (request.resource.data.get('kind', 'quiz') == 'npcMission'
             ? text(request.resource.data.targetNpcId, 48)
             : !request.resource.data.keys().hasAny(['targetNpcId'])) &&
+          (!('isOpen' in request.resource.data) || request.resource.data.isOpen is bool) &&
+          (!('dueAtMs' in request.resource.data) || request.resource.data.dueAtMs is int) &&
           request.resource.data.instructions.size() <= 600 && questionList(request.resource.data.questions) &&
           request.resource.data.updatedAt == request.time && existsAfter(answerKey(code, taskId));
         allow delete: if instructor(code);
@@ -159,12 +300,31 @@ service cloud.firestore {
           allow get: if instructor(code) || (ownAccount(uid) && student(code));
           allow list: if instructor(code);
           allow create: if ownAccount(uid) && student(code) && exists(assignment(code, taskId)) &&
+            get(assignment(code, taskId)).data.get('isOpen', true) == true &&
+            (!('dueAtMs' in get(assignment(code, taskId)).data) ||
+              !(get(assignment(code, taskId)).data.dueAtMs is int) ||
+              request.time.toMillis() <= get(assignment(code, taskId)).data.dueAtMs) &&
             request.resource.data.keys().hasOnly(['nickname', 'acceptedAt']) &&
             text(request.resource.data.nickname, 48) && request.resource.data.acceptedAt == request.time;
-          allow update: if ownAccount(uid) && student(code) && !('submittedAt' in resource.data) &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'submittedAt']) &&
+          allow update: if (
+            ownAccount(uid) && student(code) && !('submittedAt' in resource.data) &&
+            get(assignment(code, taskId)).data.get('isOpen', true) == true &&
+            (!('dueAtMs' in get(assignment(code, taskId)).data) ||
+              !(get(assignment(code, taskId)).data.dueAtMs is int) ||
+              request.time.toMillis() <= get(assignment(code, taskId)).data.dueAtMs) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'topologySnapshot', 'submittedAt']) &&
+            (!('topologySnapshot' in request.resource.data) || request.resource.data.topologySnapshot is map) &&
             request.resource.data.submittedAt == request.time &&
-            validAnswers(request.resource.data.answers, get(assignment(code, taskId)).data.questions.size());
+            validAnswers(request.resource.data.answers, get(assignment(code, taskId)).data.questions.size())
+          ) || (
+            instructor(code) && 'submittedAt' in resource.data &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['instructorScore', 'instructorFeedback', 'gradedAt']) &&
+            request.resource.data.instructorScore is int &&
+            request.resource.data.instructorScore >= 0 &&
+            request.resource.data.instructorScore <= get(assignment(code, taskId)).data.questions.size() &&
+            (!('instructorFeedback' in request.resource.data) || (request.resource.data.instructorFeedback is string && request.resource.data.instructorFeedback.size() <= 300)) &&
+            request.resource.data.gradedAt == request.time
+          );
           allow delete: if instructor(code);
         }
       }
@@ -180,6 +340,19 @@ service cloud.firestore {
           request.resource.data.timestampMs is int &&
           request.resource.data.createdAt == request.time;
         allow update, delete: if false;
+      }
+
+      match /announcements/{announcementId} {
+        allow read: if instructor(code) || student(code);
+        allow create: if instructor(code) &&
+          request.resource.data.keys().hasOnly(['title', 'message', 'authorUid', 'createdAtMs', 'createdAt']) &&
+          text(request.resource.data.title, 80) &&
+          text(request.resource.data.message, 300) &&
+          request.resource.data.authorUid == request.auth.uid &&
+          request.resource.data.createdAtMs is int &&
+          request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if instructor(code);
       }
     }
   }

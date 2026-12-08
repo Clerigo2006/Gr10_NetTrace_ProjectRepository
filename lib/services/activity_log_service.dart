@@ -202,11 +202,26 @@ class ActivityLogService extends ChangeNotifier {
   Map<String, dynamic> toSyncJson() => {
     'auditLogs': _auditLogs.map((entry) => entry.toJson()).toList(),
     'notifications': _notifications.map((note) => note.toJson()).toList(),
+    'readNotificationIds': _notifications
+        .where((n) => n.read && n.id.isNotEmpty)
+        .map((n) => n.id)
+        .toList(),
   };
 
   void mergeFromCloud(Map<String, dynamic>? data) {
     if (data == null) return;
     var changed = false;
+
+    final rawReadIds = data['readNotificationIds'];
+    if (rawReadIds is Iterable) {
+      final readSet = rawReadIds.map((e) => e.toString()).toSet();
+      for (var i = 0; i < _notifications.length; i++) {
+        if (!_notifications[i].read && readSet.contains(_notifications[i].id)) {
+          _notifications[i] = _notifications[i].copyWith(read: true);
+          changed = true;
+        }
+      }
+    }
 
     final rawAudit = data['auditLogs'];
     if (rawAudit is Iterable) {

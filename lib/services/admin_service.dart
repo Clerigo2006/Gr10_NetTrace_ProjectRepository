@@ -33,14 +33,24 @@ class AdminPlayerRecord {
   final int? suspendedUntilMs;
 
   bool get isBanned => accountStatus == 'banned';
-  bool get isSuspended => accountStatus == 'suspended';
+  bool get isSuspensionExpired =>
+      accountStatus == 'suspended' &&
+      suspendedUntilMs != null &&
+      suspendedUntilMs! <= DateTime.now().millisecondsSinceEpoch;
+  bool get isSuspended => accountStatus == 'suspended' && !isSuspensionExpired;
   bool get isActive => !isBanned && !isSuspended;
 
+  Duration? get remainingSuspension {
+    if (!isSuspended || suspendedUntilMs == null) return null;
+    final diff = suspendedUntilMs! - DateTime.now().millisecondsSinceEpoch;
+    return diff > 0 ? Duration(milliseconds: diff) : Duration.zero;
+  }
+
   factory AdminPlayerRecord.fromDoc(String uid, Map<String, dynamic> data) {
-    int maxChapter = 0;
-    int slotCount = 0;
-    final rawSlots = data['saveSlots'];
-    if (rawSlots is Map) {
+    int maxChapter = (data['highestChapter'] as num?)?.toInt() ?? 0;
+    int slotCount = (data['saveSlotCount'] as num?)?.toInt() ?? 0;
+    final rawSlots = data['saveSlots'] ?? data['saveSlotsSummary'];
+    if (rawSlots is Map && (maxChapter == 0 && slotCount == 0)) {
       for (final value in rawSlots.values) {
         if (value is Map && value['deleted'] != true) {
           slotCount++;
@@ -143,6 +153,48 @@ class AdminActivityLogRecord {
   }
 }
 
+class AdminModerationLogRecord {
+  const AdminModerationLogRecord({
+    required this.id,
+    required this.action,
+    required this.targetUid,
+    required this.moderatorUid,
+    required this.reason,
+    required this.timestampMs,
+    this.suspendedUntilMs,
+  });
+
+  final String id;
+  final String action; // 'suspend' | 'ban' | 'restore' | 'auto_unsuspend' | 'delete_account'
+  final String targetUid;
+  final String moderatorUid;
+  final String reason;
+  final int timestampMs;
+  final int? suspendedUntilMs;
+
+  factory AdminModerationLogRecord.fromDoc(
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    int ts = 0;
+    final rawTs = data['timestampMs'];
+    if (rawTs is num) {
+      ts = rawTs.toInt();
+    } else if (data['createdAt'] is Timestamp) {
+      ts = (data['createdAt'] as Timestamp).millisecondsSinceEpoch;
+    }
+    return AdminModerationLogRecord(
+      id: id,
+      action: (data['action'] as String? ?? 'moderate').trim(),
+      targetUid: (data['targetUid'] as String? ?? '').trim(),
+      moderatorUid: (data['moderatorUid'] as String? ?? '').trim(),
+      reason: (data['reason'] as String? ?? '').trim(),
+      timestampMs: ts,
+      suspendedUntilMs: (data['suspendedUntilMs'] as num?)?.toInt(),
+    );
+  }
+}
+
 class AdminDashboardSnapshot {
   const AdminDashboardSnapshot({
     required this.players,
@@ -152,6 +204,7 @@ class AdminDashboardSnapshot {
     required this.reports,
     required this.updates,
     this.activityLogs = const <AdminActivityLogRecord>[],
+    this.moderationLogs = const <AdminModerationLogRecord>[],
   });
 
   final List<AdminPlayerRecord> players;
@@ -161,6 +214,7 @@ class AdminDashboardSnapshot {
   final List<PlayerReportRecord> reports;
   final List<GameUpdateEntry> updates;
   final List<AdminActivityLogRecord> activityLogs;
+  final List<AdminModerationLogRecord> moderationLogs;
 
   int get totalPlayers => players.length;
   int get activePlayers => players.where((p) => p.isActive).length;
@@ -222,13 +276,27 @@ class FirestoreAdminStore implements AdminStore {
   Future<AdminDashboardSnapshot> fetchSnapshot() async {
     final db = FirebaseFirestore.instance;
 
-    final usersSnap = await db.collection('users').get();
-    final players = usersSnap.docs
-        .map((doc) => AdminPlayerRecord.fromDoc(doc.id, doc.data()))
-        .toList()
+    final usersSnap = await db.collection('users').limit(200).get();
+    final Map<String, Map<String, dynamic>> moderationByUid = {};
+    try {
+      final modSnap = await db.collection('userModeration').limit(200).get();
+      for (final doc in modSnap.docs) {
+        moderationByUid[doc.id] = doc.data();
+      }
+    } catch (_) {
+      // Fallback to users/{uid} fields if userModeration collection is empty/unavailable.
+    }
+
+    final players = usersSnap.docs.map((doc) {
+      final merged = <String, dynamic>{
+        ...doc.data(),
+        ...?moderationByUid[doc.id],
+      };
+      return AdminPlayerRecord.fromDoc(doc.id, merged);
+    }).toList()
       ..sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
 
-    final classroomsSnap = await db.collection('classrooms').get();
+    final classroomsSnap = await db.collection('classrooms').limit(200).get();
     final instructorIds = <String>{};
     for (final doc in classroomsSnap.docs) {
       final owner = (doc.data()['ownerId'] as String? ?? '').trim();
@@ -237,17 +305,17 @@ class FirestoreAdminStore implements AdminStore {
 
     int totalTasks = 0;
     try {
-      final tasksSnap = await db.collectionGroup('tasks').get();
-      totalTasks = tasksSnap.docs.length;
+      final taskCountSnap = await db.collectionGroup('tasks').count().get();
+      totalTasks = taskCountSnap.count ?? 0;
     } catch (_) {
-      // Fallback if collectionGroup query is unavailable: count per classroom.
+      // Fallback if aggregate count query is unavailable: count per classroom.
       for (final room in classroomsSnap.docs) {
-        final roomTasks = await room.reference.collection('tasks').get();
-        totalTasks += roomTasks.docs.length;
+        final roomTasks = await room.reference.collection('tasks').count().get();
+        totalTasks += roomTasks.count ?? 0;
       }
     }
 
-    final reportsSnap = await db.collection('securityReports').get();
+    final reportsSnap = await db.collection('securityReports').limit(100).get();
     final reports = reportsSnap.docs
         .map((doc) => PlayerReportRecord.fromDoc(doc.id, doc.data()))
         .toList()
@@ -256,6 +324,7 @@ class FirestoreAdminStore implements AdminStore {
     final updatesSnap = await db
         .collection('gameUpdates')
         .orderBy('publishedAtMs', descending: true)
+        .limit(40)
         .get();
     final updates = updatesSnap.docs
         .map((doc) => GameUpdateEntry.fromJson(doc.id, doc.data()))
@@ -275,6 +344,20 @@ class FirestoreAdminStore implements AdminStore {
       activityLogs = const [];
     }
 
+    List<AdminModerationLogRecord> moderationLogs = const [];
+    try {
+      final modLogsSnap = await db
+          .collection('adminModerationLogs')
+          .orderBy('timestampMs', descending: true)
+          .limit(100)
+          .get();
+      moderationLogs = modLogsSnap.docs
+          .map((doc) => AdminModerationLogRecord.fromDoc(doc.id, doc.data()))
+          .toList();
+    } catch (_) {
+      moderationLogs = const [];
+    }
+
     return AdminDashboardSnapshot(
       players: players,
       totalInstructors: instructorIds.length,
@@ -283,6 +366,7 @@ class FirestoreAdminStore implements AdminStore {
       reports: reports,
       updates: updates,
       activityLogs: activityLogs,
+      moderationLogs: moderationLogs,
     );
   }
 
@@ -295,18 +379,89 @@ class FirestoreAdminStore implements AdminStore {
     int? suspendedUntilMs,
   }) async {
     final db = FirebaseFirestore.instance;
-    await db.collection('users').doc(uid).set({
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final cleanReason = reason.trim();
+    final modPayload = <String, dynamic>{
       'accountStatus': status,
-      'statusReason': reason.trim(),
+      'statusReason': cleanReason,
       'suspendedUntilMs': status == 'suspended' ? suspendedUntilMs : null,
       'moderatedBy': moderatorUid,
-      'moderatedAtMs': DateTime.now().millisecondsSinceEpoch,
-    }, SetOptions(merge: true));
+      'moderatedAtMs': nowMs,
+    };
+    await db
+        .collection('userModeration')
+        .doc(uid)
+        .set(modPayload, SetOptions(merge: true));
+    // Strip legacy moderation keys from users/{uid} so userModeration/{uid} stays authoritative.
+    try {
+      await db.collection('users').doc(uid).update({
+        'accountStatus': FieldValue.delete(),
+        'statusReason': FieldValue.delete(),
+        'suspendedUntilMs': FieldValue.delete(),
+        'moderatedBy': FieldValue.delete(),
+        'moderatedAtMs': FieldValue.delete(),
+      });
+    } catch (_) {}
+
+    final action = status == 'banned'
+        ? 'ban'
+        : status == 'suspended'
+        ? 'suspend'
+        : moderatorUid == 'system_auto_unsuspend'
+        ? 'auto_unsuspend'
+        : 'restore';
+    try {
+      await db.collection('adminModerationLogs').add({
+        'action': action,
+        'targetUid': uid,
+        'moderatorUid': moderatorUid,
+        'reason': cleanReason,
+        'suspendedUntilMs': status == 'suspended' ? suspendedUntilMs : null,
+        'timestampMs': nowMs,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (error) {
+      debugPrint('Failed to write adminModerationLogs: $error');
+    }
   }
 
   @override
   Future<void> deleteAccount(String uid) async {
-    await FirebaseFirestore.instance.collection('users').doc(uid).delete();
+    final db = FirebaseFirestore.instance;
+    final userRef = db.collection('users').doc(uid);
+    for (final subcollection in const ['saves', 'sandboxPresets']) {
+      try {
+        final docs = await userRef.collection(subcollection).get();
+        for (final doc in docs.docs) {
+          await doc.reference.delete();
+        }
+      } catch (_) {}
+    }
+    await userRef.delete();
+    for (final future in [
+      db.collection('userModeration').doc(uid).delete(),
+      db.collection('leaderboards').doc(uid).delete(),
+      db.collection('classroomAccounts').doc(uid).collection('settings').doc('owned').delete(),
+      db.collection('classroomAccounts').doc(uid).collection('settings').doc('joined').delete(),
+    ]) {
+      try {
+        await future;
+      } catch (_) {}
+    }
+    try {
+      final moderatorUid = FirebaseAuth.instance.currentUser?.uid ?? 'admin';
+      await db.collection('adminModerationLogs').add({
+        'action': 'delete_account',
+        'targetUid': uid,
+        'moderatorUid': moderatorUid,
+        'reason': 'Account deleted by administrator',
+        'suspendedUntilMs': null,
+        'timestampMs': DateTime.now().millisecondsSinceEpoch,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (error) {
+      debugPrint('Failed to log account deletion: $error');
+    }
   }
 
   @override
@@ -374,16 +529,67 @@ class AdminService extends ChangeNotifier {
     return _store.isAdmin(uid, _emailReader());
   }
 
-  Future<AdminDashboardSnapshot> fetchDashboard() => _store.fetchSnapshot();
+  Future<AdminDashboardSnapshot> fetchDashboard() async {
+    final snap = await _store.fetchSnapshot();
+    final expired = snap.players.where((p) => p.isSuspensionExpired).toList();
+    if (expired.isEmpty) return snap;
+
+    for (final p in expired) {
+      try {
+        await _store.setAccountStatus(
+          uid: p.uid,
+          status: 'active',
+          reason: '',
+          moderatorUid: 'system_auto_unsuspend',
+        );
+      } catch (error) {
+        debugPrint('Auto-unsuspend write failed for ${p.uid}: $error');
+      }
+    }
+
+    final expiredIds = expired.map((p) => p.uid).toSet();
+    final updatedPlayers = snap.players
+        .map(
+          (p) => expiredIds.contains(p.uid)
+              ? AdminPlayerRecord(
+                  uid: p.uid,
+                  fullName: p.fullName,
+                  nickname: p.nickname,
+                  email: p.email,
+                  provider: p.provider,
+                  accountStatus: 'active',
+                  statusReason: '',
+                  suspendedUntilMs: null,
+                  chapterIndex: p.chapterIndex,
+                  saveSlotCount: p.saveSlotCount,
+                  updatedAtMs: p.updatedAtMs,
+                )
+              : p,
+        )
+        .toList();
+
+    return AdminDashboardSnapshot(
+      players: updatedPlayers,
+      totalInstructors: snap.totalInstructors,
+      totalClassrooms: snap.totalClassrooms,
+      totalInstructorTasks: snap.totalInstructorTasks,
+      reports: snap.reports,
+      updates: snap.updates,
+      activityLogs: snap.activityLogs,
+      moderationLogs: snap.moderationLogs,
+    );
+  }
 
   Future<void> suspendPlayer({
     required String uid,
     required String reason,
     int durationDays = 7,
+    Duration? duration,
   }) async {
     final moderatorUid = _uidReader() ?? 'admin';
+    final effectiveDuration = duration ?? Duration(days: durationDays);
     final until = DateTime.now()
-        .add(Duration(days: durationDays))
+        .add(effectiveDuration)
         .millisecondsSinceEpoch;
     await _store.setAccountStatus(
       uid: uid,

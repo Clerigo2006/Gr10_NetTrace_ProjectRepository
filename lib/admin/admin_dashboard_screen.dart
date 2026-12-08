@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/services/admin_service.dart';
+import 'package:nettrace_development/services/app_config_service.dart';
 import 'package:nettrace_development/services/game_updates_service.dart';
 import 'package:nettrace_development/services/security_report_service.dart';
+import 'package:nettrace_development/services/study_notes_service.dart';
+import 'package:nettrace_development/state/app_providers.dart';
+import 'package:nettrace_development/widget/account_restriction_overlay.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 
@@ -30,6 +35,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool _authorized = false;
   String? _error;
   AdminDashboardSnapshot? _snapshot;
+  Timer? _suspensionTimer;
+  bool _autoUnsuspending = false;
 
   // Player & log search
   final TextEditingController _playerSearchCtrl = TextEditingController();
@@ -44,6 +51,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String _updateKind = 'release';
   bool _publishing = false;
 
+  // Remote app config form (`appConfig/runtime`)
+  final TextEditingController _minVersionCtrl = TextEditingController(
+    text: AppConfigService.instance.config.minSupportedVersion,
+  );
+  final TextEditingController _termsVersionCtrl = TextEditingController(
+    text: AppConfigService.instance.config.requiredTermsVersion,
+  );
+  final TextEditingController _maintMsgCtrl = TextEditingController(
+    text: AppConfigService.instance.config.maintenanceMessage,
+  );
+  bool _maintenanceMode = AppConfigService.instance.config.maintenanceMode;
+  bool _savingConfig = false;
+  bool _showModerationLogs = false;
+
+  // Remote study notes form (`studyNotes/{noteId}`)
+  String _noteTopicKey = 'ios';
+  final TextEditingController _noteTitleCtrl = TextEditingController();
+  final TextEditingController _noteKeyCtrl = TextEditingController();
+  final TextEditingController _noteValCtrl = TextEditingController();
+  bool _savingNote = false;
+
   @override
   void initState() {
     super.initState();
@@ -52,12 +80,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   @override
   void dispose() {
+    _suspensionTimer?.cancel();
     _playerSearchCtrl.dispose();
     _logSearchCtrl.dispose();
     _versionCtrl.dispose();
     _titleCtrl.dispose();
     _summaryCtrl.dispose();
+    _minVersionCtrl.dispose();
+    _termsVersionCtrl.dispose();
+    _maintMsgCtrl.dispose();
+    _noteTitleCtrl.dispose();
+    _noteKeyCtrl.dispose();
+    _noteValCtrl.dispose();
     super.dispose();
+  }
+
+  void _syncSuspensionTimer(AdminDashboardSnapshot? snap) {
+    final hasTimedSuspension =
+        snap?.players.any((p) => p.isSuspended && p.suspendedUntilMs != null) ??
+        false;
+    if (!hasTimedSuspension) {
+      _suspensionTimer?.cancel();
+      _suspensionTimer = null;
+      return;
+    }
+    _suspensionTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final currentSnap = _snapshot;
+      if (currentSnap == null) return;
+      final anyExpired = currentSnap.players.any((p) => p.isSuspensionExpired);
+      if (anyExpired && !_autoUnsuspending) {
+        _autoUnsuspending = true;
+        unawaited(
+          _loadData().whenComplete(() {
+            _autoUnsuspending = false;
+          }),
+        );
+      } else {
+        setState(() {});
+      }
+    });
   }
 
   Future<void> _loadData() async {
@@ -66,7 +128,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _error = null;
     });
     try {
-      final isAdmin = await AdminService.instance.isCurrentUserAdmin();
+      final adminService = context.readAdminService();
+      final isAdmin = await adminService.isCurrentUserAdmin();
       if (!isAdmin) {
         if (!mounted) return;
         setState(() {
@@ -75,13 +138,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         });
         return;
       }
-      final snap = await AdminService.instance.fetchDashboard();
+      final snap = await adminService.fetchDashboard();
+      final cfg = await AppConfigService.instance.fetch();
+      await StudyNotesService.instance.fetchNotes();
       if (!mounted) return;
       setState(() {
         _authorized = true;
         _snapshot = snap;
+        _minVersionCtrl.text = cfg.minSupportedVersion;
+        _termsVersionCtrl.text = cfg.requiredTermsVersion;
+        _maintMsgCtrl.text = cfg.maintenanceMessage;
+        _maintenanceMode = cfg.maintenanceMode;
         _loading = false;
       });
+      _syncSuspensionTimer(snap);
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -156,7 +226,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       return;
     }
 
-    final result = await showGameDialog<({String reason, int days})>(
+    final result = await showGameDialog<
+        ({String reason, Duration duration, String durationLabel})>(
       context: context,
       builder: (_) => _ModerateReasonDialog(
         playerNickname: player.nickname,
@@ -165,7 +236,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
     if (result == null) return;
     final reason = result.reason;
-    final days = result.days;
 
     try {
       if (action == 'ban') {
@@ -178,9 +248,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         await AdminService.instance.suspendPlayer(
           uid: player.uid,
           reason: reason.isEmpty ? 'Temporary account suspension.' : reason,
-          durationDays: days,
+          duration: result.duration,
         );
-        _snack('Suspended ${player.nickname} for $days days.');
+        _snack(
+          'Suspended ${player.nickname} for ${result.durationLabel}.',
+        );
       }
       await _loadData();
     } catch (e) {
@@ -238,7 +310,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  Future<void> _setReportStatus(PlayerReportRecord report, String status) async {
+  Future<void> _setReportStatus(
+    PlayerReportRecord report,
+    String status,
+  ) async {
     try {
       await AdminService.instance.updateReportStatus(report.id, status);
       _snack('Marked report as ${status.toUpperCase()}.');
@@ -401,9 +476,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: _amber),
-      );
+      return const Center(child: CircularProgressIndicator(color: _amber));
     }
     if (_error != null) {
       return Center(
@@ -472,7 +545,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   _BarDatum('Instructors', snap.totalInstructors, _green),
                   _BarDatum('Tasks', snap.totalInstructorTasks, _amber),
                   _BarDatum('Reports', snap.reports.length, _red),
-                  _BarDatum('Updates', snap.updates.length, const Color(0xFF818CF8)),
+                  _BarDatum(
+                    'Updates',
+                    snap.updates.length,
+                    const Color(0xFF818CF8),
+                  ),
                 ],
               );
               final progressChart = _chartCard(
@@ -565,9 +642,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           SizedBox(
             height: 165,
             width: double.infinity,
-            child: CustomPaint(
-              painter: _SummaryBarChartPainter(bars: bars),
-            ),
+            child: CustomPaint(painter: _SummaryBarChartPainter(bars: bars)),
           ),
           const SizedBox(height: 8),
           Row(
@@ -588,10 +663,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         Text(
                           b.label,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _muted,
-                            fontSize: 10,
-                          ),
+                          style: const TextStyle(color: _muted, fontSize: 10),
                         ),
                       ],
                     ),
@@ -648,16 +720,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           )
         else
-          for (final p in filtered)
-            _buildPlayerCard(p),
+          for (final p in filtered) _buildPlayerCard(p),
       ],
     );
   }
 
   Widget _buildPlayerCard(AdminPlayerRecord p) {
-    final statusColor = p.isBanned
-        ? _red
-        : (p.isSuspended ? _amber : _green);
+    final statusColor = p.isBanned ? _red : (p.isSuspended ? _amber : _green);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
@@ -681,10 +750,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 7,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   border: Border.all(color: statusColor),
                 ),
@@ -708,9 +774,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 3),
             Text(
               'Reason: ${p.statusReason}',
-              style: TextStyle(
-                color: statusColor,
-                fontSize: 11,
+              style: TextStyle(color: statusColor, fontSize: 11),
+            ),
+          ],
+          if (p.remainingSuspension != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              'Auto-unsuspends in: ${formatSuspensionCountdown(p.remainingSuspension!)}',
+              style: const TextStyle(
+                fontFamily: 'Silkscreen',
+                color: _amber,
+                fontSize: 9,
               ),
             ),
           ],
@@ -800,19 +874,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     Expanded(
                       child: Wrap(
                         spacing: 6,
-                        children: [
-                          ('release', 'RELEASE'),
-                          ('upcoming', 'UPCOMING'),
-                          ('maintenance', 'MAINTENANCE'),
-                        ].map((entry) {
-                          final active = _updateKind == entry.$1;
-                          return ChoiceChip(
-                            label: Text(entry.$2),
-                            selected: active,
-                            onSelected: (_) =>
-                                setState(() => _updateKind = entry.$1),
-                          );
-                        }).toList(),
+                        children:
+                            [
+                              ('release', 'RELEASE'),
+                              ('upcoming', 'UPCOMING'),
+                              ('maintenance', 'MAINTENANCE'),
+                            ].map((entry) {
+                              final active = _updateKind == entry.$1;
+                              return ChoiceChip(
+                                label: Text(entry.$2),
+                                selected: active,
+                                onSelected: (_) =>
+                                    setState(() => _updateKind = entry.$1),
+                              );
+                            }).toList(),
                       ),
                     ),
                   ],
@@ -889,7 +964,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             border: Border.all(color: _amber, width: 1.5),
                           ),
                           child: Text(
-                            _publishing ? 'PUBLISHING...' : 'UPLOAD TO FIREBASE',
+                            _publishing
+                                ? 'PUBLISHING...'
+                                : 'UPLOAD TO FIREBASE',
                             style: const TextStyle(
                               fontFamily: 'Silkscreen',
                               color: _amber,
@@ -963,11 +1040,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             ),
                           ),
                         ),
-                        _actionChip(
-                          'DELETE',
-                          _red,
-                          () => _deleteUpdate(u),
-                        ),
+                        _actionChip('DELETE', _red, () => _deleteUpdate(u)),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -982,6 +1055,324 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ],
                 ),
               ),
+          const SizedBox(height: 16),
+          _buildRemoteConfigCard(),
+          const SizedBox(height: 16),
+          _buildStudyNotesCard(),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _publishStudyNote() async {
+    final title = _noteTitleCtrl.text.trim();
+    final keyCol = _noteKeyCtrl.text.trim();
+    final valCol = _noteValCtrl.text.trim();
+    if (title.isEmpty || keyCol.isEmpty || valCol.isEmpty) {
+      _snack('Enter title, label/command, and description.', error: true);
+      return;
+    }
+    setState(() => _savingNote = true);
+    try {
+      await StudyNotesService.instance.publishNote(
+        topicKey: _noteTopicKey,
+        title: title,
+        rows: [
+          [keyCol, valCol],
+        ],
+      );
+      _noteTitleCtrl.clear();
+      _noteKeyCtrl.clear();
+      _noteValCtrl.clear();
+      _snack('Published study note to Firestore.');
+    } catch (e) {
+      _snack('Failed to publish note: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _savingNote = false);
+    }
+  }
+
+  Widget _buildStudyNotesCard() {
+    final notes = StudyNotesService.instance.notes;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _surface,
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'DYNAMIC STUDY NOTES (studyNotes)',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: _cyan,
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: _noteTopicKey,
+            dropdownColor: _surfaceAlt,
+            decoration: const InputDecoration(
+              isDense: true,
+              labelText: 'Study Notes Topic',
+              labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+            ),
+            items: [
+              for (final entry in StudyNotesService.topicLabels.entries)
+                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _noteTopicKey = v);
+            },
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _noteTitleCtrl,
+            style: const TextStyle(color: Colors.white, fontSize: 12),
+            decoration: const InputDecoration(
+              isDense: true,
+              labelText: 'Note title',
+              labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+              enabledBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: _border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: _amber),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _noteKeyCtrl,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Command / Term',
+                    labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _amber),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _noteValCtrl,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Description',
+                    labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _amber),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: _actionChip(
+              _savingNote ? 'PUBLISHING...' : 'ADD STUDY NOTE',
+              _cyan,
+              _savingNote ? () {} : _publishStudyNote,
+            ),
+          ),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            for (final n in notes)
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: _surfaceAlt,
+                  border: Border.all(color: _border),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '[${StudyNotesService.topicLabels[n.topicKey] ?? n.topicKey}] ${n.title}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (n.rows.isNotEmpty)
+                            Text(
+                              n.rows.first.join(' -> '),
+                              style: const TextStyle(
+                                color: _muted,
+                                fontSize: 10.5,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    _actionChip('DELETE', _red, () async {
+                      await StudyNotesService.instance.deleteNote(n.id);
+                      if (mounted) setState(() {});
+                    }),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saveRemoteConfig() async {
+    setState(() => _savingConfig = true);
+    try {
+      await AppConfigService.instance.saveConfig(
+        AppRuntimeConfig(
+          minSupportedVersion: _minVersionCtrl.text.trim().isEmpty
+              ? '1.0.0+1'
+              : _minVersionCtrl.text.trim(),
+          requiredTermsVersion: _termsVersionCtrl.text.trim().isEmpty
+              ? '1.2'
+              : _termsVersionCtrl.text.trim(),
+          maintenanceMode: _maintenanceMode,
+          maintenanceMessage: _maintMsgCtrl.text.trim(),
+        ),
+      );
+      _snack('Saved remote appConfig/runtime to Firestore.');
+    } catch (e) {
+      _snack('Failed to save app config: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _savingConfig = false);
+    }
+  }
+
+  Widget _buildRemoteConfigCard() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _surface,
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'REMOTE APP CONFIG (appConfig/runtime)',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: _amber,
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Maintenance Mode',
+                      style: TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                    Text(
+                      'Locks non-admin sessions with a maintenance notice',
+                      style: TextStyle(color: _muted, fontSize: 10.5),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: _maintenanceMode,
+                activeThumbColor: _amber,
+                onChanged: (v) => setState(() => _maintenanceMode = v),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _minVersionCtrl,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Min Version',
+                    labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _amber),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _termsVersionCtrl,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Terms Version',
+                    labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _amber),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _maintMsgCtrl,
+            style: const TextStyle(color: Colors.white, fontSize: 12),
+            decoration: const InputDecoration(
+              isDense: true,
+              labelText: 'Maintenance Message',
+              labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+              enabledBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: _border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: _amber),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: _actionChip(
+              _savingConfig ? 'SAVING...' : 'SAVE CONFIG',
+              _green,
+              _savingConfig ? () {} : _saveRemoteConfig,
+            ),
+          ),
         ],
       ),
     );
@@ -1101,10 +1492,33 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           log.target.toLowerCase().contains(query) ||
           log.details.toLowerCase().contains(query);
     }).toList();
+    final filteredMod = snap.moderationLogs.where((log) {
+      if (query.isEmpty) return true;
+      return log.targetUid.toLowerCase().contains(query) ||
+          log.moderatorUid.toLowerCase().contains(query) ||
+          log.action.toLowerCase().contains(query) ||
+          log.reason.toLowerCase().contains(query);
+    }).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
       children: [
+        Wrap(
+          spacing: 8,
+          children: [
+            _actionChip(
+              'USER ACTIVITY (${snap.activityLogs.length})',
+              !_showModerationLogs ? _cyan : _border,
+              () => setState(() => _showModerationLogs = false),
+            ),
+            _actionChip(
+              'MODERATION AUDIT (${snap.moderationLogs.length})',
+              _showModerationLogs ? _amber : _border,
+              () => setState(() => _showModerationLogs = true),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         TextField(
           controller: _logSearchCtrl,
           onChanged: (_) => setState(() {}),
@@ -1125,7 +1539,88 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        if (filtered.isEmpty)
+        if (_showModerationLogs) ...[
+          if (filteredMod.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  'No moderation actions recorded yet.',
+                  style: TextStyle(color: _muted, fontSize: 12),
+                ),
+              ),
+            )
+          else
+            for (final log in filteredMod)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _surface,
+                  border: Border.all(color: _border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: log.action == 'ban' ||
+                                      log.action == 'delete_account'
+                                  ? _red
+                                  : log.action == 'suspend'
+                                  ? _amber
+                                  : _green,
+                            ),
+                          ),
+                          child: Text(
+                            log.action.toUpperCase(),
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: log.action == 'ban' ||
+                                      log.action == 'delete_account'
+                                  ? _red
+                                  : log.action == 'suspend'
+                                  ? _amber
+                                  : _green,
+                              fontSize: 8.5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Target: ${log.targetUid} | By: ${log.moderatorUid}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: _muted,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (log.reason.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        log.reason,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+        ] else if (filtered.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(
@@ -1248,7 +1743,10 @@ class _SummaryBarChartPainter extends CustomPainter {
     for (int i = 0; i < bars.length; i++) {
       final b = bars[i];
       final ratio = (b.value / maxVal).clamp(0.0, 1.0);
-      final barH = math.max(b.value > 0 ? 6.0 : 2.0, (size.height - 10) * ratio);
+      final barH = math.max(
+        b.value > 0 ? 6.0 : 2.0,
+        (size.height - 10) * ratio,
+      );
       final left = slotW * i + (slotW - barW) / 2;
       final top = size.height - barH;
       final rect = Rect.fromLTWH(left, top, barW, barH);
@@ -1282,13 +1780,39 @@ class _ModerateReasonDialog extends StatefulWidget {
 }
 
 class _ModerateReasonDialogState extends State<_ModerateReasonDialog> {
+  static const _presets = <(String, Duration)>[
+    ('1m', Duration(minutes: 1)),
+    ('5m', Duration(minutes: 5)),
+    ('30m', Duration(minutes: 30)),
+    ('1h', Duration(hours: 1)),
+    ('1d', Duration(days: 1)),
+    ('7d', Duration(days: 7)),
+    ('30d', Duration(days: 30)),
+  ];
+
   final TextEditingController _reasonCtrl = TextEditingController();
-  int _days = 7;
+  final TextEditingController _customAmountCtrl = TextEditingController();
+  Duration _selectedDuration = const Duration(minutes: 5);
+  String _selectedLabel = '5m';
+  String _customUnit = 'm'; // 'm' | 'h' | 'd'
 
   @override
   void dispose() {
     _reasonCtrl.dispose();
+    _customAmountCtrl.dispose();
     super.dispose();
+  }
+
+  ({Duration duration, String label}) _resolveDuration() {
+    final parsed = int.tryParse(_customAmountCtrl.text.trim());
+    if (parsed != null && parsed > 0) {
+      return switch (_customUnit) {
+        'm' => (duration: Duration(minutes: parsed), label: '${parsed}m'),
+        'h' => (duration: Duration(hours: parsed), label: '${parsed}h'),
+        _ => (duration: Duration(days: parsed), label: '${parsed}d'),
+      };
+    }
+    return (duration: _selectedDuration, label: _selectedLabel);
   }
 
   @override
@@ -1298,7 +1822,7 @@ class _ModerateReasonDialogState extends State<_ModerateReasonDialog> {
     final bool keyboardOpen = mq.viewInsets.bottom > 60;
     final double maxH =
         (mq.size.height - mq.viewInsets.bottom - (keyboardOpen ? 8.0 : 28.0))
-            .clamp(56.0, 360.0);
+            .clamp(56.0, 390.0);
     final accent = isBan ? const Color(0xFFEF4444) : const Color(0xFFF3A833);
 
     return Dialog(
@@ -1308,7 +1832,7 @@ class _ModerateReasonDialogState extends State<_ModerateReasonDialog> {
         vertical: keyboardOpen ? 4 : 14,
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 420, maxHeight: maxH),
+        constraints: BoxConstraints(maxWidth: 440, maxHeight: maxH),
         child: Container(
           decoration: BoxDecoration(
             color: const Color(0xFF10182B),
@@ -1334,20 +1858,77 @@ class _ModerateReasonDialogState extends State<_ModerateReasonDialog> {
                 SizedBox(height: keyboardOpen ? 6 : 10),
                 if (!isBan) ...[
                   const Text(
-                    'Duration (days)',
+                    'Real-time suspension duration',
                     style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
-                    children: [1, 3, 7, 14, 30].map((d) {
+                    children: _presets.map((preset) {
+                      final (label, duration) = preset;
+                      final selected =
+                          _customAmountCtrl.text.trim().isEmpty &&
+                          _selectedDuration == duration;
                       return ChoiceChip(
-                        label: Text('${d}d'),
-                        selected: _days == d,
-                        onSelected: (_) => setState(() => _days = d),
+                        label: Text(label),
+                        selected: selected,
+                        onSelected: (_) => setState(() {
+                          _customAmountCtrl.clear();
+                          _selectedDuration = duration;
+                          _selectedLabel = label;
+                        }),
                       );
                     }).toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 110,
+                        child: TextField(
+                          controller: _customAmountCtrl,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => setState(() {}),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            labelText: 'Custom',
+                            labelStyle: TextStyle(
+                              color: Color(0xFF94A3B8),
+                              fontSize: 10.5,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderSide: BorderSide(color: Color(0xFF2B3B56)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderSide: BorderSide(color: Color(0xFFF3A833)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          children: [
+                            ('m', 'MIN'),
+                            ('h', 'HR'),
+                            ('d', 'DAY'),
+                          ].map((unit) {
+                            return ChoiceChip(
+                              label: Text(unit.$2),
+                              selected: _customUnit == unit.$1,
+                              onSelected: (_) =>
+                                  setState(() => _customUnit = unit.$1),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
                   ),
                   SizedBox(height: keyboardOpen ? 6 : 10),
                 ],
@@ -1382,10 +1963,14 @@ class _ModerateReasonDialogState extends State<_ModerateReasonDialog> {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => Navigator.of(context).pop((
-                        reason: _reasonCtrl.text.trim(),
-                        days: _days,
-                      )),
+                      onPressed: () {
+                        final resolved = _resolveDuration();
+                        Navigator.of(context).pop((
+                          reason: _reasonCtrl.text.trim(),
+                          duration: resolved.duration,
+                          durationLabel: resolved.label,
+                        ));
+                      },
                       child: Text(
                         isBan ? 'CONFIRM BAN' : 'CONFIRM SUSPEND',
                         style: TextStyle(color: accent),

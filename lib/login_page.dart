@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:nettrace_development/services/app_config_service.dart';
 import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/services/game_updates_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
@@ -21,13 +25,36 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   String? _activeProvider;
   bool _acceptedTerms = false;
+  AppRuntimeConfig _runtimeConfig = AppConfigService.instance.config;
+
+  @override
+  void initState() {
+    super.initState();
+    AppConfigService.instance.addListener(_onConfigChanged);
+    if (Firebase.apps.isNotEmpty) {
+      unawaited(AppConfigService.instance.fetch());
+    }
+  }
+
+  @override
+  void dispose() {
+    AppConfigService.instance.removeListener(_onConfigChanged);
+    super.dispose();
+  }
+
+  void _onConfigChanged() {
+    if (!mounted) return;
+    setState(() => _runtimeConfig = AppConfigService.instance.config);
+  }
 
   Future<void> _handleSocialSignIn(
     String provider,
     Future<AuthResult> Function() signInFn,
   ) async {
     if (_activeProvider != null || !_acceptedTerms) return;
-    NetTraceAppState.instance.recordTermsAccepted();
+    NetTraceAppState.instance.recordTermsAccepted(
+      version: _runtimeConfig.requiredTermsVersion,
+    );
     setState(() => _activeProvider = provider);
     late final AuthResult result;
     try {
@@ -84,31 +111,68 @@ class _LoginPageState extends State<LoginPage> {
             child: Stack(
               children: [
                 // Top-left version chip
-                const Positioned(
+                Positioned(
                   left: 14,
                   top: 10,
-                  child: CustomPaint(
-                    painter: PixelChamferPainter(
-                      fillColor: Color(0xDD141C2E),
-                      borderColor: NetTraceColors.slate,
-                      notchSize: 2,
-                      borderWidth: 1.5,
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      child: Text(
-                        'Version ${AppReleaseInfo.currentVersion}',
-                        style: TextStyle(
-                          fontFamily: 'Silkscreen',
-                          color: NetTraceColors.body,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const CustomPaint(
+                        painter: PixelChamferPainter(
+                          fillColor: Color(0xDD141C2E),
+                          borderColor: NetTraceColors.slate,
+                          notchSize: 2,
+                          borderWidth: 1.5,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          child: Text(
+                            'Version ${AppReleaseInfo.currentVersion}',
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: NetTraceColors.body,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      if (_runtimeConfig.maintenanceMode ||
+                          _runtimeConfig.isUpdateRequired()) ...[
+                        const SizedBox(height: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 320),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xEE2B160B),
+                              border: Border.all(
+                                color: NetTraceColors.gold,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              _runtimeConfig.maintenanceMode
+                                  ? (_runtimeConfig.maintenanceMessage.isNotEmpty
+                                        ? _runtimeConfig.maintenanceMessage
+                                        : 'Server maintenance is active. Offline play is paused.')
+                                  : 'Update required: minimum version is ${_runtimeConfig.minSupportedVersion}.',
+                              style: const TextStyle(
+                                color: Color(0xFFFDE68A),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
 
@@ -219,14 +283,20 @@ class _LoginPageState extends State<LoginPage> {
                                 badgeFillColor: NetTraceColors.gold,
                                 badgeTextColor: const Color(0xFF090E1A),
                                 width: compact ? 220 : 184,
-                                onTap: (!_acceptedTerms || _activeProvider != null)
+                                onTap: (!_acceptedTerms ||
+                                        _activeProvider != null ||
+                                        _runtimeConfig.maintenanceMode ||
+                                        _runtimeConfig.isUpdateRequired())
                                     ? null
                                     : () async {
                                         setState(
                                           () => _activeProvider = 'offline',
                                         );
                                         NetTraceAppState.instance
-                                            .recordTermsAccepted();
+                                            .recordTermsAccepted(
+                                              version: _runtimeConfig
+                                                  .requiredTermsVersion,
+                                            );
                                         NetTraceAppState.instance
                                             .signInAsGuest();
                                         await PlayerDatabaseService.instance

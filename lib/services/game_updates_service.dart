@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
 
 class AppReleaseInfo {
-  static const String currentVersion = '1.2.0+8';
-  static const String displayVersion = 'v1.2.0+8';
+  static const String currentVersion = '1.3.0+9';
+  static const String displayVersion = 'v1.3.0+9';
 }
 
 class GameUpdateEntry {
@@ -49,7 +49,7 @@ class GameUpdateEntry {
       id: (json['id'] as String?)?.trim().isNotEmpty == true
           ? (json['id'] as String).trim()
           : docId,
-      version: (json['version'] as String? ?? 'v1.2.0').trim(),
+      version: (json['version'] as String? ?? 'v1.3.0').trim(),
       title: (json['title'] as String? ?? 'Game Update').trim(),
       summary: (json['summary'] as String? ?? '').trim(),
       kind: (json['kind'] as String? ?? 'release').trim(),
@@ -102,6 +102,15 @@ class GameUpdatesService extends ChangeNotifier {
 
   /// Release history derived from the repository git commit graph.
   static const List<GameUpdateEntry> bundledGitReleaseUpdates = [
+    GameUpdateEntry(
+      id: 'rel_1_3_0_9',
+      version: 'v1.3.0+9',
+      title: 'Full-Screen Leaderboard, Profile Redesign, Presets & Classroom Upgrades',
+      summary:
+          'Added full-screen Campus Leaderboard with player search and Global/Chapters/Badges & Labs rankings, redesigned Player Profile, cloud Sandbox topology presets, Classroom deadlines, grading, Cisco lab proof & announcements, dynamic CCNA Study Notes, subcollection cloud saves, server-protected moderation logs, and remote app config.',
+      kind: 'release',
+      publishedAtMs: 1796738000000,
+    ),
     GameUpdateEntry(
       id: 'rel_1_2_0_8',
       version: 'v1.2.0+8',

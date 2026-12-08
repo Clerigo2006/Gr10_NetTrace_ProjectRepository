@@ -24,6 +24,7 @@ class _ClassroomStore implements ClassroomRepository {
   final Map<String, TaskAttempt> attempts = {};
   final Map<String, List<int>> answerKeys = {};
   final List<ClassroomMember> studentMembers = [];
+  final List<ClassroomAnnouncement> postedAnnouncements = [];
   Object? failure;
 
   @override
@@ -137,15 +138,44 @@ class _ClassroomStore implements ClassroomRepository {
   }
 
   @override
-  Future<void> submitTask(String code, String taskId, List<int> answers) async {
+  Future<void> submitTask(
+    String code,
+    String taskId,
+    List<int> answers, {
+    Map<String, dynamic>? topologySnapshot,
+  }) async {
     final existing = attempts[taskId] ?? playerAttempt!;
     final submitted = TaskAttempt(
       existing.playerId,
       existing.nickname,
       List.of(answers),
+      topologySnapshot: topologySnapshot,
     );
     attempts[taskId] = submitted;
     if (taskId == _ClassroomStore.taskId) playerAttempt = submitted;
+  }
+
+  @override
+  Future<void> gradeAttempt(
+    String code,
+    String taskId,
+    String studentUid, {
+    required int score,
+    String? feedback,
+  }) async {
+    final existing = attempts[taskId] ?? playerAttempt;
+    if (existing == null || existing.playerId != studentUid) return;
+    final graded = TaskAttempt(
+      existing.playerId,
+      existing.nickname,
+      existing.answers,
+      instructorScore: score,
+      instructorFeedback: feedback,
+      gradedAtMs: DateTime.now().millisecondsSinceEpoch,
+      topologySnapshot: existing.topologySnapshot,
+    );
+    attempts[taskId] = graded;
+    if (taskId == _ClassroomStore.taskId) playerAttempt = graded;
   }
 
   @override
@@ -157,6 +187,33 @@ class _ClassroomStore implements ClassroomRepository {
   @override
   Future<List<AuditLogEntry>> auditLogs(String code) async =>
       ActivityLogService.instance.auditLogs;
+
+  @override
+  Future<List<ClassroomAnnouncement>> announcements(String code) async =>
+      List.of(postedAnnouncements);
+
+  @override
+  Future<void> postAnnouncement(
+    String code, {
+    required String title,
+    required String message,
+  }) async {
+    postedAnnouncements.insert(
+      0,
+      ClassroomAnnouncement(
+        id: 'ann_${postedAnnouncements.length + 1}',
+        title: title,
+        message: message,
+        authorUid: 'instructor',
+        createdAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  @override
+  Future<void> deleteAnnouncement(String code, String announcementId) async {
+    postedAnnouncements.removeWhere((a) => a.id == announcementId);
+  }
 }
 
 void main() {
@@ -833,5 +890,122 @@ void main() {
       find.text('A task with this title already exists in this classroom.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Classroom supports deadlines, lab proof, and instructor grading', (
+    tester,
+  ) async {
+    NetTraceAppState.instance.setSandboxTopologyJson({
+      'devices': [
+        {'id': 'r1', 'type': 'router'},
+        {'id': 's1', 'type': 'switch'},
+      ],
+      'links': [
+        {'id': 'l1', 'a': 'r1', 'b': 's1'},
+      ],
+    });
+    addTearDown(() => NetTraceAppState.instance.setSandboxTopologyJson(null));
+
+    final pastDueTask = ClassroomTask(
+      'task-expired',
+      'Expired Lab',
+      'No late submissions.',
+      const [
+        TaskQuestion('Subnet mask for /24?', ['255.255.255.0', '/16', '/8', '/32']),
+      ],
+      dueAtMs: DateTime.now().subtract(const Duration(minutes: 5)).millisecondsSinceEpoch,
+    );
+    expect(pastDueTask.isPastDue, isTrue);
+    expect(pastDueTask.canAcceptSubmissions, isFalse);
+
+    final store = _ClassroomStore()
+      ..room = const Classroom(_ClassroomStore.code, 'BSIT 1A')
+      ..joined = true
+      ..publication = const ClassroomTask(
+        _ClassroomStore.taskId,
+        'Cisco Lab Proof',
+        'Wire R1 to S1.',
+        [
+          TaskQuestion('Which command saves NVRAM?', [
+            'copy run start',
+            'reload',
+            'erase startup',
+            'no shut',
+          ]),
+        ],
+        kind: ClassroomTaskKind.ciscoLab,
+      )
+      ..answerKey = [0];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showCampusBulletin(context, repository: store),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cisco Lab Proof'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Accept task'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Attach Sandbox topology proof (2 devices, 1 links)'), findsOneWidget);
+
+    await tester.tap(find.text('copy run start'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Submit answers'));
+    await tester.pumpAndSettle();
+
+    expect(store.playerAttempt?.topologySnapshot, isNotNull);
+    expect((store.playerAttempt!.topologySnapshot!['devices'] as List).length, 2);
+
+    await store.gradeAttempt(
+      _ClassroomStore.code,
+      _ClassroomStore.taskId,
+      'student123',
+      score: 1,
+      feedback: 'Clean VLAN wiring!',
+    );
+    expect(store.playerAttempt?.isGraded, isTrue);
+    expect(store.playerAttempt?.instructorScore, 1);
+    expect(store.playerAttempt?.instructorFeedback, 'Clean VLAN wiring!');
+  });
+
+  testWidgets('Classroom shows instructor announcements to students', (
+    tester,
+  ) async {
+    final store = _ClassroomStore()
+      ..room = const Classroom(_ClassroomStore.code, 'BSIT 1A')
+      ..joined = true;
+    await store.postAnnouncement(
+      _ClassroomStore.code,
+      title: 'Lab Quiz Friday',
+      message: 'Review VLAN trunking before 2 PM.',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showCampusBulletin(context, repository: store),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lab Quiz Friday'), findsOneWidget);
+    expect(find.text('Review VLAN trunking before 2 PM.'), findsOneWidget);
   });
 }
