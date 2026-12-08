@@ -20,6 +20,7 @@ import 'package:nettrace_development/state/app_providers.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/account_restriction_overlay.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/leaderboard_screen.dart';
 import 'package:nettrace_development/widget/nettrace_theme.dart';
 
 Future<void> main() async {
@@ -151,6 +152,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/sandbox': (context) => const SandboxScreen(),
         '/instructor': (context) => const InstructorScreen(),
         '/admin': (context) => const AdminDashboardScreen(),
+        '/leaderboard': (context) => const LeaderboardScreen(),
       },
       onGenerateRoute: (settings) {
         if (settings.name == '/campaign') {

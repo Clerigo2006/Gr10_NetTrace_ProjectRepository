@@ -12,6 +12,7 @@ import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
 import 'package:nettrace_development/sandbox/sandbox_screen.dart';
 import 'package:nettrace_development/state/app_state.dart';
+import 'package:nettrace_development/widget/leaderboard_screen.dart';
 import 'package:nettrace_development/widget/top_bar_modals.dart';
 
 void main() {
@@ -153,6 +154,10 @@ void main() {
 
     testWidgets('ProfileModal has no overflow at $size', (tester) async {
       await pumpModalAndCheck(tester, size, showProfileModal);
+    });
+
+    testWidgets('LeaderboardScreen has no overflow at $size', (tester) async {
+      await pumpAndCheck(tester, size, const LeaderboardScreen());
     });
 
     testWidgets('SettingsModal has no overflow at $size', (tester) async {

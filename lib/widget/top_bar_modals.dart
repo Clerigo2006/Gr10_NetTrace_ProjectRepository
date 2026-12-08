@@ -6,13 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/services/game_updates_service.dart';
-import 'package:nettrace_development/services/leaderboard_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/security_report_service.dart';
 import 'package:nettrace_development/services/study_notes_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/input_field.dart';
+import 'package:nettrace_development/widget/leaderboard_screen.dart';
 import 'package:nettrace_development/widget/nettrace_theme.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
@@ -28,10 +28,10 @@ Future<void> showNoteModal(BuildContext context) {
 }
 
 Future<void> showLeaderboardModal(BuildContext context) {
-  return showGameDialog<void>(
-    context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.72),
-    builder: (_) => const _LeaderboardDialog(),
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => const LeaderboardScreen(),
+    ),
   );
 }
 
@@ -1097,139 +1097,297 @@ class _ProfileDialogState extends State<_ProfileDialog> {
   @override
   Widget build(BuildContext context) {
     final state = NetTraceAppState.instance;
+    final chapters = state.highestCompletedChapters.clamp(0, 12);
+    int maxBadges = 0;
+    int maxLabs = 0;
+    for (final slot in state.saveSlots.values) {
+      if (slot.earnedBadges.length > maxBadges) {
+        maxBadges = slot.earnedBadges.length;
+      }
+      if (slot.completedFieldLabs.length > maxLabs) {
+        maxLabs = slot.completedFieldLabs.length;
+      }
+    }
+    final rankTitle = chapters >= 9
+        ? 'NET ARCHITECT'
+        : chapters >= 6
+        ? 'CCNA TECH'
+        : chapters >= 3
+        ? 'JR ADMIN'
+        : 'TRAINEE';
+    final cleanNick = state.nickname.trim().isEmpty
+        ? 'PLAYER'
+        : state.nickname.trim().toUpperCase();
+    final initials = cleanNick.length >= 2
+        ? cleanNick.substring(0, 2)
+        : cleanNick;
 
     return _PixelModalShell(
       title: 'PLAYER PROFILE',
-      maxWidth: 480,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _StatBox(
-                    label: 'RANK',
-                    value: state.highestCompletedChapters >= 6
-                        ? 'CCNA TECH'
-                        : (state.highestCompletedChapters >= 3
-                              ? 'JR ADMIN'
-                              : 'TRAINEE'),
+      maxWidth: 520,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Identity Summary Card
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: NetTraceColors.navyRaised,
+                      borderRadius: const BorderRadius.all(Radius.circular(10)),
+                      border: Border.all(color: NetTraceColors.rule, width: 1.5),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: NetTraceColors.amberFill,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(8),
+                            ),
+                            border: Border.all(
+                              color: NetTraceColors.gold,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Text(
+                            initials,
+                            style: NetTraceText.label(
+                              size: 13,
+                              color: NetTraceColors.gold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                cleanNick,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: NetTraceText.label(
+                                  size: 12.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                state.fullName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: NetTraceColors.body,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: state.isGuest
+                                ? NetTraceColors.amberFill
+                                : NetTraceColors.successFill,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(6),
+                            ),
+                            border: Border.all(
+                              color: state.isGuest
+                                  ? NetTraceColors.gold
+                                  : NetTraceColors.success,
+                            ),
+                          ),
+                          child: Text(
+                            state.isGuest ? 'OFFLINE' : 'CLOUD SYNC',
+                            style: NetTraceText.label(
+                              size: 8.5,
+                              color: state.isGuest
+                                  ? NetTraceColors.gold
+                                  : NetTraceColors.success,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _StatBox(
-                    label: 'CHAPTERS',
-                    value: '${state.highestCompletedChapters} / 6',
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatBox(
+                          label: 'RANK',
+                          value: rankTitle,
+                          accent: NetTraceColors.gold,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _StatBox(
+                          label: 'CHAPTERS',
+                          value: '$chapters / 12',
+                          accent: NetTraceColors.cyan,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _StatBox(
+                          label: 'BADGES · LABS',
+                          value: '$maxBadges · $maxLabs',
+                          accent: NetTraceColors.success,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _StatBox(
-                    label: 'SESSION',
-                    value: state.isGuest ? 'OFFLINE' : 'SIGNED IN',
+                  const SizedBox(height: 10),
+                  // Identity Form Section
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: NetTraceColors.panelDeep,
+                      borderRadius: const BorderRadius.all(Radius.circular(10)),
+                      border: Border.all(
+                        color: NetTraceColors.divider,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'ACCOUNT DETAILS',
+                          style: NetTraceText.label(
+                            size: 9,
+                            color: NetTraceColors.cyan,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'FULL NAME',
+                          style: NetTraceText.label(
+                            size: 9,
+                            color: NetTraceColors.body,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        NetTraceInputField(
+                          controller: _fullNameController,
+                          hintText: 'First M. Last Name',
+                          height: 38,
+                          errorText: _fullNameError,
+                          onChanged: (_) {
+                            if (_fullNameError != null) {
+                              setState(() => _fullNameError = null);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'NICKNAME',
+                          style: NetTraceText.label(
+                            size: 9,
+                            color: NetTraceColors.body,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        NetTraceInputField(
+                          controller: _nicknameController,
+                          hintText: '3 to 16 characters',
+                          height: 38,
+                          errorText: _nicknameError,
+                          onChanged: (_) {
+                            if (_nicknameError != null) {
+                              setState(() => _nicknameError = null);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              'FULL NAME',
-              style: TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 5),
-            NetTraceInputField(
-              controller: _fullNameController,
-              hintText: 'First M. Last Name',
-              height: 40,
-              errorText: _fullNameError,
-              onChanged: (_) {
-                if (_fullNameError != null) {
-                  setState(() => _fullNameError = null);
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'NICKNAME',
-              style: TextStyle(
-                fontFamily: 'Silkscreen',
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 5),
-            NetTraceInputField(
-              controller: _nicknameController,
-              hintText: '3 to 16 characters',
-              height: 40,
-              errorText: _nicknameError,
-              onChanged: (_) {
-                if (_nicknameError != null) {
-                  setState(() => _nicknameError = null);
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-            if (AuthService.instance.canLinkGitHub) ...[
-              if (!AuthService.instance.hasLinkedGitHub)
-                CyberButton(
-                  label: _linkingGitHub ? 'CONNECTING...' : 'LINK GITHUB',
-                  onTap: _linkingGitHub ? null : _linkGitHub,
-                ),
-              if (_gitHubStatus != null || AuthService.instance.hasLinkedGitHub)
-                Text(
-                  _gitHubStatus ?? 'GitHub is linked to your NetTrace account.',
-                ),
-              const SizedBox(height: 12),
-            ],
-            CyberButton(
-              label: 'SECURITY & PRIVACY',
-              onTap: _signingOut ? null : _openSecurityPrivacy,
-            ),
-            if (_signOutError != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _signOutError!,
-                style: const TextStyle(color: Color(0xFFF87171)),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: CyberButton(
-                    label: 'SIGN OUT',
+                  const SizedBox(height: 10),
+                  if (AuthService.instance.canLinkGitHub) ...[
+                    if (!AuthService.instance.hasLinkedGitHub)
+                      CyberButton(
+                        label: _linkingGitHub ? 'CONNECTING...' : 'LINK GITHUB',
+                        onTap: _linkingGitHub ? null : _linkGitHub,
+                      ),
+                    if (_gitHubStatus != null ||
+                        AuthService.instance.hasLinkedGitHub)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          _gitHubStatus ??
+                              'GitHub is linked to your NetTrace account.',
+                          style: const TextStyle(
+                            color: NetTraceColors.success,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                  ],
+                  CyberButton(
+                    label: 'SECURITY & PRIVACY',
                     width: double.infinity,
-                    height: 38,
-                    variant: PixelButtonVariant.secondary,
-                    showChevron: false,
-                    onTap: _linkingGitHub || _signingOut ? null : _signOut,
+                    height: 36,
+                    onTap: _signingOut ? null : _openSecurityPrivacy,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: CyberButton(
-                    label: 'SAVE PROFILE',
-                    width: double.infinity,
-                    height: 38,
-                    variant: PixelButtonVariant.primary,
-                    showChevron: false,
-                    onTap: _saveProfile,
-                  ),
-                ),
-              ],
+                  if (_signOutError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _signOutError!,
+                      style: const TextStyle(
+                        color: NetTraceColors.danger,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: CyberButton(
+                  label: 'SIGN OUT',
+                  width: double.infinity,
+                  height: 38,
+                  variant: PixelButtonVariant.secondary,
+                  showChevron: false,
+                  onTap: _linkingGitHub || _signingOut ? null : _signOut,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CyberButton(
+                  label: 'SAVE PROFILE',
+                  width: double.infinity,
+                  height: 38,
+                  variant: PixelButtonVariant.primary,
+                  showChevron: false,
+                  onTap: _saveProfile,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1512,19 +1670,24 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
 }
 
 class _StatBox extends StatelessWidget {
-  const _StatBox({required this.label, required this.value});
+  const _StatBox({
+    required this.label,
+    required this.value,
+    this.accent = NetTraceColors.cyan,
+  });
 
   final String label;
   final String value;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.all(Radius.circular(9)),
-        color: const Color(0xFF141C2E),
-        border: Border.all(color: const Color(0xFF2B3550), width: 1.5),
+        borderRadius: const BorderRadius.all(Radius.circular(9)),
+        color: NetTraceColors.navy,
+        border: Border.all(color: NetTraceColors.rule, width: 1.5),
       ),
       child: Column(
         children: [
@@ -1535,8 +1698,8 @@ class _StatBox extends StatelessWidget {
               maxLines: 1,
               style: const TextStyle(
                 fontFamily: 'Silkscreen',
-                color: Color(0xFF94A3B8),
-                fontSize: 9,
+                color: NetTraceColors.muted,
+                fontSize: 8.5,
               ),
             ),
           ),
@@ -1546,10 +1709,10 @@ class _StatBox extends StatelessWidget {
             child: Text(
               value,
               maxLines: 1,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Silkscreen',
-                color: NetTraceColors.cyan,
-                fontSize: 11,
+                color: accent,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -3066,159 +3229,6 @@ class _TermsAndConditionsDialog extends StatelessWidget {
               variant: PixelButtonVariant.primary,
               showChevron: false,
               onTap: () => Navigator.of(context).pop(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LeaderboardDialog extends StatefulWidget {
-  const _LeaderboardDialog();
-
-  @override
-  State<_LeaderboardDialog> createState() => _LeaderboardDialogState();
-}
-
-class _LeaderboardDialogState extends State<_LeaderboardDialog> {
-  late Future<List<LeaderboardEntry>> _entries = LeaderboardService.instance
-      .fetchTop();
-
-  void _reload() {
-    setState(() {
-      _entries = LeaderboardService.instance.fetchTop();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _PixelModalShell(
-      title: 'CAMPUS LEADERBOARD',
-      maxWidth: 560,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Ranked by chapters cleared, earned badges, and completed field labs.',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
-                ),
-              ),
-              TextButton(
-                onPressed: _reload,
-                child: const Text(
-                  'REFRESH',
-                  style: TextStyle(
-                    fontFamily: 'Silkscreen',
-                    color: NetTraceColors.cyan,
-                    fontSize: 9.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: FutureBuilder<List<LeaderboardEntry>>(
-              future: _entries,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Text(
-                      'Could not load leaderboard: ${snapshot.error}',
-                      style: const TextStyle(color: Color(0xFFFCA5A5)),
-                    ),
-                  );
-                }
-                final items = snapshot.data ?? const [];
-                if (items.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'No ranked players synced yet. Sign in and save progress to appear here.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
-                    ),
-                  );
-                }
-                return ListView.separated(
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 6),
-                  itemBuilder: (context, index) {
-                    final e = items[index];
-                    final rankColor = switch (index) {
-                      0 => const Color(0xFFF3A833),
-                      1 => const Color(0xFF38E8FF),
-                      2 => const Color(0xFF22C55E),
-                      _ => const Color(0xFF94A3B8),
-                    };
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF101722),
-                        border: Border.all(color: const Color(0xFF2B3550)),
-                      ),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 34,
-                            child: Text(
-                              '#${index + 1}',
-                              style: TextStyle(
-                                fontFamily: 'Silkscreen',
-                                color: rankColor,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  e.nickname,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  'Ch ${e.highestChapter}/12 · ${e.badgeCount} badges · ${e.fieldLabsCompleted} labs',
-                                  style: const TextStyle(
-                                    color: Color(0xFF94A3B8),
-                                    fontSize: 10.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            '${e.score} PTS',
-                            style: TextStyle(
-                              fontFamily: 'Silkscreen',
-                              color: rankColor,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
             ),
           ),
         ],

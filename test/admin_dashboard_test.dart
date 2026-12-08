@@ -170,6 +170,11 @@ void main() {
     await GameUpdatesService.instance.loadAndMergeNotifications();
     expect(
       ActivityLogService.instance.notifications
+          .any((n) => n.title.contains('v1.3.0+9')),
+      isTrue,
+    );
+    expect(
+      ActivityLogService.instance.notifications
           .any((n) => n.title.contains('v1.2.0+8')),
       isTrue,
     );

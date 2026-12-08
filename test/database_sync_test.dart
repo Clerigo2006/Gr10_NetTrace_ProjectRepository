@@ -551,6 +551,18 @@ void main() {
       expect(find.text('CAMPUS LEADERBOARD'), findsOneWidget);
       expect(find.text('ALPHA'), findsOneWidget);
       expect(find.text('980 PTS'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Search player...'),
+        'NO_SUCH_PLAYER',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('ALPHA'), findsNothing);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Search player...'),
+        '',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('ALPHA'), findsOneWidget);
       Navigator.of(tester.element(find.text('CAMPUS LEADERBOARD'))).pop();
       await tester.pumpAndSettle();
 
