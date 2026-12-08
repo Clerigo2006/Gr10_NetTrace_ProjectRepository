@@ -296,12 +296,22 @@ class _TaskNotice extends StatelessWidget {
       ClassroomTaskKind.ciscoLab => 'CISCO LAB',
     };
     final statusLabel = instructor
-        ? ''
+        ? (!task.isOpen
+              ? 'Closed'
+              : task.isPastDue
+              ? 'Past due'
+              : '')
+        : submitted
+        ? (attempt!.isGraded
+              ? 'Graded ${attempt!.instructorScore}/${task.questions.length}'
+              : 'Submitted')
+        : !task.isOpen
+        ? 'Closed'
+        : task.isPastDue
+        ? 'Past due'
         : attempt == null
         ? 'Available'
-        : attempt!.answers == null
-        ? 'Accepted'
-        : 'Submitted';
+        : 'Accepted';
     return GamePressFeedback(
       child: Semantics(
         button: true,

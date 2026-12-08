@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nettrace_development/admin/admin_dashboard_screen.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/admin_service.dart';
+import 'package:nettrace_development/services/app_config_service.dart';
 import 'package:nettrace_development/services/game_updates_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
@@ -384,6 +385,117 @@ void main() {
     expect(errors, isEmpty);
     expect(find.text('SUSPEND JUAN'), findsOneWidget);
   });
+
+  test('Expired suspension auto-unsuspends in AdminService and on player sign-in', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _InMemoryAdminStore();
+    // Set MARIA's suspension expiry in the past.
+    store.players[1] = AdminPlayerRecord(
+      uid: 'p2',
+      fullName: 'Maria Santos',
+      nickname: 'MARIA',
+      email: 'maria@oroquieta.edu.ph',
+      provider: 'google',
+      accountStatus: 'suspended',
+      statusReason: 'Short timeout',
+      suspendedUntilMs:
+          DateTime.now().subtract(const Duration(seconds: 5)).millisecondsSinceEpoch,
+      chapterIndex: 8,
+      saveSlotCount: 1,
+      updatedAtMs: 1796653000000,
+    );
+    AdminService.instance
+      ..resetForTesting()
+      ..configureForTesting(
+        store: store,
+        uidReader: () => 'admin-1',
+        emailReader: () => 'admin@oroquieta.edu.ph',
+      );
+    addTearDown(AdminService.instance.resetForTesting);
+
+    // 1. Admin fetchDashboard auto-unsuspends expired player in store & snapshot.
+    final snap = await AdminService.instance.fetchDashboard();
+    final maria = snap.players.firstWhere((p) => p.uid == 'p2');
+    expect(maria.isActive, isTrue);
+    expect(maria.accountStatus, 'active');
+    expect(store.players.firstWhere((p) => p.uid == 'p2').accountStatus, 'active');
+
+    // 2. PlayerDatabaseService lets expired suspended user sign back in and clears status.
+    final streamCtrl = StreamController<Map<String, dynamic>?>.broadcast();
+    addTearDown(streamCtrl.close);
+    final cloudStore = _StreamCloudUserStore(streamCtrl.stream)
+      ..doc = {
+        'nickname': 'MARIA',
+        'fullName': 'Maria Santos',
+        'isGuest': false,
+        'accountStatus': 'suspended',
+        'statusReason': 'Short timeout',
+        'suspendedUntilMs':
+            DateTime.now().subtract(const Duration(seconds: 5)).millisecondsSinceEpoch,
+      };
+    final db = PlayerDatabaseService.instance;
+    db.resetForTesting();
+    db.configureForTesting(cloudStore: cloudStore);
+    addTearDown(db.resetForTesting);
+
+    final restored = await db.loadForSignedInUser(
+      uid: 'p2',
+      provider: 'google',
+    );
+    expect(restored, isTrue);
+    expect(NetTraceAppState.instance.isAccountRestricted, isFalse);
+    expect(cloudStore.doc?['accountStatus'], 'active');
+    expect(cloudStore.doc?['suspendedUntilMs'], isNull);
+  });
+
+  test('AppConfigService stores runtime config and detects outdated versions', () async {
+    final configStore = _InMemoryAppConfigStore();
+    final service = AppConfigService.instance;
+    service.resetForTesting();
+    service.configureForTesting(store: configStore);
+    addTearDown(service.resetForTesting);
+
+    await service.saveConfig(
+      const AppRuntimeConfig(
+        minSupportedVersion: '1.3.0+1',
+        maintenanceMode: true,
+        maintenanceMessage: 'Database upgrade in progress.',
+        requiredTermsVersion: '1.3',
+      ),
+      updatedBy: 'admin-1',
+    );
+
+    final loaded = await service.fetch();
+    expect(loaded.maintenanceMode, isTrue);
+    expect(loaded.requiredTermsVersion, '1.3');
+    expect(loaded.isUpdateRequired('1.2.0+8'), isTrue);
+    expect(loaded.isUpdateRequired('1.3.0+1'), isFalse);
+
+    final log = AdminModerationLogRecord.fromDoc('m1', {
+      'action': 'suspend',
+      'targetUid': 'p2',
+      'moderatorUid': 'admin-1',
+      'reason': 'Spam',
+      'timestampMs': 1796654500000,
+    });
+    expect(log.action, 'suspend');
+    expect(log.targetUid, 'p2');
+  });
+}
+
+class _InMemoryAppConfigStore implements AppConfigStore {
+  AppRuntimeConfig? stored;
+
+  @override
+  Future<AppRuntimeConfig?> readRuntimeConfig() async => stored;
+
+  @override
+  Future<void> writeRuntimeConfig(AppRuntimeConfig config) async {
+    stored = config;
+  }
+
+  @override
+  Stream<AppRuntimeConfig?> watchRuntimeConfig() => const Stream.empty();
 }
 
 class _StreamCloudUserStore implements CloudUserStore {

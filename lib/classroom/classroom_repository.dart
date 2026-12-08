@@ -61,6 +61,8 @@ class ClassroomTask {
     this.questions, {
     this.kind = ClassroomTaskKind.quiz,
     this.targetNpcId,
+    this.dueAtMs,
+    this.isOpen = true,
   });
 
   final String id;
@@ -69,6 +71,12 @@ class ClassroomTask {
   final List<TaskQuestion> questions;
   final ClassroomTaskKind kind;
   final String? targetNpcId;
+  final int? dueAtMs;
+  final bool isOpen;
+
+  bool get isPastDue =>
+      dueAtMs != null && DateTime.now().millisecondsSinceEpoch > dueAtMs!;
+  bool get canAcceptSubmissions => isOpen && !isPastDue;
 
   factory ClassroomTask.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data()!;
@@ -85,28 +93,59 @@ class ClassroomTask {
           .toList(growable: false),
       kind: ClassroomTaskKind.fromValue(data['kind']),
       targetNpcId: data['targetNpcId'] as String?,
+      dueAtMs: (data['dueAtMs'] as num?)?.toInt(),
+      isOpen: data['isOpen'] as bool? ?? true,
     );
   }
 }
 
 class TaskAttempt {
-  const TaskAttempt(this.playerId, this.nickname, this.answers);
+  const TaskAttempt(
+    this.playerId,
+    this.nickname,
+    this.answers, {
+    this.instructorScore,
+    this.instructorFeedback,
+    this.gradedAtMs,
+    this.topologySnapshot,
+  });
 
   final String playerId;
   final String nickname;
   final List<int>? answers;
+  final int? instructorScore;
+  final String? instructorFeedback;
+  final int? gradedAtMs;
+  final Map<String, dynamic>? topologySnapshot;
+
+  bool get isGraded => instructorScore != null;
 
   factory TaskAttempt.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data()!;
     final answers = data['answers'] as List?;
+    final rawGraded = data['gradedAt'];
+    int? gradedMs;
+    if (rawGraded is Timestamp) {
+      gradedMs = rawGraded.millisecondsSinceEpoch;
+    } else if (rawGraded is num) {
+      gradedMs = rawGraded.toInt();
+    }
+    final rawTopology = data['topologySnapshot'];
     return TaskAttempt(
       doc.id,
       data['nickname'] as String,
       answers == null ? null : List<int>.from(answers),
+      instructorScore: (data['instructorScore'] as num?)?.toInt(),
+      instructorFeedback: (data['instructorFeedback'] as String?)?.trim(),
+      gradedAtMs: gradedMs,
+      topologySnapshot: rawTopology is Map
+          ? Map<String, dynamic>.from(rawTopology)
+          : null,
     );
   }
 
   int? scoreAgainst(List<int> answerKey) {
+    if (instructorScore != null) return instructorScore;
     final submitted = answers;
     if (submitted == null || submitted.length != answerKey.length) return null;
     var correct = 0;
@@ -147,7 +186,19 @@ abstract class ClassroomRepository {
   Future<void> deleteTask(String code, String taskId);
   Future<TaskAttempt?> attempt(String code, String taskId);
   Future<void> acceptTask(String code, String taskId);
-  Future<void> submitTask(String code, String taskId, List<int> answers);
+  Future<void> submitTask(
+    String code,
+    String taskId,
+    List<int> answers, {
+    Map<String, dynamic>? topologySnapshot,
+  });
+  Future<void> gradeAttempt(
+    String code,
+    String taskId,
+    String studentUid, {
+    required int score,
+    String? feedback,
+  });
   Future<TaskResults> results(String code, String taskId);
   Future<List<AuditLogEntry>> auditLogs(String code);
 }
@@ -319,6 +370,8 @@ class FirestoreClassroomRepository implements ClassroomRepository {
         'instructions': task.instructions,
         'kind': task.kind.name,
         if (task.targetNpcId != null) 'targetNpcId': task.targetNpcId,
+        'isOpen': task.isOpen,
+        if (task.dueAtMs != null) 'dueAtMs': task.dueAtMs,
         'questions': task.questions
             .map((question) => question.toJson())
             .toList(),
@@ -357,6 +410,8 @@ class FirestoreClassroomRepository implements ClassroomRepository {
         'instructions': task.instructions,
         'kind': task.kind.name,
         'targetNpcId': task.targetNpcId ?? FieldValue.delete(),
+        'isOpen': task.isOpen,
+        'dueAtMs': task.dueAtMs ?? FieldValue.delete(),
         'questions': task.questions
             .map((question) => question.toJson())
             .toList(),
@@ -417,7 +472,21 @@ class FirestoreClassroomRepository implements ClassroomRepository {
   }
 
   @override
-  Future<void> submitTask(String code, String taskId, List<int> answers) async {
+  Future<void> submitTask(
+    String code,
+    String taskId,
+    List<int> answers, {
+    Map<String, dynamic>? topologySnapshot,
+  }) async {
+    final taskDoc = await _task(code, taskId).get(_server);
+    if (!taskDoc.exists) throw StateError('Task not found.');
+    final task = ClassroomTask.fromDoc(taskDoc);
+    if (!task.isOpen) {
+      throw StateError('Submissions are closed for this task.');
+    }
+    if (task.isPastDue) {
+      throw StateError('The deadline for this task has passed.');
+    }
     final ref = _task(code, taskId).collection('attempts').doc(_uid);
     await _db.runTransaction((transaction) async {
       final existing = (await transaction.get(ref)).data();
@@ -427,9 +496,32 @@ class FirestoreClassroomRepository implements ClassroomRepository {
       if (existing.containsKey('submittedAt')) return;
       transaction.update(ref, {
         'answers': answers,
+        'topologySnapshot': ?topologySnapshot,
         'submittedAt': FieldValue.serverTimestamp(),
       });
     });
+  }
+
+  @override
+  Future<void> gradeAttempt(
+    String code,
+    String taskId,
+    String studentUid, {
+    required int score,
+    String? feedback,
+  }) async {
+    final ref = _task(code, taskId).collection('attempts').doc(studentUid);
+    final trimmed = feedback?.trim() ?? '';
+    await ref.update({
+      'instructorScore': score,
+      'instructorFeedback': trimmed.isEmpty ? FieldValue.delete() : trimmed,
+      'gradedAt': FieldValue.serverTimestamp(),
+    });
+    await _recordClassroomAudit(
+      code,
+      action: 'task_grade',
+      details: 'Graded student $studentUid on task $taskId (score: $score)',
+    );
   }
 
   @override

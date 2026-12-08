@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
@@ -19,6 +20,7 @@ import 'package:nettrace_development/flame/world_lighting_fx.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
+import 'package:nettrace_development/state/app_providers.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/top_bar_modals.dart';
@@ -1497,19 +1499,22 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
   @override
   Widget build(BuildContext context) {
     final nearAction = _controller.nearestContextAction;
-    final notesUnlocked = NetTraceAppState.instance.unlockedLessons.length;
+    final notesUnlocked = context.readAppState().unlockedLessons.length;
 
-    return PopScope<Object?>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop || _opening || _changingMap) return;
-        if (_playingBusArrival) {
-          _flameGame.skipBusArrivalSequence();
-        } else {
-          unawaited(_showPauseMenu());
-        }
-      },
-      child: _buildCampus(nearAction, notesUnlocked),
+    return ChangeNotifierProvider<OroquietaCampaignController>.value(
+      value: _controller,
+      child: PopScope<Object?>(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || _opening || _changingMap) return;
+          if (_playingBusArrival) {
+            _flameGame.skipBusArrivalSequence();
+          } else {
+            unawaited(_showPauseMenu());
+          }
+        },
+        child: _buildCampus(nearAction, notesUnlocked),
+      ),
     );
   }
 

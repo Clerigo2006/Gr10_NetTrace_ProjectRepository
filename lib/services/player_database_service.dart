@@ -66,24 +66,133 @@ int _snapshotTime(Map<String, dynamic>? data) =>
     (data?['updatedAtMs'] as num?)?.toInt() ?? 0;
 
 class FirestoreCloudUserStore implements CloudUserStore {
+  static const _moderationKeys = {
+    'accountStatus',
+    'statusReason',
+    'suspendedUntilMs',
+    'moderatedBy',
+    'moderatedAtMs',
+  };
+
   @override
   Future<Map<String, dynamic>?> readUserDoc(String uid) async {
     if (Firebase.apps.isEmpty) return null;
-    final snap = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .get();
-    return snap.data();
+    final db = FirebaseFirestore.instance;
+    final userRef = db.collection('users').doc(uid);
+
+    final userSnap = await userRef.get();
+    final baseData = userSnap.data() == null
+        ? null
+        : Map<String, dynamic>.from(userSnap.data()!);
+
+    // Read heavy save slots & sandbox topology from users/{uid}/saves subcollection.
+    Map<String, dynamic> subcollectionSlots = {};
+    Map<String, dynamic>? subcollectionSandbox;
+    try {
+      final savesSnap = await userRef.collection('saves').get();
+      for (final doc in savesSnap.docs) {
+        final docData = doc.data();
+        if (doc.id == 'sandbox') {
+          final topo = docData['topology'];
+          if (topo is Map) {
+            subcollectionSandbox = Map<String, dynamic>.from(topo);
+          }
+        } else {
+          subcollectionSlots[doc.id] = Map<String, dynamic>.from(docData);
+        }
+      }
+    } catch (error) {
+      debugPrint('Saves subcollection read failed for $uid: $error');
+    }
+
+    // Read server-protected moderation state from userModeration/{uid}.
+    Map<String, dynamic>? moderationData;
+    try {
+      final modSnap = await db.collection('userModeration').doc(uid).get();
+      if (modSnap.exists && modSnap.data() != null) {
+        moderationData = Map<String, dynamic>.from(modSnap.data()!);
+      }
+    } catch (error) {
+      debugPrint('Moderation doc read failed for $uid: $error');
+    }
+
+    if (baseData == null &&
+        subcollectionSlots.isEmpty &&
+        subcollectionSandbox == null &&
+        moderationData == null) {
+      return null;
+    }
+
+    final merged = <String, dynamic>{...?baseData};
+    if (subcollectionSlots.isNotEmpty) {
+      merged['saveSlots'] = _latestSlotRecords(
+        merged['saveSlots'],
+        subcollectionSlots,
+      );
+    }
+    if (subcollectionSandbox != null) {
+      merged['sandboxTopology'] = subcollectionSandbox;
+    }
+    if (moderationData != null) {
+      for (final key in _moderationKeys) {
+        if (moderationData.containsKey(key)) {
+          merged[key] = moderationData[key];
+        }
+      }
+    }
+    return merged;
   }
 
   @override
   Stream<Map<String, dynamic>?> watchUserDoc(String uid) {
     if (Firebase.apps.isEmpty) return const Stream.empty();
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .snapshots()
-        .map((snap) => snap.data());
+    final db = FirebaseFirestore.instance;
+    final controller = StreamController<Map<String, dynamic>?>();
+    Map<String, dynamic>? latestUser;
+    Map<String, dynamic>? latestMod;
+
+    void emitMerged() {
+      if (controller.isClosed) return;
+      if (latestUser == null && latestMod == null) {
+        controller.add(null);
+        return;
+      }
+      final combined = <String, dynamic>{...?latestUser};
+      if (latestMod != null) {
+        for (final key in _moderationKeys) {
+          if (latestMod!.containsKey(key)) {
+            combined[key] = latestMod![key];
+          }
+        }
+      }
+      controller.add(combined);
+    }
+
+    final userSub = db.collection('users').doc(uid).snapshots().listen(
+      (snap) {
+        latestUser = snap.data();
+        emitMerged();
+      },
+      onError: (Object err) {
+        debugPrint('users/$uid watch error: $err');
+      },
+    );
+
+    final modSub = db.collection('userModeration').doc(uid).snapshots().listen(
+      (snap) {
+        latestMod = snap.data();
+        emitMerged();
+      },
+      onError: (Object err) {
+        debugPrint('userModeration/$uid watch error: $err');
+      },
+    );
+
+    controller.onCancel = () async {
+      await userSub.cancel();
+      await modSub.cancel();
+    };
+    return controller.stream;
   }
 
   @override
@@ -92,16 +201,90 @@ class FirestoreCloudUserStore implements CloudUserStore {
     if (FirebaseAuth.instance.currentUser?.uid != uid) return;
     final firestore = FirebaseFirestore.instance;
     final ref = firestore.collection('users').doc(uid);
+
+    // 1. Write heavy save slots and sandbox topology into users/{uid}/saves/*
+    final rawSlots = data['saveSlots'];
+    final Map<String, dynamic> slotSummary = {};
+    int highestChapter = 0;
+    int activeSlotCount = 0;
+
+    if (rawSlots is Map) {
+      for (final entry in rawSlots.entries) {
+        if (entry.value is! Map) continue;
+        final slotKey = entry.key.toString();
+        final slotData = Map<String, dynamic>.from(entry.value as Map);
+        final slotRef = ref.collection('saves').doc(slotKey);
+        final incomingTs = (slotData['updatedAtMs'] as num?)?.toInt() ?? 0;
+
+        await firestore.runTransaction((tx) async {
+          final existing = (await tx.get(slotRef)).data();
+          final existingTs = (existing?['updatedAtMs'] as num?)?.toInt() ?? 0;
+          if (existing == null || incomingTs >= existingTs) {
+            tx.set(slotRef, slotData);
+          }
+        });
+
+        final deleted = slotData['deleted'] == true;
+        if (!deleted) {
+          activeSlotCount++;
+          final ch = (slotData['chapterIndex'] as num?)?.toInt() ?? 0;
+          if (ch > highestChapter) highestChapter = ch;
+        }
+        slotSummary[slotKey] = {
+          'deleted': deleted,
+          'updatedAtMs': incomingTs,
+          if (!deleted) ...{
+            'slotId': slotData['slotId'],
+            'chapterIndex': slotData['chapterIndex'] ?? 0,
+            'chapterTitle': slotData['chapterTitle'] ?? '',
+            'buildingName': slotData['buildingName'] ?? '',
+          },
+        };
+      }
+    }
+
+    final rawSandbox = data['sandboxTopology'];
+    if (rawSandbox is Map) {
+      await ref.collection('saves').doc('sandbox').set({
+        'topology': Map<String, dynamic>.from(rawSandbox),
+        'updatedAtMs': _snapshotTime(data),
+      });
+    }
+
+    // 2. Write lean profile/settings/summary payload to users/{uid}
+    final leanPayload = Map<String, dynamic>.from(data)
+      ..remove('saveSlots')
+      ..remove('sandboxTopology')
+      ..['highestChapter'] = highestChapter
+      ..['saveSlotCount'] = activeSlotCount
+      ..['saveSlotsSummary'] = slotSummary;
+
+    // Never overwrite moderation fields from normal player syncs unless
+    // explicitly clearing an expired suspension.
+    final isClearingExpiredSuspension =
+        leanPayload['accountStatus'] == 'active' &&
+        leanPayload.containsKey('suspendedUntilMs') &&
+        leanPayload['suspendedUntilMs'] == null;
+    if (!isClearingExpiredSuspension) {
+      for (final key in _moderationKeys) {
+        leanPayload.remove(key);
+      }
+    }
+
     await firestore.runTransaction((transaction) async {
       final current = (await transaction.get(ref)).data();
       final snapshot = {
-        ...data,
-        if (_snapshotTime(current) > _snapshotTime(data)) ...?current,
-        'saveSlots': _latestSlotRecords(
-          current?['saveSlots'],
-          data['saveSlots'],
-        ),
+        ...leanPayload,
+        if (_snapshotTime(current) > _snapshotTime(leanPayload)) ...?current,
+        'highestChapter': highestChapter,
+        'saveSlotCount': activeSlotCount,
+        'saveSlotsSummary': slotSummary,
       };
+      if (!isClearingExpiredSuspension) {
+        for (final key in _moderationKeys) {
+          snapshot.remove(key);
+        }
+      }
       transaction.set(
         ref,
         snapshot,
@@ -230,6 +413,16 @@ class PlayerDatabaseService {
       onAccountRestricted?.call(restriction);
       throw restriction;
     }
+
+    // If a previous suspension has expired, automatically restore accountStatus
+    // to 'active' in both memory and Firestore so the account can be used again.
+    final bool hadExpiredSuspension =
+        (cloudData?['accountStatus'] as String? ?? '').trim() == 'suspended';
+    if (hadExpiredSuspension) {
+      merged['accountStatus'] = 'active';
+      merged['statusReason'] = '';
+      merged['suspendedUntilMs'] = null;
+    }
     if (_snapshotTime(merged) > _lastSnapshotTime) {
       _lastSnapshotTime = _snapshotTime(merged);
     }
@@ -252,8 +445,22 @@ class PlayerDatabaseService {
       'updatedAtMs': _snapshotTime(merged),
     });
 
-    // If local had newer offline slots or cloud doc didn't exist yet, sync up.
-    if (cloudData == null || localData != null) {
+    // If local had newer offline slots, cloud doc didn't exist yet, or an
+    // expired suspension needs to be cleared in Firestore, sync up.
+    if (hadExpiredSuspension) {
+      try {
+        await _cloudStore.writeUserDoc(uid, {
+          ...NetTraceAppState.instance.toAccountSnapshotJson(),
+          'accountStatus': 'active',
+          'statusReason': '',
+          'suspendedUntilMs': null,
+          'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
+        });
+        syncStatus.value = PlayerSyncStatus.cloudSynced;
+      } catch (error, stackTrace) {
+        debugPrint('Expired suspension clear failed: $error\n$stackTrace');
+      }
+    } else if (cloudData == null || localData != null) {
       await syncCurrentState();
     } else {
       syncStatus.value = PlayerSyncStatus.cloudSynced;

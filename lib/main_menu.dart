@@ -3,6 +3,7 @@ import 'package:nettrace_development/campaign/campaign_modals.dart';
 import 'package:nettrace_development/services/admin_service.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/services/game_updates_service.dart';
+import 'package:nettrace_development/state/app_providers.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/animated_background.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
@@ -102,7 +103,8 @@ class _MainMenuState extends State<MainMenu> {
   Widget build(BuildContext context) {
     final Size screenSize = MediaQuery.of(context).size;
     final double screenWidth = screenSize.width;
-    final state = NetTraceAppState.instance;
+    final state = context.watchAppState();
+    final unreadCount = context.watchActivityLog().unreadNotificationCount;
 
     final double leftPadding = (screenWidth * (52.0 / 991.0)).clamp(20.0, 68.0);
     final double buttonIndent = (screenWidth * (14.0 / 991.0)).clamp(6.0, 14.0);
@@ -390,12 +392,30 @@ class _MainMenuState extends State<MainMenu> {
                                     notchSize: 3,
                                     borderWidth: 2,
                                   ),
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(13),
-                                      child: Icon(
-                                        Icons.notifications_outlined,
-                                        color: Colors.white,
-                                        size: 22,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(13),
+                                      child: Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          const Icon(
+                                            Icons.notifications_outlined,
+                                            color: Colors.white,
+                                            size: 22,
+                                          ),
+                                          if (unreadCount > 0)
+                                            Positioned(
+                                              right: -3,
+                                              top: -3,
+                                              child: Container(
+                                                width: 9,
+                                                height: 9,
+                                                decoration: const BoxDecoration(
+                                                  color: Color(0xFFF3A833),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ),

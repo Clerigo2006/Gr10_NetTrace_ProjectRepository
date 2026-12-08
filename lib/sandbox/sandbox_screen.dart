@@ -1,6 +1,7 @@
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:nettrace_development/sandbox/cisco_canvas_painter.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
@@ -312,10 +313,12 @@ class _SandboxScreenState extends State<SandboxScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF090E1A),
-      resizeToAvoidBottomInset: false,
-      body: SafeArea(
+    return ChangeNotifierProvider<SandboxTopology>.value(
+      value: _topology,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF090E1A),
+        resizeToAvoidBottomInset: false,
+        body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -401,6 +404,7 @@ class _SandboxScreenState extends State<SandboxScreen>
             ),
           ],
         ),
+      ),
       ),
     );
   }

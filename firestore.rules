@@ -41,6 +41,30 @@ service cloud.firestore {
         (count < 5 || option(answers[4]));
     }
 
+    function moderationFieldsUnchanged() {
+      return resource == null
+        ? !request.resource.data.keys().hasAny([
+            'accountStatus',
+            'statusReason',
+            'suspendedUntilMs',
+            'moderatedBy',
+            'moderatedAtMs'
+          ])
+        : (!request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'accountStatus',
+            'statusReason',
+            'suspendedUntilMs',
+            'moderatedBy',
+            'moderatedAtMs'
+          ]) || (
+            resource.data.get('accountStatus', 'active') == 'suspended' &&
+            resource.data.get('suspendedUntilMs', null) is int &&
+            request.time.toMillis() >= resource.data.suspendedUntilMs &&
+            request.resource.data.get('accountStatus', 'active') == 'active' &&
+            request.resource.data.get('suspendedUntilMs', null) == null
+          ));
+    }
+
     match /admins/{adminId} {
       allow get: if signedIn() && (
         request.auth.uid == adminId ||
@@ -52,13 +76,51 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    match /appConfig/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /gameUpdates/{updateId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
     }
 
+    match /userModeration/{uid} {
+      allow read: if ownAccount(uid) || isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        ownAccount(uid) &&
+        resource.data.get('accountStatus', 'active') == 'suspended' &&
+        resource.data.get('suspendedUntilMs', null) is int &&
+        request.time.toMillis() >= resource.data.suspendedUntilMs &&
+        request.resource.data.get('accountStatus', 'active') == 'active' &&
+        request.resource.data.get('suspendedUntilMs', null) == null
+      );
+    }
+
+    match /adminModerationLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['action', 'targetUid', 'moderatorUid', 'reason', 'suspendedUntilMs', 'timestampMs', 'createdAt']) &&
+        text(request.resource.data.action, 40) &&
+        text(request.resource.data.targetUid, 128) &&
+        text(request.resource.data.moderatorUid, 128) &&
+        request.resource.data.reason is string &&
+        request.resource.data.reason.size() <= 400 &&
+        (!('suspendedUntilMs' in request.resource.data) || request.resource.data.suspendedUntilMs == null || request.resource.data.suspendedUntilMs is int) &&
+        request.resource.data.timestampMs is int &&
+        request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     match /users/{uid} {
-      allow read, write: if ownAccount(uid) || isAdmin();
+      allow read: if ownAccount(uid) || isAdmin();
+      allow write: if isAdmin() || (ownAccount(uid) && moderationFieldsUnchanged());
+
+      match /saves/{saveId} {
+        allow read, write: if ownAccount(uid) || isAdmin();
+      }
     }
 
     match /userActivityLogs/{logId} {
@@ -136,21 +198,25 @@ service cloud.firestore {
       match /tasks/{taskId} {
         allow read: if instructor(code) || student(code);
         allow create: if instructor(code) &&
-          request.resource.data.keys().hasOnly(['title', 'instructions', 'kind', 'targetNpcId', 'questions', 'publishedAt']) &&
+          request.resource.data.keys().hasOnly(['title', 'instructions', 'kind', 'targetNpcId', 'isOpen', 'dueAtMs', 'questions', 'publishedAt']) &&
           text(request.resource.data.title, 80) && request.resource.data.instructions is string &&
           request.resource.data.get('kind', 'quiz') in ['quiz', 'npcMission', 'ciscoLab'] &&
           (request.resource.data.get('kind', 'quiz') == 'npcMission'
             ? text(request.resource.data.targetNpcId, 48)
             : !request.resource.data.keys().hasAny(['targetNpcId'])) &&
+          (!('isOpen' in request.resource.data) || request.resource.data.isOpen is bool) &&
+          (!('dueAtMs' in request.resource.data) || request.resource.data.dueAtMs is int) &&
           request.resource.data.instructions.size() <= 600 && questionList(request.resource.data.questions) &&
           request.resource.data.publishedAt == request.time && existsAfter(answerKey(code, taskId));
         allow update: if instructor(code) &&
-          request.resource.data.keys().hasOnly(['title', 'instructions', 'kind', 'targetNpcId', 'questions', 'publishedAt', 'updatedAt']) &&
+          request.resource.data.keys().hasOnly(['title', 'instructions', 'kind', 'targetNpcId', 'isOpen', 'dueAtMs', 'questions', 'publishedAt', 'updatedAt']) &&
           text(request.resource.data.title, 80) && request.resource.data.instructions is string &&
           request.resource.data.get('kind', 'quiz') in ['quiz', 'npcMission', 'ciscoLab'] &&
           (request.resource.data.get('kind', 'quiz') == 'npcMission'
             ? text(request.resource.data.targetNpcId, 48)
             : !request.resource.data.keys().hasAny(['targetNpcId'])) &&
+          (!('isOpen' in request.resource.data) || request.resource.data.isOpen is bool) &&
+          (!('dueAtMs' in request.resource.data) || request.resource.data.dueAtMs is int) &&
           request.resource.data.instructions.size() <= 600 && questionList(request.resource.data.questions) &&
           request.resource.data.updatedAt == request.time && existsAfter(answerKey(code, taskId));
         allow delete: if instructor(code);
@@ -159,12 +225,31 @@ service cloud.firestore {
           allow get: if instructor(code) || (ownAccount(uid) && student(code));
           allow list: if instructor(code);
           allow create: if ownAccount(uid) && student(code) && exists(assignment(code, taskId)) &&
+            get(assignment(code, taskId)).data.get('isOpen', true) == true &&
+            (!('dueAtMs' in get(assignment(code, taskId)).data) ||
+              !(get(assignment(code, taskId)).data.dueAtMs is int) ||
+              request.time.toMillis() <= get(assignment(code, taskId)).data.dueAtMs) &&
             request.resource.data.keys().hasOnly(['nickname', 'acceptedAt']) &&
             text(request.resource.data.nickname, 48) && request.resource.data.acceptedAt == request.time;
-          allow update: if ownAccount(uid) && student(code) && !('submittedAt' in resource.data) &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'submittedAt']) &&
+          allow update: if (
+            ownAccount(uid) && student(code) && !('submittedAt' in resource.data) &&
+            get(assignment(code, taskId)).data.get('isOpen', true) == true &&
+            (!('dueAtMs' in get(assignment(code, taskId)).data) ||
+              !(get(assignment(code, taskId)).data.dueAtMs is int) ||
+              request.time.toMillis() <= get(assignment(code, taskId)).data.dueAtMs) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'topologySnapshot', 'submittedAt']) &&
+            (!('topologySnapshot' in request.resource.data) || request.resource.data.topologySnapshot is map) &&
             request.resource.data.submittedAt == request.time &&
-            validAnswers(request.resource.data.answers, get(assignment(code, taskId)).data.questions.size());
+            validAnswers(request.resource.data.answers, get(assignment(code, taskId)).data.questions.size())
+          ) || (
+            instructor(code) && 'submittedAt' in resource.data &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['instructorScore', 'instructorFeedback', 'gradedAt']) &&
+            request.resource.data.instructorScore is int &&
+            request.resource.data.instructorScore >= 0 &&
+            request.resource.data.instructorScore <= get(assignment(code, taskId)).data.questions.size() &&
+            (!('instructorFeedback' in request.resource.data) || (request.resource.data.instructorFeedback is string && request.resource.data.instructorFeedback.size() <= 300)) &&
+            request.resource.data.gradedAt == request.time
+          );
           allow delete: if instructor(code);
         }
       }
