@@ -1,9 +1,14 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nettrace_development/campaign/campaign_controller.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/auth_service.dart';
+import 'package:nettrace_development/services/leaderboard_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
+import 'package:nettrace_development/services/sandbox_presets_service.dart';
+import 'package:nettrace_development/services/study_notes_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
+import 'package:nettrace_development/widget/top_bar_modals.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _InMemoryCloudUserStore implements CloudUserStore {
@@ -337,6 +342,7 @@ void main() {
       expect(cloudDoc['sandboxTopology'], isA<Map>());
       expect(cloudDoc['auditLogs'], isA<List>());
       expect(cloudDoc['notifications'], isA<List>());
+      expect(cloudDoc['readNotificationIds'], isA<List>());
 
       // Clear local state and prefs, then reload from cloud.
       database.clearActiveSession();
@@ -426,4 +432,184 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'LeaderboardService, SandboxPresetsService, and StudyNotesService work end-to-end',
+    (tester) async {
+      final lbStore = _InMemoryLeaderboardStore();
+      LeaderboardService.instance.configureForTesting(store: lbStore);
+      addTearDown(LeaderboardService.instance.resetForTesting);
+
+      final presetStore = _InMemoryPresetsStore();
+      SandboxPresetsService.instance.configureForTesting(store: presetStore);
+      addTearDown(SandboxPresetsService.instance.resetForTesting);
+
+      final notesStore = _InMemoryStudyNotesStore();
+      StudyNotesService.instance.configureForTesting(store: notesStore);
+      addTearDown(StudyNotesService.instance.resetForTesting);
+
+      // 1. Leaderboard syncs safe profile metrics and ranks descending
+      final cloud = _InMemoryCloudUserStore();
+      PlayerDatabaseService.instance.configureForTesting(cloudStore: cloud);
+      await PlayerDatabaseService.instance.loadForSignedInUser(
+        uid: 'lb_u1',
+        provider: 'google',
+      );
+      NetTraceAppState.instance.setProfile(
+        fullName: 'Rank One',
+        nickname: 'ALPHA',
+        isGuest: false,
+      );
+      NetTraceAppState.instance.writeSaveSlot(
+        const CampaignSaveSlot(
+          slotId: 1,
+          chapterIndex: 9,
+          chapterTitle: 'CH.10',
+          buildingName: 'IT',
+          playerCol: 10,
+          playerRow: 10,
+          hasSpareRouter: false,
+          straightCables: 2,
+          crossCables: 1,
+          hasConsoleCable: true,
+          savedAtLabel: 'Now',
+          earnedBadges: {'b1', 'b2'},
+          completedFieldLabs: {'f1'},
+        ),
+      );
+      await LeaderboardService.instance.syncFromAppState('lb_u1');
+      final ranked = await LeaderboardService.instance.fetchTop();
+      expect(ranked.length, 1);
+      expect(ranked.first.nickname, 'ALPHA');
+      expect(ranked.first.score, 9 * 100 + 2 * 30 + 20);
+
+      // 2. SandboxPresetsService saves, lists, and deletes named presets
+      final savedPreset = await SandboxPresetsService.instance.savePreset(
+        name: 'OSPF Triangle',
+        uid: 'lb_u1',
+        topology: {
+          'devices': [
+            {'id': 'r1'},
+            {'id': 'r2'},
+            {'id': 'r3'},
+          ],
+          'links': [
+            {'id': 'l1'},
+            {'id': 'l2'},
+          ],
+        },
+      );
+      expect(savedPreset.deviceCount, 3);
+      expect(savedPreset.linkCount, 2);
+      final listed = await SandboxPresetsService.instance.listPresets(
+        uid: 'lb_u1',
+      );
+      expect(listed.length, 1);
+      expect(listed.first.name, 'OSPF Triangle');
+      await SandboxPresetsService.instance.deletePreset(
+        presetId: savedPreset.id,
+        uid: 'lb_u1',
+      );
+      expect(
+        await SandboxPresetsService.instance.listPresets(uid: 'lb_u1'),
+        isEmpty,
+      );
+
+      // 3. StudyNotesService publishes remote rows and merges into Study Notes dialog
+      await StudyNotesService.instance.publishNote(
+        topicKey: 'ios',
+        title: 'Save config',
+        rows: [
+          ['write memory', 'Shortcut to save running-config to NVRAM'],
+        ],
+      );
+      expect(StudyNotesService.instance.extraRowsForTopic('ios').length, 1);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  ElevatedButton(
+                    onPressed: () => showLeaderboardModal(context),
+                    child: const Text('LB'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => showNoteModal(context),
+                    child: const Text('Notes'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('LB'));
+      await tester.pumpAndSettle();
+      expect(find.text('CAMPUS LEADERBOARD'), findsOneWidget);
+      expect(find.text('ALPHA'), findsOneWidget);
+      expect(find.text('980 PTS'), findsOneWidget);
+      Navigator.of(tester.element(find.text('CAMPUS LEADERBOARD'))).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Notes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cisco IOS CLI'));
+      await tester.pumpAndSettle();
+      expect(find.text('write memory'), findsOneWidget);
+    },
+  );
+}
+
+class _InMemoryLeaderboardStore implements LeaderboardStore {
+  final Map<String, LeaderboardEntry> _entries = {};
+
+  @override
+  Future<List<LeaderboardEntry>> listTop({int limit = 25}) async =>
+      _entries.values.toList();
+
+  @override
+  Future<void> upsertEntry(LeaderboardEntry entry) async {
+    _entries[entry.uid] = entry;
+  }
+}
+
+class _InMemoryPresetsStore implements SandboxPresetsStore {
+  final Map<String, List<SandboxPreset>> _byUid = {};
+
+  @override
+  Future<void> deletePreset(String uid, String presetId) async {
+    _byUid[uid]?.removeWhere((p) => p.id == presetId);
+  }
+
+  @override
+  Future<List<SandboxPreset>> listPresets(String uid) async =>
+      List.from(_byUid[uid] ?? const []);
+
+  @override
+  Future<void> savePreset(String uid, SandboxPreset preset) async {
+    final list = _byUid.putIfAbsent(uid, () => []);
+    list.removeWhere((p) => p.id == preset.id);
+    list.insert(0, preset);
+  }
+}
+
+class _InMemoryStudyNotesStore implements StudyNotesStore {
+  final List<RemoteStudyNote> _notes = [];
+
+  @override
+  Future<void> deleteNote(String id) async {
+    _notes.removeWhere((n) => n.id == id);
+  }
+
+  @override
+  Future<List<RemoteStudyNote>> listNotes() async => List.from(_notes);
+
+  @override
+  Future<void> saveNote(RemoteStudyNote note) async {
+    _notes.removeWhere((n) => n.id == note.id);
+    _notes.insert(0, note);
+  }
 }

@@ -224,7 +224,12 @@ enum _TaskFilter { all, quiz, npc, cisco }
 class _ClassroomBoardState extends State<_ClassroomBoard> {
   ClassroomRepository get _repository => widget.repository;
   Future<
-    ({Classroom? room, List<ClassroomTask> tasks, List<TaskAttempt?> attempts})
+    ({
+      Classroom? room,
+      List<ClassroomTask> tasks,
+      List<TaskAttempt?> attempts,
+      List<ClassroomAnnouncement> announcements,
+    })
   >?
   _board;
   _TaskFilter _filter = _TaskFilter.all;
@@ -237,22 +242,38 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
   }
 
   Future<
-    ({Classroom? room, List<ClassroomTask> tasks, List<TaskAttempt?> attempts})
+    ({
+      Classroom? room,
+      List<ClassroomTask> tasks,
+      List<TaskAttempt?> attempts,
+      List<ClassroomAnnouncement> announcements,
+    })
   >
   _load() async {
     final room = await _repository.activeClassroom(
       instructor: widget.instructor,
     );
     if (room == null) {
-      return (room: null, tasks: <ClassroomTask>[], attempts: <TaskAttempt?>[]);
+      return (
+        room: null,
+        tasks: <ClassroomTask>[],
+        attempts: <TaskAttempt?>[],
+        announcements: <ClassroomAnnouncement>[],
+      );
     }
     final tasks = await _repository.tasks(room.code);
+    List<ClassroomAnnouncement> notices = const [];
+    try {
+      notices = await _repository.announcements(room.code);
+    } catch (_) {
+      notices = const [];
+    }
     final attempts = widget.instructor
         ? List<TaskAttempt?>.filled(tasks.length, null)
         : await Future.wait(
             tasks.map((task) => _repository.attempt(room.code, task.id)),
           );
-    return (room: room, tasks: tasks, attempts: attempts);
+    return (room: room, tasks: tasks, attempts: attempts, announcements: notices);
   }
 
   void _refresh() => setState(() {
@@ -339,6 +360,99 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
         context: context,
         builder: (_) => _AuditLogDialog(repository: _repository, room: room),
       );
+
+  Future<void> _postAnnouncement(Classroom room) async {
+    final titleCtrl = TextEditingController();
+    final msgCtrl = TextEditingController();
+    final posted = await showGameDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: HudPalette.bgSlot,
+        title: Text(
+          'Post announcement',
+          style: _pixelTitle.copyWith(fontSize: 14),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                maxLength: 80,
+                decoration: const InputDecoration(labelText: 'Notice title'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: msgCtrl,
+                maxLines: 3,
+                maxLength: 300,
+                decoration: const InputDecoration(labelText: 'Message'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Post'),
+          ),
+        ],
+      ),
+    );
+    final title = titleCtrl.text.trim();
+    final message = msgCtrl.text.trim();
+    titleCtrl.dispose();
+    msgCtrl.dispose();
+    if (posted != true || title.isEmpty || message.isEmpty || !mounted) return;
+    try {
+      await _repository.postAnnouncement(
+        room.code,
+        title: title,
+        message: message,
+      );
+      if (mounted) _refresh();
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _classroomActionError(
+              error,
+              stackTrace,
+              action: 'post the announcement',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteAnnouncement(
+    Classroom room,
+    ClassroomAnnouncement item,
+  ) async {
+    try {
+      await _repository.deleteAnnouncement(room.code, item.id);
+      if (mounted) _refresh();
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _classroomActionError(
+              error,
+              stackTrace,
+              action: 'delete the announcement',
+            ),
+          ),
+        ),
+      );
+    }
+  }
 
   Future<void> _deleteTask(Classroom room, ClassroomTask task) async {
     final confirmed = await showGameConfirmDialog(
@@ -447,6 +561,7 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
         }
         final tasks = snapshot.data!.tasks;
         final attempts = snapshot.data!.attempts;
+        final announcements = snapshot.data!.announcements;
         final activeTaskCount = attempts
             .where((attempt) => attempt != null && attempt.answers == null)
             .length;
@@ -689,14 +804,37 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                             ),
                           ),
                         ),
-                        child: Text(
-                          widget.instructor
-                              ? 'Posted tasks · ${tasks.length}'
-                              : 'Posted · ${tasks.length}    Active · $activeTaskCount',
-                          style: _pixelTitle.copyWith(
-                            fontSize: 12,
-                            color: accent,
-                          ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                widget.instructor
+                                    ? 'Posted tasks · ${tasks.length}'
+                                    : 'Posted · ${tasks.length}    Active · $activeTaskCount',
+                                style: _pixelTitle.copyWith(
+                                  fontSize: 12,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                            if (widget.instructor)
+                              TextButton.icon(
+                                onPressed: () => _postAnnouncement(room),
+                                icon: const Icon(
+                                  Icons.campaign_outlined,
+                                  size: 16,
+                                  color: NetTraceColors.gold,
+                                ),
+                                label: const Text(
+                                  'Post notice',
+                                  style: TextStyle(
+                                    fontFamily: 'Silkscreen',
+                                    fontSize: 9.5,
+                                    color: NetTraceColors.gold,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -714,6 +852,65 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                         ),
                       ),
                       const SizedBox(height: 10),
+                      if (announcements.isNotEmpty) ...[
+                        for (final item in announcements)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              borderRadius: const BorderRadius.all(
+                                Radius.circular(9),
+                              ),
+                              color: const Color(0xFF14213A),
+                              border: Border.all(
+                                color: NetTraceColors.gold,
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.campaign_outlined,
+                                  color: NetTraceColors.gold,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.title,
+                                        style: NetTraceText.label(
+                                          size: 10.5,
+                                          color: NetTraceColors.gold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.message,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (widget.instructor)
+                                  IconButton(
+                                    tooltip: 'Delete notice',
+                                    onPressed: () =>
+                                        _deleteAnnouncement(room, item),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 17,
+                                      color: NetTraceColors.danger,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
                       if (filteredIndices.isEmpty)
                         Container(
                           padding: const EdgeInsets.all(14),

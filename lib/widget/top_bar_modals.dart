@@ -1,10 +1,15 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/services/game_updates_service.dart';
+import 'package:nettrace_development/services/leaderboard_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/security_report_service.dart';
+import 'package:nettrace_development/services/study_notes_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/input_field.dart';
@@ -19,6 +24,14 @@ Future<void> showNoteModal(BuildContext context) {
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.72),
     builder: (_) => const _NoteDialog(),
+  );
+}
+
+Future<void> showLeaderboardModal(BuildContext context) {
+  return showGameDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.72),
+    builder: (_) => const _LeaderboardDialog(),
   );
 }
 
@@ -268,12 +281,21 @@ class _NoteDialogState extends State<_NoteDialog> {
     _notesController = TextEditingController(
       text: NetTraceAppState.instance.scratchpadText,
     );
+    StudyNotesService.instance.addListener(_onRemoteNotesChanged);
+    if (Firebase.apps.isNotEmpty) {
+      unawaited(StudyNotesService.instance.fetchNotes());
+    }
   }
 
   @override
   void dispose() {
+    StudyNotesService.instance.removeListener(_onRemoteNotesChanged);
     _notesController.dispose();
     super.dispose();
+  }
+
+  void _onRemoteNotesChanged() {
+    if (mounted) setState(() {});
   }
 
   void _saveNotes() {
@@ -421,7 +443,15 @@ class _NoteDialogState extends State<_NoteDialog> {
             ),
           ),
           const SizedBox(height: 6),
-          ..._osiRows.map(
+          ...[
+            ..._osiRows,
+            ...StudyNotesService.instance.extraRowsForTopic('osi').map((r) => [
+              r.isNotEmpty ? r[0] : 'NOTE',
+              r.length > 1 ? r[1] : '',
+              r.length > 2 ? r[2] : '',
+              r.length > 3 ? r[3] : '',
+            ]),
+          ].map(
             (row) => Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Container(
@@ -505,7 +535,14 @@ class _NoteDialogState extends State<_NoteDialog> {
                 'Each IPv4 octet uses 8 bit positions: 128, 64, 32, 16, 8, 4, 2, 1. Add the active 1-bits to convert binary to decimal.',
           ),
           const SizedBox(height: 10),
-          ..._subnetRows.map(
+          ...[
+            ..._subnetRows,
+            ...StudyNotesService.instance.extraRowsForTopic('subnet').map((r) => [
+              r.isNotEmpty ? r[0] : 'NOTE',
+              r.length > 1 ? r[1] : '',
+              r.length > 2 ? r[2] : '',
+            ]),
+          ].map(
             (row) => Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Container(
@@ -571,7 +608,14 @@ class _NoteDialogState extends State<_NoteDialog> {
                 'Hosts obtain automatic IPv4 leases in four steps: Discover -> Offer -> Request -> Acknowledge.',
           ),
           const SizedBox(height: 8),
-          ..._portRows.map(
+          ...[
+            ..._portRows,
+            ...StudyNotesService.instance.extraRowsForTopic('ports').map((r) => [
+              r.isNotEmpty ? r[0] : 'NOTE',
+              r.length > 1 ? r[1] : 'Topic',
+              r.length > 2 ? r[2] : '',
+            ]),
+          ].map(
             (row) => _noteKeyValueRow(row[0], '${row[1]} · ${row[2]}'),
           ),
         ],
@@ -592,7 +636,13 @@ class _NoteDialogState extends State<_NoteDialog> {
                 'Router> (User EXEC) -> Router# (Privileged) -> Router(config)# (Global) -> Router(config-if)# (Interface). Type "?" anytime to list commands.',
           ),
           const SizedBox(height: 8),
-          ..._iosCommandRows.map((row) => _noteKeyValueRow(row[0], row[1])),
+          ...[
+            ..._iosCommandRows,
+            ...StudyNotesService.instance.extraRowsForTopic('ios').map((r) => [
+              r.isNotEmpty ? r[0] : 'cmd',
+              r.length > 1 ? r[1] : '',
+            ]),
+          ].map((row) => _noteKeyValueRow(row[0], row[1])),
         ],
       ),
     );
@@ -611,7 +661,13 @@ class _NoteDialogState extends State<_NoteDialog> {
                 'Access ports carry one VLAN to end hosts. Trunk ports carry multiple tagged VLANs between switches or a router-on-a-stick.',
           ),
           const SizedBox(height: 8),
-          ..._vlanRows.map((row) => _noteKeyValueRow(row[0], row[1])),
+          ...[
+            ..._vlanRows,
+            ...StudyNotesService.instance.extraRowsForTopic('vlan').map((r) => [
+              r.isNotEmpty ? r[0] : 'vlan',
+              r.length > 1 ? r[1] : '',
+            ]),
+          ].map((row) => _noteKeyValueRow(row[0], row[1])),
         ],
       ),
     );
@@ -630,7 +686,13 @@ class _NoteDialogState extends State<_NoteDialog> {
                 'Check L1 cables and link lights first, then L2 VLANs/trunks, then L3 IP/subnet/routes. On 2.4 GHz Wi-Fi, use non-overlapping channels 1, 6, or 11.',
           ),
           const SizedBox(height: 8),
-          ..._routingSecurityRows.map((row) => _noteKeyValueRow(row[0], row[1])),
+          ...[
+            ..._routingSecurityRows,
+            ...StudyNotesService.instance.extraRowsForTopic('routing').map((r) => [
+              r.isNotEmpty ? r[0] : 'route',
+              r.length > 1 ? r[1] : '',
+            ]),
+          ].map((row) => _noteKeyValueRow(row[0], row[1])),
         ],
       ),
     );
@@ -2979,6 +3041,159 @@ class _TermsAndConditionsDialog extends StatelessWidget {
               variant: PixelButtonVariant.primary,
               showChevron: false,
               onTap: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LeaderboardDialog extends StatefulWidget {
+  const _LeaderboardDialog();
+
+  @override
+  State<_LeaderboardDialog> createState() => _LeaderboardDialogState();
+}
+
+class _LeaderboardDialogState extends State<_LeaderboardDialog> {
+  late Future<List<LeaderboardEntry>> _entries = LeaderboardService.instance
+      .fetchTop();
+
+  void _reload() {
+    setState(() {
+      _entries = LeaderboardService.instance.fetchTop();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _PixelModalShell(
+      title: 'CAMPUS LEADERBOARD',
+      maxWidth: 560,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Ranked by chapters cleared, earned badges, and completed field labs.',
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                ),
+              ),
+              TextButton(
+                onPressed: _reload,
+                child: const Text(
+                  'REFRESH',
+                  style: TextStyle(
+                    fontFamily: 'Silkscreen',
+                    color: NetTraceColors.cyan,
+                    fontSize: 9.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: FutureBuilder<List<LeaderboardEntry>>(
+              future: _entries,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text(
+                      'Could not load leaderboard: ${snapshot.error}',
+                      style: const TextStyle(color: Color(0xFFFCA5A5)),
+                    ),
+                  );
+                }
+                final items = snapshot.data ?? const [];
+                if (items.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No ranked players synced yet. Sign in and save progress to appear here.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                    ),
+                  );
+                }
+                return ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
+                  itemBuilder: (context, index) {
+                    final e = items[index];
+                    final rankColor = switch (index) {
+                      0 => const Color(0xFFF3A833),
+                      1 => const Color(0xFF38E8FF),
+                      2 => const Color(0xFF22C55E),
+                      _ => const Color(0xFF94A3B8),
+                    };
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF101722),
+                        border: Border.all(color: const Color(0xFF2B3550)),
+                      ),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 34,
+                            child: Text(
+                              '#${index + 1}',
+                              style: TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: rankColor,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  e.nickname,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  'Ch ${e.highestChapter}/12 · ${e.badgeCount} badges · ${e.fieldLabsCompleted} labs',
+                                  style: const TextStyle(
+                                    color: Color(0xFF94A3B8),
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${e.score} PTS',
+                            style: TextStyle(
+                              fontFamily: 'Silkscreen',
+                              color: rankColor,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
             ),
           ),
         ],

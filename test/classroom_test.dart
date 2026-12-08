@@ -24,6 +24,7 @@ class _ClassroomStore implements ClassroomRepository {
   final Map<String, TaskAttempt> attempts = {};
   final Map<String, List<int>> answerKeys = {};
   final List<ClassroomMember> studentMembers = [];
+  final List<ClassroomAnnouncement> postedAnnouncements = [];
   Object? failure;
 
   @override
@@ -186,6 +187,33 @@ class _ClassroomStore implements ClassroomRepository {
   @override
   Future<List<AuditLogEntry>> auditLogs(String code) async =>
       ActivityLogService.instance.auditLogs;
+
+  @override
+  Future<List<ClassroomAnnouncement>> announcements(String code) async =>
+      List.of(postedAnnouncements);
+
+  @override
+  Future<void> postAnnouncement(
+    String code, {
+    required String title,
+    required String message,
+  }) async {
+    postedAnnouncements.insert(
+      0,
+      ClassroomAnnouncement(
+        id: 'ann_${postedAnnouncements.length + 1}',
+        title: title,
+        message: message,
+        authorUid: 'instructor',
+        createdAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  @override
+  Future<void> deleteAnnouncement(String code, String announcementId) async {
+    postedAnnouncements.removeWhere((a) => a.id == announcementId);
+  }
 }
 
 void main() {
@@ -948,5 +976,36 @@ void main() {
     expect(store.playerAttempt?.isGraded, isTrue);
     expect(store.playerAttempt?.instructorScore, 1);
     expect(store.playerAttempt?.instructorFeedback, 'Clean VLAN wiring!');
+  });
+
+  testWidgets('Classroom shows instructor announcements to students', (
+    tester,
+  ) async {
+    final store = _ClassroomStore()
+      ..room = const Classroom(_ClassroomStore.code, 'BSIT 1A')
+      ..joined = true;
+    await store.postAnnouncement(
+      _ClassroomStore.code,
+      title: 'Lab Quiz Friday',
+      message: 'Review VLAN trunking before 2 PM.',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showCampusBulletin(context, repository: store),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lab Quiz Friday'), findsOneWidget);
+    expect(find.text('Review VLAN trunking before 2 PM.'), findsOneWidget);
   });
 }

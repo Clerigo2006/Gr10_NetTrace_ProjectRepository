@@ -163,6 +163,42 @@ class TaskResults {
   final List<TaskAttempt> attempts;
 }
 
+class ClassroomAnnouncement {
+  const ClassroomAnnouncement({
+    required this.id,
+    required this.title,
+    required this.message,
+    required this.authorUid,
+    required this.createdAtMs,
+  });
+
+  final String id;
+  final String title;
+  final String message;
+  final String authorUid;
+  final int createdAtMs;
+
+  factory ClassroomAnnouncement.fromDoc(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final data = doc.data()!;
+    int ts = 0;
+    final rawTs = data['createdAtMs'];
+    if (rawTs is num) {
+      ts = rawTs.toInt();
+    } else if (data['createdAt'] is Timestamp) {
+      ts = (data['createdAt'] as Timestamp).millisecondsSinceEpoch;
+    }
+    return ClassroomAnnouncement(
+      id: doc.id,
+      title: (data['title'] as String? ?? '').trim(),
+      message: (data['message'] as String? ?? '').trim(),
+      authorUid: (data['authorUid'] as String? ?? '').trim(),
+      createdAtMs: ts,
+    );
+  }
+}
+
 abstract class ClassroomRepository {
   bool get signedIn;
   Future<Classroom?> activeClassroom({required bool instructor});
@@ -201,6 +237,13 @@ abstract class ClassroomRepository {
   });
   Future<TaskResults> results(String code, String taskId);
   Future<List<AuditLogEntry>> auditLogs(String code);
+  Future<List<ClassroomAnnouncement>> announcements(String code);
+  Future<void> postAnnouncement(
+    String code, {
+    required String title,
+    required String message,
+  });
+  Future<void> deleteAnnouncement(String code, String announcementId);
 }
 
 class FirestoreClassroomRepository implements ClassroomRepository {
@@ -294,7 +337,9 @@ class FirestoreClassroomRepository implements ClassroomRepository {
 
   @override
   Future<List<ClassroomMember>> members(String code) async {
-    final snapshot = await _class(code).collection('members').get(_server);
+    final snapshot = await _class(
+      code,
+    ).collection('members').limit(200).get(_server);
     return snapshot.docs
         .map(
           (doc) => ClassroomMember(
@@ -352,6 +397,7 @@ class FirestoreClassroomRepository implements ClassroomRepository {
     final docs = await _class(code)
         .collection('tasks')
         .orderBy('publishedAt', descending: true)
+        .limit(50)
         .get(_server);
     return docs.docs.map(ClassroomTask.fromDoc).toList(growable: false);
   }
@@ -554,5 +600,49 @@ class FirestoreClassroomRepository implements ClassroomRepository {
           }),
         )
         .toList(growable: false);
+  }
+
+  @override
+  Future<List<ClassroomAnnouncement>> announcements(String code) async {
+    final docs = await _class(code)
+        .collection('announcements')
+        .orderBy('createdAtMs', descending: true)
+        .limit(30)
+        .get(_server);
+    return docs.docs
+        .map(ClassroomAnnouncement.fromDoc)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> postAnnouncement(
+    String code, {
+    required String title,
+    required String message,
+  }) async {
+    final cleanTitle = title.trim();
+    final cleanMsg = message.trim();
+    await _class(code).collection('announcements').add({
+      'title': cleanTitle,
+      'message': cleanMsg,
+      'authorUid': _uid,
+      'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await _recordClassroomAudit(
+      code,
+      action: 'announcement_create',
+      details: 'Posted announcement "$cleanTitle"',
+    );
+  }
+
+  @override
+  Future<void> deleteAnnouncement(String code, String announcementId) async {
+    await _class(code).collection('announcements').doc(announcementId).delete();
+    await _recordClassroomAudit(
+      code,
+      action: 'announcement_delete',
+      details: 'Deleted announcement $announcementId',
+    );
   }
 }

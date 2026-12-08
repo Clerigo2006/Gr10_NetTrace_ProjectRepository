@@ -6,8 +6,11 @@ import 'package:nettrace_development/services/admin_service.dart';
 import 'package:nettrace_development/services/app_config_service.dart';
 import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/services/game_updates_service.dart';
+import 'package:nettrace_development/services/leaderboard_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
+import 'package:nettrace_development/services/sandbox_presets_service.dart';
 import 'package:nettrace_development/services/security_report_service.dart';
+import 'package:nettrace_development/services/study_notes_service.dart';
 
 /// Riverpod providers for NetTrace's Firebase service layer.
 ///
@@ -52,6 +55,32 @@ final appRuntimeConfigProvider = FutureProvider.autoDispose<AppRuntimeConfig>((
   final configService = ref.watch(appConfigServiceProvider);
   return configService.fetch();
 });
+
+final leaderboardServiceProvider = Provider<LeaderboardService>(
+  (ref) => LeaderboardService.instance,
+);
+
+/// Fetches top campus rankings from Firestore `leaderboards/{uid}`.
+final leaderboardEntriesProvider =
+    FutureProvider.autoDispose<List<LeaderboardEntry>>((ref) {
+      final service = ref.watch(leaderboardServiceProvider);
+      return service.fetchTop();
+    });
+
+final sandboxPresetsServiceProvider = Provider<SandboxPresetsService>(
+  (ref) => SandboxPresetsService.instance,
+);
+
+final studyNotesServiceProvider = Provider<StudyNotesService>(
+  (ref) => StudyNotesService.instance,
+);
+
+/// Fetches dynamic study notes overrides from Firestore `studyNotes`.
+final remoteStudyNotesProvider =
+    FutureProvider.autoDispose<List<RemoteStudyNote>>((ref) {
+      final service = ref.watch(studyNotesServiceProvider);
+      return service.fetchNotes();
+    });
 
 /// Streams live cloud sync status transitions from [PlayerDatabaseService].
 final playerSyncStatusProvider = StreamProvider<PlayerSyncStatus>((ref) {

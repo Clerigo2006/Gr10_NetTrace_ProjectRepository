@@ -1,5 +1,6 @@
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
+import 'package:nettrace_development/services/sandbox_presets_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nettrace_development/sandbox/cisco_canvas_painter.dart';
@@ -485,6 +486,12 @@ class _SandboxScreenState extends State<SandboxScreen>
             ),
             const SizedBox(width: 6),
             _ToolbarButton(
+              label: 'PRESETS',
+              accentColor: const Color(0xFFF3A833),
+              onTap: _openPresetsDialog,
+            ),
+            const SizedBox(width: 6),
+            _ToolbarButton(
               label: 'CLEAR',
               onTap: () {
                 _topology.clearCanvas();
@@ -504,6 +511,163 @@ class _SandboxScreenState extends State<SandboxScreen>
         ),
       ),
     );
+  }
+
+  Future<void> _openPresetsDialog() async {
+    final nameCtrl = TextEditingController();
+    var presets = await SandboxPresetsService.instance.listPresets();
+    if (!mounted) {
+      nameCtrl.dispose();
+      return;
+    }
+    await showGameDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: const Color(0xFF10182B),
+          title: const Text(
+            'SANDBOX PRESETS',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: Color(0xFFF3A833),
+              fontSize: 13,
+            ),
+          ),
+          content: SizedBox(
+            width: 380,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: nameCtrl,
+                          maxLength: 48,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            counterText: '',
+                            labelText: 'Preset name',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () async {
+                          final clean = nameCtrl.text.trim();
+                          if (clean.isEmpty) return;
+                          await SandboxPresetsService.instance.savePreset(
+                            name: clean,
+                            topology: _topology.toJson(),
+                          );
+                          nameCtrl.clear();
+                          final refreshed = await SandboxPresetsService.instance
+                              .listPresets();
+                          if (ctx.mounted) {
+                            setDialogState(() => presets = refreshed);
+                          }
+                        },
+                        child: const Text('Save'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (presets.isEmpty)
+                    const Text(
+                      'No saved presets yet.',
+                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                    )
+                  else
+                    for (final preset in presets)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF152038),
+                          border: Border.all(color: const Color(0xFF2B3B56)),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    preset.name,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${preset.deviceCount} devices · ${preset.linkCount} links',
+                                    style: const TextStyle(
+                                      color: Color(0xFF94A3B8),
+                                      fontSize: 10.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                _topology.loadFromJson(preset.topology);
+                                if (mounted) {
+                                  setState(() {
+                                    _pendingSourceDeviceId = null;
+                                    _statusBanner =
+                                        'Loaded preset "${preset.name}".';
+                                  });
+                                }
+                                Navigator.of(ctx).pop();
+                              },
+                              child: const Text('Load'),
+                            ),
+                            IconButton(
+                              tooltip: 'Delete preset',
+                              onPressed: () async {
+                                await SandboxPresetsService.instance
+                                    .deletePreset(presetId: preset.id);
+                                final refreshed = await SandboxPresetsService
+                                    .instance
+                                    .listPresets();
+                                if (ctx.mounted) {
+                                  setDialogState(() => presets = refreshed);
+                                }
+                              },
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                size: 18,
+                                color: Color(0xFFEF4444),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameCtrl.dispose();
   }
 
   Widget _buildDeviceNode(NetworkDevice dev) {

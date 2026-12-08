@@ -276,10 +276,10 @@ class FirestoreAdminStore implements AdminStore {
   Future<AdminDashboardSnapshot> fetchSnapshot() async {
     final db = FirebaseFirestore.instance;
 
-    final usersSnap = await db.collection('users').get();
+    final usersSnap = await db.collection('users').limit(200).get();
     final Map<String, Map<String, dynamic>> moderationByUid = {};
     try {
-      final modSnap = await db.collection('userModeration').get();
+      final modSnap = await db.collection('userModeration').limit(200).get();
       for (final doc in modSnap.docs) {
         moderationByUid[doc.id] = doc.data();
       }
@@ -296,7 +296,7 @@ class FirestoreAdminStore implements AdminStore {
     }).toList()
       ..sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
 
-    final classroomsSnap = await db.collection('classrooms').get();
+    final classroomsSnap = await db.collection('classrooms').limit(200).get();
     final instructorIds = <String>{};
     for (final doc in classroomsSnap.docs) {
       final owner = (doc.data()['ownerId'] as String? ?? '').trim();
@@ -305,17 +305,17 @@ class FirestoreAdminStore implements AdminStore {
 
     int totalTasks = 0;
     try {
-      final tasksSnap = await db.collectionGroup('tasks').get();
-      totalTasks = tasksSnap.docs.length;
+      final taskCountSnap = await db.collectionGroup('tasks').count().get();
+      totalTasks = taskCountSnap.count ?? 0;
     } catch (_) {
-      // Fallback if collectionGroup query is unavailable: count per classroom.
+      // Fallback if aggregate count query is unavailable: count per classroom.
       for (final room in classroomsSnap.docs) {
-        final roomTasks = await room.reference.collection('tasks').get();
-        totalTasks += roomTasks.docs.length;
+        final roomTasks = await room.reference.collection('tasks').count().get();
+        totalTasks += roomTasks.count ?? 0;
       }
     }
 
-    final reportsSnap = await db.collection('securityReports').get();
+    final reportsSnap = await db.collection('securityReports').limit(100).get();
     final reports = reportsSnap.docs
         .map((doc) => PlayerReportRecord.fromDoc(doc.id, doc.data()))
         .toList()
@@ -324,6 +324,7 @@ class FirestoreAdminStore implements AdminStore {
     final updatesSnap = await db
         .collection('gameUpdates')
         .orderBy('publishedAtMs', descending: true)
+        .limit(40)
         .get();
     final updates = updatesSnap.docs
         .map((doc) => GameUpdateEntry.fromJson(doc.id, doc.data()))
@@ -391,7 +392,16 @@ class FirestoreAdminStore implements AdminStore {
         .collection('userModeration')
         .doc(uid)
         .set(modPayload, SetOptions(merge: true));
-    await db.collection('users').doc(uid).set(modPayload, SetOptions(merge: true));
+    // Strip legacy moderation keys from users/{uid} so userModeration/{uid} stays authoritative.
+    try {
+      await db.collection('users').doc(uid).update({
+        'accountStatus': FieldValue.delete(),
+        'statusReason': FieldValue.delete(),
+        'suspendedUntilMs': FieldValue.delete(),
+        'moderatedBy': FieldValue.delete(),
+        'moderatedAtMs': FieldValue.delete(),
+      });
+    } catch (_) {}
 
     final action = status == 'banned'
         ? 'ban'
@@ -419,16 +429,25 @@ class FirestoreAdminStore implements AdminStore {
   Future<void> deleteAccount(String uid) async {
     final db = FirebaseFirestore.instance;
     final userRef = db.collection('users').doc(uid);
-    try {
-      final saves = await userRef.collection('saves').get();
-      for (final doc in saves.docs) {
-        await doc.reference.delete();
-      }
-    } catch (_) {}
+    for (final subcollection in const ['saves', 'sandboxPresets']) {
+      try {
+        final docs = await userRef.collection(subcollection).get();
+        for (final doc in docs.docs) {
+          await doc.reference.delete();
+        }
+      } catch (_) {}
+    }
     await userRef.delete();
-    try {
-      await db.collection('userModeration').doc(uid).delete();
-    } catch (_) {}
+    for (final future in [
+      db.collection('userModeration').doc(uid).delete(),
+      db.collection('leaderboards').doc(uid).delete(),
+      db.collection('classroomAccounts').doc(uid).collection('settings').doc('owned').delete(),
+      db.collection('classroomAccounts').doc(uid).collection('settings').doc('joined').delete(),
+    ]) {
+      try {
+        await future;
+      } catch (_) {}
+    }
     try {
       final moderatorUid = FirebaseAuth.instance.currentUser?.uid ?? 'admin';
       await db.collection('adminModerationLogs').add({

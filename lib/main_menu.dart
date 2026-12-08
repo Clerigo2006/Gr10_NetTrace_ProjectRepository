@@ -357,6 +357,31 @@ class _MainMenuState extends State<MainMenu> {
                             ],
                             Semantics(
                               button: true,
+                              label: 'Leaderboard',
+                              child: GamePressable(
+                                key: const Key('main_menu_leaderboard_btn'),
+                                onTap: () => showLeaderboardModal(context),
+                                child: CustomPaint(
+                                  painter: const PixelChamferPainter(
+                                    fillColor: Color(0xDD141C2E),
+                                    borderColor: Color(0xFF546082),
+                                    notchSize: 3,
+                                    borderWidth: 2,
+                                  ),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(13),
+                                    child: Icon(
+                                      Icons.emoji_events_outlined,
+                                      color: Color(0xFFF3A833),
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Semantics(
+                              button: true,
                               label: 'Report Issue',
                               child: GamePressable(
                                 key: const Key('main_menu_report_btn'),

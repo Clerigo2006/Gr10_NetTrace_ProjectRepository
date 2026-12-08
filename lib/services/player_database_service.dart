@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/game_updates_service.dart';
+import 'package:nettrace_development/services/leaderboard_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -255,6 +256,8 @@ class FirestoreCloudUserStore implements CloudUserStore {
     final leanPayload = Map<String, dynamic>.from(data)
       ..remove('saveSlots')
       ..remove('sandboxTopology')
+      ..remove('auditLogs')
+      ..remove('notifications')
       ..['highestChapter'] = highestChapter
       ..['saveSlotCount'] = activeSlotCount
       ..['saveSlotsSummary'] = slotSummary;
@@ -269,26 +272,56 @@ class FirestoreCloudUserStore implements CloudUserStore {
       for (final key in _moderationKeys) {
         leanPayload.remove(key);
       }
+    } else {
+      try {
+        await firestore.collection('userModeration').doc(uid).set({
+          'accountStatus': 'active',
+          'statusReason': '',
+          'suspendedUntilMs': null,
+          'moderatedBy': 'system_auto_unsuspend',
+          'moderatedAtMs': DateTime.now().millisecondsSinceEpoch,
+        }, SetOptions(merge: true));
+      } catch (error) {
+        debugPrint('Could not clear userModeration/$uid on expiry: $error');
+      }
     }
 
     await firestore.runTransaction((transaction) async {
       final current = (await transaction.get(ref)).data();
-      final snapshot = {
+      final snapshot = <String, dynamic>{
         ...leanPayload,
         if (_snapshotTime(current) > _snapshotTime(leanPayload)) ...?current,
         'highestChapter': highestChapter,
         'saveSlotCount': activeSlotCount,
         'saveSlotsSummary': slotSummary,
       };
+      snapshot.remove('saveSlots');
+      snapshot.remove('sandboxTopology');
+      snapshot.remove('auditLogs');
+      snapshot.remove('notifications');
       if (!isClearingExpiredSuspension) {
         for (final key in _moderationKeys) {
           snapshot.remove(key);
         }
       }
+
+      final keysToMerge = snapshot.keys.toList();
+      for (final legacyField in const [
+        'saveSlots',
+        'sandboxTopology',
+        'auditLogs',
+        'notifications',
+      ]) {
+        if (current != null && current.containsKey(legacyField)) {
+          snapshot[legacyField] = FieldValue.delete();
+          keysToMerge.add(legacyField);
+        }
+      }
+
       transaction.set(
         ref,
         snapshot,
-        SetOptions(mergeFields: snapshot.keys.toList()),
+        SetOptions(mergeFields: keysToMerge),
       );
     });
   }
@@ -548,6 +581,7 @@ class PlayerDatabaseService {
     try {
       await _cloudStore.writeUserDoc(uid, payload);
       syncStatus.value = PlayerSyncStatus.cloudSynced;
+      unawaited(LeaderboardService.instance.syncFromAppState(uid));
     } catch (error, stackTrace) {
       debugPrint('Cloud profile write failed: $error\n$stackTrace');
       syncStatus.value = localSaved

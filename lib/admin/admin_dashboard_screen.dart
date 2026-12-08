@@ -6,6 +6,7 @@ import 'package:nettrace_development/services/admin_service.dart';
 import 'package:nettrace_development/services/app_config_service.dart';
 import 'package:nettrace_development/services/game_updates_service.dart';
 import 'package:nettrace_development/services/security_report_service.dart';
+import 'package:nettrace_development/services/study_notes_service.dart';
 import 'package:nettrace_development/state/app_providers.dart';
 import 'package:nettrace_development/widget/account_restriction_overlay.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
@@ -64,6 +65,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool _savingConfig = false;
   bool _showModerationLogs = false;
 
+  // Remote study notes form (`studyNotes/{noteId}`)
+  String _noteTopicKey = 'ios';
+  final TextEditingController _noteTitleCtrl = TextEditingController();
+  final TextEditingController _noteKeyCtrl = TextEditingController();
+  final TextEditingController _noteValCtrl = TextEditingController();
+  bool _savingNote = false;
+
   @override
   void initState() {
     super.initState();
@@ -81,6 +89,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _minVersionCtrl.dispose();
     _termsVersionCtrl.dispose();
     _maintMsgCtrl.dispose();
+    _noteTitleCtrl.dispose();
+    _noteKeyCtrl.dispose();
+    _noteValCtrl.dispose();
     super.dispose();
   }
 
@@ -129,6 +140,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       }
       final snap = await adminService.fetchDashboard();
       final cfg = await AppConfigService.instance.fetch();
+      await StudyNotesService.instance.fetchNotes();
       if (!mounted) return;
       setState(() {
         _authorized = true;
@@ -1045,6 +1057,186 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
           const SizedBox(height: 16),
           _buildRemoteConfigCard(),
+          const SizedBox(height: 16),
+          _buildStudyNotesCard(),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _publishStudyNote() async {
+    final title = _noteTitleCtrl.text.trim();
+    final keyCol = _noteKeyCtrl.text.trim();
+    final valCol = _noteValCtrl.text.trim();
+    if (title.isEmpty || keyCol.isEmpty || valCol.isEmpty) {
+      _snack('Enter title, label/command, and description.', error: true);
+      return;
+    }
+    setState(() => _savingNote = true);
+    try {
+      await StudyNotesService.instance.publishNote(
+        topicKey: _noteTopicKey,
+        title: title,
+        rows: [
+          [keyCol, valCol],
+        ],
+      );
+      _noteTitleCtrl.clear();
+      _noteKeyCtrl.clear();
+      _noteValCtrl.clear();
+      _snack('Published study note to Firestore.');
+    } catch (e) {
+      _snack('Failed to publish note: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _savingNote = false);
+    }
+  }
+
+  Widget _buildStudyNotesCard() {
+    final notes = StudyNotesService.instance.notes;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _surface,
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'DYNAMIC STUDY NOTES (studyNotes)',
+            style: TextStyle(
+              fontFamily: 'Silkscreen',
+              color: _cyan,
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: _noteTopicKey,
+            dropdownColor: _surfaceAlt,
+            decoration: const InputDecoration(
+              isDense: true,
+              labelText: 'Study Notes Topic',
+              labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+            ),
+            items: [
+              for (final entry in StudyNotesService.topicLabels.entries)
+                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _noteTopicKey = v);
+            },
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _noteTitleCtrl,
+            style: const TextStyle(color: Colors.white, fontSize: 12),
+            decoration: const InputDecoration(
+              isDense: true,
+              labelText: 'Note title',
+              labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+              enabledBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: _border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: _amber),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _noteKeyCtrl,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Command / Term',
+                    labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _amber),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _noteValCtrl,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Description',
+                    labelStyle: TextStyle(color: _muted, fontSize: 10.5),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: _amber),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: _actionChip(
+              _savingNote ? 'PUBLISHING...' : 'ADD STUDY NOTE',
+              _cyan,
+              _savingNote ? () {} : _publishStudyNote,
+            ),
+          ),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            for (final n in notes)
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: _surfaceAlt,
+                  border: Border.all(color: _border),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '[${StudyNotesService.topicLabels[n.topicKey] ?? n.topicKey}] ${n.title}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (n.rows.isNotEmpty)
+                            Text(
+                              n.rows.first.join(' -> '),
+                              style: const TextStyle(
+                                color: _muted,
+                                fontSize: 10.5,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    _actionChip('DELETE', _red, () async {
+                      await StudyNotesService.instance.deleteNote(n.id);
+                      if (mounted) setState(() {});
+                    }),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );
