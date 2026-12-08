@@ -296,7 +296,7 @@ class _BeginnerFieldLabDialogState extends State<_BeginnerFieldLabDialog> {
                         border: Border.all(
                           color: alreadyDone
                               ? const Color(0xFF34D399)
-                              : const Color(0xFFFBBF24),
+                              : const Color(0xFFF3A833),
                           width: 1.3,
                         ),
                       ),
@@ -386,6 +386,7 @@ class _BeginnerFieldLabDialogState extends State<_BeginnerFieldLabDialog> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
+              borderRadius: BorderRadius.all(Radius.circular(9)),
               color: const Color(0xFF102A22),
               border: Border.all(color: const Color(0xFF22C55E), width: 1.5),
             ),
@@ -763,7 +764,7 @@ class _Rj45CrimperLabGameState extends State<_Rj45CrimperLabGame> {
                               ),
                               decoration: BoxDecoration(
                                 color: filled
-                                    ? const Color(0xFFFBBF24)
+                                    ? const Color(0xFFF3A833)
                                     : const Color(0xFF233047),
                                 borderRadius: BorderRadius.circular(2),
                               ),
@@ -809,6 +810,7 @@ class _Rj45CrimperLabGameState extends State<_Rj45CrimperLabGame> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
+                      borderRadius: BorderRadius.all(Radius.circular(9)),
                       color: const Color(0xFF141C2E),
                       border: Border.all(color: wire.color, width: 1.5),
                     ),
@@ -1259,7 +1261,7 @@ class _VlanMacSorterLabGameState extends State<_VlanMacSorterLabGame> {
                       decoration: BoxDecoration(
                         color: activePort
                             ? (isRogue
-                                ? const Color(0xFFEF4444)
+                                ? const Color(0xFFF87171)
                                 : const Color(0xFF34D399))
                             : const Color(0xFF17243B),
                         borderRadius: BorderRadius.circular(3),
@@ -1441,7 +1443,7 @@ class _LabBanner extends StatelessWidget {
             stepLabel,
             style: const TextStyle(
               fontFamily: 'Silkscreen',
-              color: Color(0xFF38E8FF),
+              color: Color(0xFF38BDF8),
               fontSize: 8.5,
               fontWeight: FontWeight.w700,
             ),
@@ -1475,7 +1477,7 @@ class _OptionButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xFF17243B),
           borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: const Color(0xFFFBBF24), width: 1.3),
+          border: Border.all(color: const Color(0xFFF3A833), width: 1.3),
         ),
         child: Text(
           label,
@@ -1513,7 +1515,7 @@ class _StaticTag extends StatelessWidget {
         label,
         style: TextStyle(
           fontFamily: 'Silkscreen',
-          color: highlight ? const Color(0xFF38E8FF) : Colors.white,
+          color: highlight ? const Color(0xFF38BDF8) : Colors.white,
           fontSize: 8.5,
           fontWeight: FontWeight.w700,
         ),
@@ -1534,7 +1536,7 @@ class _FeedbackBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF2A1810),
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFFFBBF24), width: 1.3),
+        border: Border.all(color: const Color(0xFFF3A833), width: 1.3),
       ),
       child: Text(
         message,

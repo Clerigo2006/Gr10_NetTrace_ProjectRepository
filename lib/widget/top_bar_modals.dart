@@ -8,6 +8,7 @@ import 'package:nettrace_development/services/security_report_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/input_field.dart';
+import 'package:nettrace_development/widget/nettrace_theme.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 import 'package:nettrace_development/widget/virtual_thumbstick.dart';
@@ -348,6 +349,7 @@ class _NoteDialogState extends State<_NoteDialog> {
                 child: Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
+                    borderRadius: BorderRadius.all(Radius.circular(9)),
                     color: const Color(0xFF0D1526),
                     border: Border.all(
                       color: const Color(0xFF2B3550),
@@ -413,7 +415,7 @@ class _NoteDialogState extends State<_NoteDialog> {
             'OSI MODEL',
             style: TextStyle(
               fontFamily: 'Silkscreen',
-              color: Color(0xFF38E8FF),
+              color: NetTraceColors.cyan,
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
             ),
@@ -482,7 +484,7 @@ class _NoteDialogState extends State<_NoteDialog> {
             'IPV4 SUBNET MASKS',
             style: TextStyle(
               fontFamily: 'Silkscreen',
-              color: Color(0xFF38E8FF),
+              color: NetTraceColors.cyan,
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
             ),
@@ -638,7 +640,7 @@ class _NoteDialogState extends State<_NoteDialog> {
     title,
     style: const TextStyle(
       fontFamily: 'Silkscreen',
-      color: Color(0xFF38E8FF),
+      color: NetTraceColors.cyan,
       fontSize: 10.5,
       fontWeight: FontWeight.w700,
     ),
@@ -785,6 +787,7 @@ class _NoteDialogState extends State<_NoteDialog> {
               child: Container(
                 padding: EdgeInsets.all(tight ? 6 : 10),
                 decoration: BoxDecoration(
+                  borderRadius: BorderRadius.all(Radius.circular(9)),
                   color: const Color(0xFF101722),
                   border: Border.all(color: const Color(0xFF334155), width: 1.1),
                 ),
@@ -820,7 +823,7 @@ class _NoteDialogState extends State<_NoteDialog> {
                 'NOTES SAVED',
                 style: TextStyle(
                   fontFamily: 'Silkscreen',
-                  color: Color(0xFF38E8FF),
+                  color: NetTraceColors.cyan,
                   fontSize: 9.5,
                 ),
               ),
@@ -882,6 +885,7 @@ class _NoteTopicTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6.5),
         decoration: BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(9)),
           color: selected ? const Color(0xFF141C2E) : const Color(0xFF0B1220),
           border: Border.all(
             color: selected ? const Color(0xFFF3A833) : const Color(0xFF2B3550),
@@ -1110,7 +1114,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               const SizedBox(height: 8),
               Text(
                 _signOutError!,
-                style: const TextStyle(color: Color(0xFFFCA5A5)),
+                style: const TextStyle(color: Color(0xFFF87171)),
               ),
             ],
             const SizedBox(height: 12),
@@ -1243,18 +1247,21 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
           ),
           Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
-              TextButton(
-                onPressed: () => _openCredentialSettings(
+              NetTraceChip(
+                label: 'Google account security',
+                tone: NetTraceChipTone.cyan,
+                onTap: () => _openCredentialSettings(
                   Uri.parse('https://myaccount.google.com/security'),
                 ),
-                child: const Text('Google account security'),
               ),
-              TextButton(
-                onPressed: () => _openCredentialSettings(
+              NetTraceChip(
+                label: 'GitHub account security',
+                tone: NetTraceChipTone.cyan,
+                onTap: () => _openCredentialSettings(
                   Uri.parse('https://github.com/settings/security'),
                 ),
-                child: const Text('GitHub account security'),
               ),
             ],
           ),
@@ -1331,23 +1338,25 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
               style: TextStyle(color: Color(0xFFCBD5E1)),
             ),
           if (_error != null)
-            Text(_error!, style: const TextStyle(color: Color(0xFFFCA5A5))),
+            Text(_error!, style: const TextStyle(color: NetTraceColors.danger)),
           if (_submitted)
             const Text(
               'Report sent. Thank you for helping protect NetTrace.',
-              style: TextStyle(color: Color(0xFF86EFAC)),
+              style: TextStyle(color: NetTraceColors.success),
             ),
           const SizedBox(height: 8),
-          FilledButton(
-            onPressed: !signedIn || _submitting || _submitted
-                ? null
-                : _submitReport,
-            child: Text(
-              _submitting
-                  ? 'Sendingâ€¦'
+          Align(
+            alignment: Alignment.centerLeft,
+            child: NetTraceChip(
+              label: _submitting
+                  ? 'Sending...'
                   : _submitted
                   ? 'Report sent'
                   : 'Send report',
+              tone: NetTraceChipTone.primary,
+              onTap: !signedIn || _submitting || _submitted
+                  ? null
+                  : _submitReport,
             ),
           ),
           const SizedBox(height: 14),
@@ -1380,6 +1389,7 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
                       margin: const EdgeInsets.only(bottom: 6),
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
+                        borderRadius: BorderRadius.all(Radius.circular(9)),
                         color: const Color(0xFF090E1A),
                         border: Border.all(color: const Color(0xFF2B3B56)),
                       ),
@@ -1390,7 +1400,7 @@ class _SecurityPrivacyDialogState extends State<_SecurityPrivacyDialog> {
                             entry.action.toUpperCase(),
                             style: const TextStyle(
                               fontFamily: 'Silkscreen',
-                              color: Color(0xFF38BDF8),
+                              color: NetTraceColors.cyan,
                               fontSize: 9,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1427,6 +1437,7 @@ class _StatBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(9)),
         color: const Color(0xFF141C2E),
         border: Border.all(color: const Color(0xFF2B3550), width: 1.5),
       ),
@@ -1452,7 +1463,7 @@ class _StatBox extends StatelessWidget {
               maxLines: 1,
               style: const TextStyle(
                 fontFamily: 'Silkscreen',
-                color: Color(0xFF38E8FF),
+                color: NetTraceColors.cyan,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
@@ -1468,29 +1479,6 @@ class _StatBox extends StatelessWidget {
 // 3. SETTINGS MODAL (Controls, Audio, Video, Account)
 // ---------------------------------------------------------------------------
 enum _SettingsCategory { all, controls, audio, video, account }
-
-/// Colors shared with the main menu, the modal shell, and the pixel buttons.
-abstract final class _SettingsColors {
-  static const Color backdropTop = Color(0xFF0B1424);
-  static const Color backdrop = Color(0xFF070D18);
-  static const Color panel = Color(0xFF101726);
-  static const Color panelDeep = Color(0xFF0E1422);
-  static const Color navy = Color(0xFF141C2E);
-  static const Color navyRaised = Color(0xFF1B2744);
-  static const Color slate = Color(0xFF546082);
-  static const Color slateSoft = Color(0xFF3E4E6E);
-  static const Color rule = Color(0xFF2B3550);
-  static const Color divider = Color(0xFF1E2C44);
-  static const Color gold = Color(0xFFF3A833);
-  static const Color amberFill = Color(0xFF2A2110);
-  static const Color cyan = Color(0xFF38BDF8);
-  static const Color cyanSoft = Color(0xFF7DD3FC);
-  static const Color muted = Color(0xFF94A3B8);
-  static const Color mutedDeep = Color(0xFF64748B);
-  static const Color danger = Color(0xFFF87171);
-  static const Color dangerFill = Color(0xFF28121B);
-  static const Color success = Color(0xFF22C55E);
-}
 
 class _SettingsDialog extends StatefulWidget {
   const _SettingsDialog({this.guidedRouteEnabled, this.onGuidedRouteChanged});
@@ -1521,7 +1509,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         _SettingRow(
           title: 'LEFT-HANDED CONTROLS',
           subtitle: 'Place the thumbstick on the right',
-          trailing: _SettingsToggle(
+          trailing: NetTraceToggle(
             value: state.leftHandedControls,
             onTap: () => state.setLeftHandedControls(!state.leftHandedControls),
           ),
@@ -1534,9 +1522,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           title: 'TOUCH INPUT CHECK',
           subtitle: 'Test movement and action buttons',
           stackBelow: 380,
-          trailing: _SettingsChip(
+          trailing: NetTraceChip(
             label: 'TEST TOUCH CONTROLS',
-            tone: _ChipTone.cyan,
+            tone: NetTraceChipTone.cyan,
             onTap: () => showTouchControlTestModal(context),
           ),
         ),
@@ -1569,7 +1557,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         _SettingRow(
           title: 'IN-GAME MUSIC',
           subtitle: 'Music for gameplay and cutscenes',
-          trailing: _SettingsToggle(
+          trailing: NetTraceToggle(
             value: state.inGameMusicEnabled,
             onTap: () => state.setInGameMusicEnabled(!state.inGameMusicEnabled),
           ),
@@ -1592,7 +1580,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         _SettingRow(
           title: 'BACKGROUND MOTION',
           subtitle: 'Animate menu backgrounds',
-          trailing: _SettingsToggle(
+          trailing: NetTraceToggle(
             value: state.backgroundMotion,
             onTap: () => state.setBackgroundMotion(!state.backgroundMotion),
           ),
@@ -1600,7 +1588,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         _SettingRow(
           title: 'SHADERS & BLOOM',
           subtitle: 'Render glow and lighting passes',
-          trailing: _SettingsToggle(
+          trailing: NetTraceToggle(
             value: state.highQualityShaders,
             onTap: () => state.setHighQualityShaders(!state.highQualityShaders),
           ),
@@ -1621,21 +1609,21 @@ class _SettingsDialogState extends State<_SettingsDialog> {
             final (label, color) = switch (status) {
               PlayerSyncStatus.idle => (
                 'WAITING FOR SAVE',
-                _SettingsColors.muted,
+                NetTraceColors.muted,
               ),
               PlayerSyncStatus.syncing => (
                 'SYNCING PROGRESS',
-                _SettingsColors.cyan,
+                NetTraceColors.cyan,
               ),
               PlayerSyncStatus.cloudSynced => (
                 'CLOUD SAVE COMPLETE',
-                _SettingsColors.success,
+                NetTraceColors.success,
               ),
               PlayerSyncStatus.localOnly => (
                 'SAVED ON THIS DEVICE',
-                _SettingsColors.gold,
+                NetTraceColors.gold,
               ),
-              PlayerSyncStatus.error => ('SAVE FAILED', _SettingsColors.danger),
+              PlayerSyncStatus.error => ('SAVE FAILED', NetTraceColors.danger),
             };
             final canRetry =
                 (status == PlayerSyncStatus.localOnly &&
@@ -1646,9 +1634,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               subtitle: label,
               subtitleColor: color,
               trailing: canRetry
-                  ? _SettingsChip(
+                  ? NetTraceChip(
                       label: 'RETRY',
-                      tone: _ChipTone.gold,
+                      tone: NetTraceChipTone.gold,
                       onTap: () =>
                           PlayerDatabaseService.instance.syncCurrentState(),
                     )
@@ -1664,9 +1652,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              _SettingsChip(
+              NetTraceChip(
                 label: 'EXPORT',
-                tone: _ChipTone.cyan,
+                tone: NetTraceChipTone.cyan,
                 onTap: () async {
                   final backup = PlayerDatabaseService.instance
                       .exportBackupJson();
@@ -1679,9 +1667,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   );
                 },
               ),
-              _SettingsChip(
+              NetTraceChip(
                 label: 'RESTORE',
-                tone: _ChipTone.primary,
+                tone: NetTraceChipTone.primary,
                 onTap: () => showGameDialog<void>(
                   context: context,
                   builder: (_) => const _BackupRestoreDialog(),
@@ -1694,9 +1682,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           title: 'NOTIFICATIONS',
           subtitle: 'Review classroom, sync, and security alerts',
           stackBelow: 380,
-          trailing: _SettingsChip(
+          trailing: NetTraceChip(
             label: 'OPEN',
-            tone: _ChipTone.cyan,
+            tone: NetTraceChipTone.cyan,
             onTap: () => showNotificationsModal(context),
           ),
         ),
@@ -1704,9 +1692,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           title: 'SECURITY & PRIVACY',
           subtitle: 'View audit logs, credentials, and report issues',
           stackBelow: 380,
-          trailing: _SettingsChip(
+          trailing: NetTraceChip(
             label: 'VIEW',
-            tone: _ChipTone.gold,
+            tone: NetTraceChipTone.gold,
             onTap: () => showGameDialog<void>(
               context: context,
               builder: (_) => const _SecurityPrivacyDialog(),
@@ -1717,9 +1705,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           title: 'TERMS & CONDITIONS',
           subtitle: 'Read app rules and data policy',
           stackBelow: 380,
-          trailing: _SettingsChip(
+          trailing: NetTraceChip(
             label: 'READ',
-            tone: _ChipTone.cyan,
+            tone: NetTraceChipTone.cyan,
             onTap: () => showTermsAndConditionsModal(context),
           ),
         ),
@@ -1727,9 +1715,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           title: 'SIGN OUT',
           subtitle: 'Return to the login screen',
           stackBelow: 380,
-          trailing: _SettingsChip(
+          trailing: NetTraceChip(
             label: 'LOG OUT',
-            tone: _ChipTone.danger,
+            tone: NetTraceChipTone.danger,
             onTap: () async {
               await AuthService.instance.signOut();
               if (!context.mounted) return;
@@ -1750,7 +1738,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     final double railWidth = iconRail ? 64.0 : (width < 520 ? 124.0 : 164.0);
 
     return Dialog.fullscreen(
-      backgroundColor: _SettingsColors.backdrop,
+      backgroundColor: NetTraceColors.backdrop,
       child: SafeArea(
         maintainBottomViewPadding: true,
         child: DecoratedBox(
@@ -1758,7 +1746,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [_SettingsColors.backdropTop, _SettingsColors.backdrop],
+              colors: [NetTraceColors.backdropTop, NetTraceColors.backdrop],
             ),
           ),
           child: Column(
@@ -1832,9 +1820,9 @@ class _SettingsHeader extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 50),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: const BoxDecoration(
-        color: _SettingsColors.panel,
+        color: NetTraceColors.panel,
         border: Border(
-          bottom: BorderSide(color: _SettingsColors.rule, width: 2),
+          bottom: BorderSide(color: NetTraceColors.rule, width: 2),
         ),
       ),
       child: Row(
@@ -1847,8 +1835,8 @@ class _SettingsHeader extends StatelessWidget {
               onTap: onClose,
               child: const CustomPaint(
                 painter: PixelChamferPainter(
-                  fillColor: _SettingsColors.navy,
-                  borderColor: _SettingsColors.slate,
+                  fillColor: NetTraceColors.navy,
+                  borderColor: NetTraceColors.slate,
                   notchSize: 2,
                   borderWidth: 1.5,
                 ),
@@ -1872,7 +1860,7 @@ class _SettingsHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Silkscreen',
-                color: _SettingsColors.gold,
+                color: NetTraceColors.gold,
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.8,
@@ -1880,7 +1868,7 @@ class _SettingsHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          _SettingsChip(label: 'DONE', tone: _ChipTone.primary, onTap: onClose),
+          NetTraceChip(label: 'DONE', tone: NetTraceChipTone.primary, onTap: onClose),
         ],
       ),
     );
@@ -1912,8 +1900,8 @@ class _SettingsRail extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomPaint(
       painter: const PixelChamferPainter(
-        fillColor: _SettingsColors.panel,
-        borderColor: _SettingsColors.slateSoft,
+        fillColor: NetTraceColors.panel,
+        borderColor: NetTraceColors.slateSoft,
         notchSize: 3,
         borderWidth: 2,
       ),
@@ -1951,7 +1939,7 @@ class _SettingsNavGroup extends StatelessWidget {
     if (iconOnly) {
       return const Padding(
         padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Divider(height: 1, thickness: 1, color: _SettingsColors.divider),
+        child: Divider(height: 1, thickness: 1, color: NetTraceColors.divider),
       );
     }
     return Padding(
@@ -1962,7 +1950,7 @@ class _SettingsNavGroup extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           fontFamily: 'Silkscreen',
-          color: _SettingsColors.mutedDeep,
+          color: NetTraceColors.mutedDeep,
           fontSize: 8,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.6,
@@ -1990,8 +1978,8 @@ class _SettingsNavTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color accent = selected
-        ? _SettingsColors.gold
-        : _SettingsColors.muted;
+        ? NetTraceColors.gold
+        : NetTraceColors.muted;
     final iconWidget = Icon(icon, size: 16, color: accent);
 
     final tab = Semantics(
@@ -2010,10 +1998,10 @@ class _SettingsNavTab extends StatelessWidget {
             vertical: 9,
           ),
           decoration: BoxDecoration(
-            color: selected ? _SettingsColors.navyRaised : Colors.transparent,
+            color: selected ? NetTraceColors.navyRaised : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
             border: Border.all(
-              color: selected ? _SettingsColors.gold : Colors.transparent,
+              color: selected ? NetTraceColors.gold : Colors.transparent,
               width: 1.5,
             ),
           ),
@@ -2071,8 +2059,8 @@ class _SettingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomPaint(
       painter: const PixelChamferPainter(
-        fillColor: _SettingsColors.panel,
-        borderColor: _SettingsColors.slateSoft,
+        fillColor: NetTraceColors.panel,
+        borderColor: NetTraceColors.slateSoft,
         notchSize: 3,
         borderWidth: 2,
       ),
@@ -2087,7 +2075,7 @@ class _SettingsSection extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 1),
-                  child: Icon(icon, size: 16, color: _SettingsColors.gold),
+                  child: Icon(icon, size: 16, color: NetTraceColors.gold),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -2098,7 +2086,7 @@ class _SettingsSection extends StatelessWidget {
                         title,
                         style: const TextStyle(
                           fontFamily: 'Silkscreen',
-                          color: _SettingsColors.gold,
+                          color: NetTraceColors.gold,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.6,
@@ -2108,7 +2096,7 @@ class _SettingsSection extends StatelessWidget {
                       Text(
                         subtitle,
                         style: const TextStyle(
-                          color: _SettingsColors.muted,
+                          color: NetTraceColors.muted,
                           fontSize: 11,
                         ),
                       ),
@@ -2118,7 +2106,7 @@ class _SettingsSection extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 2, thickness: 2, color: _SettingsColors.rule),
+          const Divider(height: 2, thickness: 2, color: NetTraceColors.rule),
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0)
               const Divider(
@@ -2126,7 +2114,7 @@ class _SettingsSection extends StatelessWidget {
                 thickness: 1,
                 indent: 14,
                 endIndent: 14,
-                color: _SettingsColors.divider,
+                color: NetTraceColors.divider,
               ),
             children[i],
           ],
@@ -2143,7 +2131,7 @@ class _SettingRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.trailing,
-    this.subtitleColor = _SettingsColors.muted,
+    this.subtitleColor = NetTraceColors.muted,
     this.stackBelow = 0,
   });
 
@@ -2196,168 +2184,6 @@ class _SettingRow extends StatelessWidget {
   }
 }
 
-class _SettingsToggle extends StatelessWidget {
-  const _SettingsToggle({required this.value, required this.onTap});
-
-  final bool value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final Duration duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 140);
-
-    return Semantics(
-      toggled: value,
-      child: GamePressable(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: duration,
-          width: 72,
-          height: 30,
-          decoration: BoxDecoration(
-            color: value
-                ? _SettingsColors.amberFill
-                : _SettingsColors.panelDeep,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(
-              color: value ? _SettingsColors.gold : _SettingsColors.slateSoft,
-              width: 2,
-            ),
-          ),
-          child: Stack(
-            children: [
-              Positioned(
-                top: 0,
-                bottom: 0,
-                left: value ? 0 : null,
-                right: value ? null : 0,
-                width: 40,
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      value ? 'ON' : 'OFF',
-                      style: TextStyle(
-                        fontFamily: 'Silkscreen',
-                        color: value ? Colors.white : _SettingsColors.muted,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              AnimatedAlign(
-                duration: duration,
-                curve: Curves.easeOutCubic,
-                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  margin: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: value
-                        ? _SettingsColors.gold
-                        : _SettingsColors.mutedDeep,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: _SettingsColors.panel,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-enum _ChipTone { cyan, gold, danger, primary }
-
-/// Small rounded action button that follows the CyberButton color rules.
-class _SettingsChip extends StatelessWidget {
-  const _SettingsChip({
-    required this.label,
-    required this.onTap,
-    this.tone = _ChipTone.cyan,
-  });
-
-  final String label;
-  final VoidCallback? onTap;
-  final _ChipTone tone;
-
-  Color get _accent => switch (tone) {
-    _ChipTone.cyan => _SettingsColors.cyan,
-    _ChipTone.gold || _ChipTone.primary => _SettingsColors.gold,
-    _ChipTone.danger => _SettingsColors.danger,
-  };
-
-  Color get _base => switch (tone) {
-    _ChipTone.primary => _SettingsColors.amberFill,
-    _ChipTone.danger => _SettingsColors.dangerFill,
-    _ => _SettingsColors.navy,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      label: label,
-      excludeSemantics: true,
-      child: GamePressable.builder(
-        onTap: onTap,
-        builder: (hovered, pressed) {
-          final Color fill = pressed
-              ? _accent
-              : (hovered
-                    ? Color.alphaBlend(_accent.withValues(alpha: 0.16), _base)
-                    : _base);
-          final Color textColor = pressed
-              ? _SettingsColors.panel
-              : (tone == _ChipTone.primary ? Colors.white : _accent);
-          return CustomPaint(
-            painter: PixelChamferPainter(
-              fillColor: fill,
-              borderColor: _accent,
-              notchSize: 2,
-              borderWidth: 1.5,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 34),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Silkscreen',
-                      color: textColor,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
 class _GuidedRouteSetting extends StatefulWidget {
   const _GuidedRouteSetting({required this.enabled, required this.onChanged});
 
@@ -2396,7 +2222,7 @@ class _GuidedRouteSettingState extends State<_GuidedRouteSetting> {
     return _SettingRow(
       title: 'SHOW GUIDED ROUTE',
       subtitle: 'Draw the campus path to your next goal',
-      trailing: _SettingsToggle(value: _enabled, onTap: _toggle),
+      trailing: NetTraceToggle(value: _enabled, onTap: _toggle),
     );
   }
 }
@@ -2434,7 +2260,7 @@ class _TouchSizeRow extends StatelessWidget {
                 percent,
                 style: const TextStyle(
                   fontFamily: 'Silkscreen',
-                  color: _SettingsColors.gold,
+                  color: NetTraceColors.gold,
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
@@ -2444,7 +2270,7 @@ class _TouchSizeRow extends StatelessWidget {
           const SizedBox(height: 3),
           const Text(
             'Scale the thumbstick and action buttons',
-            style: TextStyle(color: _SettingsColors.muted, fontSize: 11),
+            style: TextStyle(color: NetTraceColors.muted, fontSize: 11),
           ),
           const SizedBox(height: 4),
           Semantics(
@@ -2455,16 +2281,16 @@ class _TouchSizeRow extends StatelessWidget {
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 6,
                 trackShape: const RoundedRectSliderTrackShape(),
-                activeTrackColor: _SettingsColors.cyan,
+                activeTrackColor: NetTraceColors.cyan,
                 inactiveTrackColor: const Color(0xFF1E293B),
                 activeTickMarkColor: const Color(0xFF0B3A52),
-                inactiveTickMarkColor: _SettingsColors.slateSoft,
+                inactiveTickMarkColor: NetTraceColors.slateSoft,
                 thumbShape: const _SettingsSliderThumb(),
                 overlayShape: SliderComponentShape.noOverlay,
-                valueIndicatorColor: _SettingsColors.navy,
+                valueIndicatorColor: NetTraceColors.navy,
                 valueIndicatorTextStyle: const TextStyle(
                   fontFamily: 'Silkscreen',
-                  color: _SettingsColors.gold,
+                  color: NetTraceColors.gold,
                   fontSize: 10,
                 ),
               ),
@@ -2516,11 +2342,11 @@ class _SettingsSliderThumb extends SliderComponentShape {
         ..color = const Color(0x66000000)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
     );
-    canvas.drawRRect(rrect, Paint()..color = _SettingsColors.gold);
+    canvas.drawRRect(rrect, Paint()..color = NetTraceColors.gold);
     canvas.drawRRect(
       rrect,
       Paint()
-        ..color = _SettingsColors.panel
+        ..color = NetTraceColors.panel
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
@@ -2575,7 +2401,7 @@ class _VolumeRow extends StatelessWidget {
                   percent,
                   style: const TextStyle(
                     fontFamily: 'Silkscreen',
-                    color: _SettingsColors.gold,
+                    color: NetTraceColors.gold,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                   ),
@@ -2611,13 +2437,13 @@ class _VolumeRow extends StatelessWidget {
                                 ),
                                 decoration: BoxDecoration(
                                   color: filled
-                                      ? _SettingsColors.cyan
-                                      : _SettingsColors.panelDeep,
+                                      ? NetTraceColors.cyan
+                                      : NetTraceColors.panelDeep,
                                   borderRadius: BorderRadius.circular(4),
                                   border: Border.all(
                                     color: filled
-                                        ? _SettingsColors.cyanSoft
-                                        : _SettingsColors.slateSoft,
+                                        ? NetTraceColors.cyanSoft
+                                        : NetTraceColors.slateSoft,
                                     width: 1.5,
                                   ),
                                 ),
@@ -2667,8 +2493,8 @@ class _SettingsStepButton extends StatelessWidget {
         onTap: onTap,
         child: CustomPaint(
           painter: const PixelChamferPainter(
-            fillColor: _SettingsColors.navy,
-            borderColor: _SettingsColors.slate,
+            fillColor: NetTraceColors.navy,
+            borderColor: NetTraceColors.slate,
             notchSize: 2,
             borderWidth: 1.5,
           ),
@@ -2752,7 +2578,7 @@ class _TouchControlTestDialogState extends State<_TouchControlTestDialog> {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontFamily: 'Silkscreen',
-                color: Color(0xFF38E8FF),
+                color: NetTraceColors.cyan,
                 fontSize: 10,
               ),
             ),
@@ -2819,7 +2645,7 @@ class _NotificationsDialog extends StatelessWidget {
                     'UNREAD: ${service.unreadNotificationCount}',
                     style: const TextStyle(
                       fontFamily: 'Silkscreen',
-                      color: Color(0xFF38BDF8),
+                      color: NetTraceColors.cyan,
                       fontSize: 10,
                     ),
                   ),
@@ -2828,18 +2654,21 @@ class _NotificationsDialog extends StatelessWidget {
                     child: Wrap(
                       alignment: WrapAlignment.end,
                       spacing: 8,
+                      runSpacing: 6,
                       children: [
-                        TextButton(
-                          onPressed: service.unreadNotificationCount == 0
+                        NetTraceChip(
+                          label: 'MARK ALL READ',
+                          tone: NetTraceChipTone.cyan,
+                          onTap: service.unreadNotificationCount == 0
                               ? null
                               : service.markAllNotificationsRead,
-                          child: const Text('MARK ALL READ'),
                         ),
-                        TextButton(
-                          onPressed: items.isEmpty
+                        NetTraceChip(
+                          label: 'CLEAR',
+                          tone: NetTraceChipTone.danger,
+                          onTap: items.isEmpty
                               ? null
                               : service.clearNotifications,
-                          child: const Text('CLEAR'),
                         ),
                       ],
                     ),
@@ -2863,7 +2692,7 @@ class _NotificationsDialog extends StatelessWidget {
                           final item = items[index];
                           final accent = switch (item.category) {
                             'security' => const Color(0xFFF3A833),
-                            'classroom' => const Color(0xFF38BDF8),
+                            'classroom' => NetTraceColors.cyan,
                             'sync' => const Color(0xFF22C55E),
                             _ => const Color(0xFF94A3B8),
                           };
@@ -3003,9 +2832,7 @@ class _BackupRestoreDialogState extends State<_BackupRestoreDialog> {
               ),
               decoration: const InputDecoration(
                 hintText: 'Paste NetTrace backup JSON here',
-                filled: true,
-                fillColor: Color(0xFF090E1A),
-                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.all(12),
               ),
             ),
           ),
@@ -3015,8 +2842,8 @@ class _BackupRestoreDialogState extends State<_BackupRestoreDialog> {
               _status!,
               style: TextStyle(
                 color: _isError
-                    ? const Color(0xFFF87171)
-                    : const Color(0xFF4ADE80),
+                    ? NetTraceColors.danger
+                    : NetTraceColors.success,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),

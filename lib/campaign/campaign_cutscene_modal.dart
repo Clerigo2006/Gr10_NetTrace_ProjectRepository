@@ -487,6 +487,7 @@ class _FullScreenCutsceneViewState extends State<_FullScreenCutsceneView>
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
+                          borderRadius: BorderRadius.all(Radius.circular(9)),
                           color: HudPalette.bgSlot,
                           border: Border.all(
                             color: HudPalette.cyan,
@@ -620,6 +621,7 @@ class _OverlayPillButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(9)),
           color: const Color(0xBB09111E),
           border: Border.all(color: borderColor, width: 1.4),
         ),
@@ -688,7 +690,7 @@ class _CutsceneActor {
             endScale: 0.88,
             hasFlashlight: true,
             emote: '!',
-            emoteColor: Color(0xFFEF4444),
+            emoteColor: Color(0xFFF87171),
           ),
           _CutsceneActor(
             spriteId: 'ping',
@@ -717,7 +719,7 @@ class _CutsceneActor {
             startScale: 1.02,
             endScale: 1.02,
             emote: 'HI',
-            emoteColor: Color(0xFF38E8FF),
+            emoteColor: Color(0xFF38BDF8),
           ),
           _CutsceneActor(
             spriteId: 'ping',
@@ -776,7 +778,7 @@ class _CutsceneActor {
             endScale: 1.18,
             walkSpeed: 1.15,
             emote: '!',
-            emoteColor: Color(0xFFEF4444),
+            emoteColor: Color(0xFFF87171),
           ),
           _CutsceneActor(
             spriteId: 'tonyo',
@@ -1466,7 +1468,7 @@ class _CutsceneArtPainter extends CustomPainter {
         Offset(w * 0.5, h * 0.55),
         22,
         Paint()
-          ..color = const Color(0xFF38E8FF)
+          ..color = const Color(0xFF38BDF8)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3,
       );

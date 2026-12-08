@@ -1294,82 +1294,110 @@ class _ModerateReasonDialogState extends State<_ModerateReasonDialog> {
   @override
   Widget build(BuildContext context) {
     final isBan = widget.action == 'ban';
-    return AlertDialog(
-      backgroundColor: const Color(0xFF10182B),
-      title: Text(
-        isBan
-            ? 'BAN ${widget.playerNickname}'
-            : 'SUSPEND ${widget.playerNickname}',
-        style: const TextStyle(
-          fontFamily: 'Silkscreen',
-          color: Color(0xFFF3A833),
-          fontSize: 12,
-        ),
+    final mq = MediaQuery.of(context);
+    final bool keyboardOpen = mq.viewInsets.bottom > 60;
+    final double maxH =
+        (mq.size.height - mq.viewInsets.bottom - (keyboardOpen ? 8.0 : 28.0))
+            .clamp(56.0, 360.0);
+    final accent = isBan ? const Color(0xFFEF4444) : const Color(0xFFF3A833);
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: keyboardOpen ? 4 : 14,
       ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!isBan) ...[
-              const Text(
-                'Duration (days)',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                children: [1, 3, 7, 14, 30].map((d) {
-                  return ChoiceChip(
-                    label: Text('${d}d'),
-                    selected: _days == d,
-                    onSelected: (_) => setState(() => _days = d),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-            ],
-            TextField(
-              controller: _reasonCtrl,
-              maxLines: 2,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
-              decoration: const InputDecoration(
-                labelText: 'Reason',
-                labelStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFF2B3B56)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 420, maxHeight: maxH),
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF10182B),
+            border: Border.all(color: const Color(0xFF2B3B56), width: 1.5),
+          ),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(keyboardOpen ? 10 : 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  isBan
+                      ? 'BAN ${widget.playerNickname}'
+                      : 'SUSPEND ${widget.playerNickname}',
+                  style: TextStyle(
+                    fontFamily: 'Silkscreen',
+                    color: accent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFFF3A833)),
+                SizedBox(height: keyboardOpen ? 6 : 10),
+                if (!isBan) ...[
+                  const Text(
+                    'Duration (days)',
+                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [1, 3, 7, 14, 30].map((d) {
+                      return ChoiceChip(
+                        label: Text('${d}d'),
+                        selected: _days == d,
+                        onSelected: (_) => setState(() => _days = d),
+                      );
+                    }).toList(),
+                  ),
+                  SizedBox(height: keyboardOpen ? 6 : 10),
+                ],
+                TextField(
+                  controller: _reasonCtrl,
+                  maxLines: keyboardOpen ? 1 : 2,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Reason',
+                    labelStyle: TextStyle(
+                      color: Color(0xFF94A3B8),
+                      fontSize: 11,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Color(0xFF2B3B56)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Color(0xFFF3A833)),
+                    ),
+                  ),
                 ),
-              ),
+                SizedBox(height: keyboardOpen ? 6 : 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text(
+                        'CANCEL',
+                        style: TextStyle(color: Color(0xFF94A3B8)),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop((
+                        reason: _reasonCtrl.text.trim(),
+                        days: _days,
+                      )),
+                      child: Text(
+                        isBan ? 'CONFIRM BAN' : 'CONFIRM SUSPEND',
+                        style: TextStyle(color: accent),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text(
-            'CANCEL',
-            style: TextStyle(color: Color(0xFF94A3B8)),
           ),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop((
-            reason: _reasonCtrl.text.trim(),
-            days: _days,
-          )),
-          child: Text(
-            isBan ? 'CONFIRM BAN' : 'CONFIRM SUSPEND',
-            style: TextStyle(
-              color: isBan
-                  ? const Color(0xFFEF4444)
-                  : const Color(0xFFF3A833),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

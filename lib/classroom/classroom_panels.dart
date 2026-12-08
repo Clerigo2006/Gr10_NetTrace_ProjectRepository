@@ -21,32 +21,12 @@ class _ClassroomTheme extends StatelessWidget {
       secondary: HudPalette.amber,
       surface: HudPalette.bgSlotMuted,
     );
-    final theme = ThemeData.from(colorScheme: scheme, useMaterial3: true);
-    const shape = BeveledRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(5)),
+    // Same rounded inputs, buttons, and radios as the rest of the app.
+    final theme = NetTraceTheme.apply(
+      ThemeData.from(colorScheme: scheme, useMaterial3: true),
     );
     return Theme(
-      data: theme.copyWith(
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            shape: shape,
-            textStyle: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            shape: shape,
-            side: const BorderSide(color: HudPalette.borderSlate),
-          ),
-        ),
-        inputDecorationTheme: const InputDecorationTheme(
-          filled: true,
-          fillColor: HudPalette.bgSlot,
-          border: OutlineInputBorder(),
-        ),
-      ),
+      data: theme,
       child: DefaultTextStyle(style: theme.textTheme.bodyMedium!, child: child),
     );
   }
@@ -67,9 +47,9 @@ class _PanelHeading extends StatelessWidget {
     height: 46,
     padding: const EdgeInsets.symmetric(horizontal: 10),
     decoration: const BoxDecoration(
-      color: Color(0xFF13203A),
+      color: NetTraceColors.panel,
       border: Border(
-        bottom: BorderSide(color: Color(0xFF2B3B56), width: 2),
+        bottom: BorderSide(color: NetTraceColors.rule, width: 2),
       ),
     ),
     child: Row(
@@ -79,14 +59,17 @@ class _PanelHeading extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              PixelHudIcon(kind: icon, color: HudPalette.amber, size: 18),
+              PixelHudIcon(kind: icon, color: NetTraceColors.gold, size: 18),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: _pixelTitle.copyWith(fontSize: 15),
+                  style: _pixelTitle.copyWith(
+                    fontSize: 15,
+                    color: NetTraceColors.gold,
+                  ),
                 ),
               ),
             ],
@@ -104,20 +87,16 @@ class _BoardRailHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 5, 8, 3),
-      decoration: const BoxDecoration(
-        border: Border(
-          top: BorderSide(color: Color(0xFF1E2C44), width: 1),
-          bottom: BorderSide(color: Color(0xFF1E2C44), width: 1),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
       child: Text(
         label,
-        style: const TextStyle(
-          color: HudPalette.textMuted,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: NetTraceText.label(
+          size: 8,
+          color: NetTraceColors.mutedDeep,
+          letterSpacing: 0.6,
         ),
       ),
     );
@@ -141,37 +120,42 @@ class _BoardRailTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GamePressable(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFF16283A) : Colors.transparent,
-          border: Border(
-            left: BorderSide(
-              color: selected ? accent : Colors.transparent,
-              width: 4,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: GamePressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? NetTraceColors.navyRaised : Colors.transparent,
+            borderRadius: const BorderRadius.all(Radius.circular(9)),
+            border: Border.all(
+              color: selected ? NetTraceColors.gold : Colors.transparent,
+              width: 1.5,
             ),
-            bottom: const BorderSide(color: Color(0xFF1E2C44), width: 1),
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 15, color: selected ? accent : HudPalette.textMuted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: selected ? Colors.white : const Color(0xFFCBD5E1),
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 15,
+                color: selected ? accent : NetTraceColors.muted,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NetTraceText.label(
+                    size: 10,
+                    color: selected ? Colors.white : NetTraceColors.body,
+                    weight: selected ? FontWeight.w700 : FontWeight.w400,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -191,32 +175,33 @@ class _BoardRailAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GamePressable(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: const BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: Color(0xFF1E2C44), width: 1),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: GamePressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(9)),
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 15, color: HudPalette.cyan),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFFCBD5E1),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+          child: Row(
+            children: [
+              Icon(icon, size: 15, color: NetTraceColors.cyan),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NetTraceText.label(
+                    size: 10,
+                    color: NetTraceColors.body,
+                    weight: FontWeight.w400,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -240,7 +225,7 @@ class _BoardMessage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: PixelHudPanel(
-          fillColor: const Color(0xFF132337),
+          fillColor: NetTraceColors.navy,
           padding: const EdgeInsets.all(10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -248,14 +233,17 @@ class _BoardMessage extends StatelessWidget {
               SizedBox(
                 height: 82,
                 width: double.infinity,
-                child: Image.asset(
-                  instructor ? _labArt : _boardArt,
-                  fit: BoxFit.cover,
-                  alignment: instructor
-                      ? Alignment.center
-                      : const Alignment(0, -0.35),
-                  filterQuality: FilterQuality.none,
-                  excludeFromSemantics: true,
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.all(Radius.circular(8)),
+                  child: Image.asset(
+                    instructor ? _labArt : _boardArt,
+                    fit: BoxFit.cover,
+                    alignment: instructor
+                        ? Alignment.center
+                        : const Alignment(0, -0.35),
+                    filterQuality: FilterQuality.none,
+                    excludeFromSemantics: true,
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -295,11 +283,12 @@ class _TaskNotice extends StatelessWidget {
         : attempt!.answers == null
         ? 'Continue task'
         : 'Review task';
+    final submitted = attempt?.answers != null;
     final accent = instructor
-        ? HudPalette.cyan
-        : attempt?.answers != null
-        ? HudPalette.green
-        : HudPalette.amber;
+        ? NetTraceColors.cyan
+        : submitted
+        ? NetTraceColors.success
+        : NetTraceColors.gold;
     final kindLabel = switch (task.kind) {
       ClassroomTaskKind.quiz => 'QUIZ',
       ClassroomTaskKind.npcMission => 'NPC ASSIGNMENT · '
@@ -317,9 +306,10 @@ class _TaskNotice extends StatelessWidget {
       child: Semantics(
         button: true,
         child: Material(
-          color: const Color(0xFF111C30),
-          shape: RoundedRectangleBorder(
-            side: const BorderSide(color: Color(0xFF2B3B56), width: 1.5),
+          color: NetTraceColors.navy,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12)),
+            side: BorderSide(color: NetTraceColors.slateSoft, width: 1.5),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -338,9 +328,12 @@ class _TaskNotice extends StatelessWidget {
                           height: 30,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0B1220),
+                            color: NetTraceColors.panelDeep,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(8),
+                            ),
                             border: Border.all(
-                              color: const Color(0xFF3B4D6B),
+                              color: NetTraceColors.slateSoft,
                               width: 1.5,
                             ),
                           ),
@@ -364,11 +357,7 @@ class _TaskNotice extends StatelessWidget {
                                 task.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
+                                style: NetTraceText.label(size: 11),
                               ),
                               const SizedBox(height: 4),
                               Wrap(
@@ -394,26 +383,30 @@ class _TaskNotice extends StatelessWidget {
                                   if (statusLabel.isNotEmpty)
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 1,
+                                        horizontal: 7,
+                                        vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: attempt?.answers != null
-                                            ? const Color(0xFF1A4D2E)
-                                            : const Color(0xFF16283A),
+                                        color: submitted
+                                            ? NetTraceColors.successFill
+                                            : NetTraceColors.navyRaised,
+                                        borderRadius: const BorderRadius.all(
+                                          Radius.circular(6),
+                                        ),
                                         border: Border.all(
-                                          color: attempt?.answers != null
-                                              ? HudPalette.green
-                                              : const Color(0xFF3B4D6B),
+                                          color: submitted
+                                              ? NetTraceColors.success
+                                              : NetTraceColors.slateSoft,
                                         ),
                                       ),
                                       child: Text(
                                         statusLabel,
                                         style: TextStyle(
+                                          fontFamily: 'Silkscreen',
                                           fontWeight: FontWeight.w700,
-                                          fontSize: 10,
-                                          color: attempt?.answers != null
-                                              ? HudPalette.green
+                                          fontSize: 8,
+                                          color: submitted
+                                              ? NetTraceColors.success
                                               : HudPalette.textPrimary,
                                         ),
                                       ),
@@ -437,7 +430,7 @@ class _TaskNotice extends StatelessWidget {
                               icon: const Icon(
                                 Icons.edit_outlined,
                                 size: 17,
-                                color: HudPalette.amber,
+                                color: NetTraceColors.gold,
                               ),
                             ),
                           if (onDelete != null)
@@ -452,7 +445,7 @@ class _TaskNotice extends StatelessWidget {
                               icon: const Icon(
                                 Icons.delete_outline,
                                 size: 17,
-                                color: Color(0xFFF87171),
+                                color: NetTraceColors.danger,
                               ),
                             ),
                           const SizedBox(width: 4),
@@ -460,10 +453,13 @@ class _TaskNotice extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
-                            vertical: 6,
+                            vertical: 7,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF16283A),
+                            color: NetTraceColors.navyRaised,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(8),
+                            ),
                             border: Border.all(color: accent, width: 1.5),
                           ),
                           child: Row(
@@ -472,7 +468,8 @@ class _TaskNotice extends StatelessWidget {
                               Text(
                                 action,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontFamily: 'Silkscreen',
+                                  fontSize: 9,
                                   fontWeight: FontWeight.w700,
                                   color: accent,
                                 ),

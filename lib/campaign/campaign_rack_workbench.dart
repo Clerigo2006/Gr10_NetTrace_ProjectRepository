@@ -175,7 +175,7 @@ class _CampaignRackWorkbenchScreenState
         BlueprintZoneBox(
           rect: Rect.fromLTWH(80, 90, 520, 220),
           label: 'WHITE ROOM PRACTICE BENCH',
-          borderColor: Color(0xFF38E8FF),
+          borderColor: Color(0xFF38BDF8),
         ),
       ];
     }
@@ -186,7 +186,7 @@ class _CampaignRackWorkbenchScreenState
         const BlueprintZoneBox(
           rect: Rect.fromLTWH(40, 50, 440, 265),
           label: 'BSIT MDF & LAB',
-          borderColor: Color(0xFF38E8FF),
+          borderColor: Color(0xFF38BDF8),
         ),
       );
     }
@@ -242,7 +242,7 @@ class _CampaignRackWorkbenchScreenState
         const BlueprintZoneBox(
           rect: Rect.fromLTWH(890, 275, 175, 135),
           label: 'SEC OPS BENCH',
-          borderColor: Color(0xFFEF4444),
+          borderColor: Color(0xFFF87171),
         ),
       );
     }
@@ -1109,6 +1109,7 @@ class _CampaignRackWorkbenchScreenState
                   height: 28,
                   padding: const EdgeInsets.symmetric(horizontal: 7),
                   decoration: BoxDecoration(
+                    borderRadius: BorderRadius.all(Radius.circular(9)),
                     color: (doneCount == totalCount && totalCount > 0)
                         ? const Color(0xFF1E293B)
                         : const Color(0xFF141C2E),
@@ -1161,8 +1162,9 @@ class _CampaignRackWorkbenchScreenState
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(9)),
             color: const Color(0xCC3B1219),
-            border: Border.all(color: const Color(0xFFEF4444), width: 1.5),
+            border: Border.all(color: const Color(0xFFF87171), width: 1.5),
           ),
           child: const Column(
             mainAxisSize: MainAxisSize.min,
@@ -1171,7 +1173,7 @@ class _CampaignRackWorkbenchScreenState
                 'BURNT 2911',
                 style: TextStyle(
                   fontFamily: 'Silkscreen',
-                  color: Color(0xFFFCA5A5),
+                  color: Color(0xFFF87171),
                   fontSize: 8.5,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1219,6 +1221,7 @@ class _CampaignRackWorkbenchScreenState
               padding: const EdgeInsets.all(3),
               decoration: isSelectedSource
                   ? BoxDecoration(
+                      borderRadius: BorderRadius.all(Radius.circular(9)),
                       border: Border.all(
                         color: HudPalette.amber,
                         width: 2,
@@ -1320,6 +1323,7 @@ class _CampaignRackWorkbenchScreenState
           height: 22,
           alignment: Alignment.center,
           decoration: BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(9)),
             color: const Color(0xFF7F1D1D),
             border: Border.all(color: const Color(0xFFF87171), width: 1.5),
           ),
@@ -1412,6 +1416,7 @@ class _CampaignRackWorkbenchScreenState
           ),
           child: Container(
             decoration: BoxDecoration(
+              borderRadius: BorderRadius.all(Radius.circular(9)),
               color: const Color(0xFF0D1526),
               border: Border.all(color: const Color(0xFF3B4D6B), width: 2),
             ),
@@ -1474,6 +1479,7 @@ class _CampaignRackWorkbenchScreenState
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.all(9),
                             decoration: BoxDecoration(
+                              borderRadius: BorderRadius.all(Radius.circular(9)),
                               color: const Color(0xFF131D33),
                               border: Border.all(
                                 color: steps[i].completed
@@ -1558,6 +1564,7 @@ class _CampaignRackWorkbenchScreenState
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
+                          borderRadius: BorderRadius.all(Radius.circular(9)),
                           color: const Color(0xFF13203A),
                           border: Border.all(
                             color: HudPalette.amber,
@@ -1632,6 +1639,7 @@ class _CampaignRackWorkbenchScreenState
                     ),
                     margin: const EdgeInsets.only(right: 6),
                     decoration: BoxDecoration(
+                      borderRadius: BorderRadius.all(Radius.circular(9)),
                       color: const Color(0xFF13203A),
                       border: Border.all(
                         color: HudPalette.amber,
@@ -1698,6 +1706,7 @@ class _CampaignRackWorkbenchScreenState
                         margin: const EdgeInsets.only(bottom: 6),
                         padding: const EdgeInsets.all(7),
                         decoration: BoxDecoration(
+                          borderRadius: BorderRadius.all(Radius.circular(9)),
                           color: HudPalette.bgSlotMuted,
                           border: Border.all(
                             color: s.completed
@@ -1954,6 +1963,7 @@ class _CampaignRackWorkbenchScreenState
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
+                          borderRadius: BorderRadius.all(Radius.circular(9)),
                           color: const Color(0xFF141C2E),
                           border: Border.all(
                             color: const Color(0xFF2B3550),
@@ -2005,7 +2015,7 @@ class _ToolbarIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color borderColor = active
-        ? (danger ? const Color(0xFFEF4444) : HudPalette.amber)
+        ? (danger ? const Color(0xFFF87171) : HudPalette.amber)
         : (accentColor ?? const Color(0xFF546082));
     final Color fillColor = active
         ? (danger ? const Color(0xFF450A0A) : const Color(0xFF1E293B))
@@ -2127,6 +2137,7 @@ class _TrayKitCard extends StatelessWidget {
           width: 112,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           decoration: BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(9)),
             color: selected ? const Color(0xFF1E293B) : const Color(0xFF141C2E),
             border: Border.all(
               color: selected

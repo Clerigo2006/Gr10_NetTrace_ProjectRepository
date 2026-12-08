@@ -339,6 +339,51 @@ void main() {
       expect(find.text('Temporary cooldown'), findsOneWidget);
     },
   );
+
+  testWidgets('Admin ban/suspend dialog has no overflow under Android landscape keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final store = _InMemoryAdminStore();
+    AdminService.instance
+      ..resetForTesting()
+      ..configureForTesting(
+        store: store,
+        uidReader: () => 'admin-1',
+        emailReader: () => 'admin@oroquieta.edu.ph',
+      );
+    addTearDown(AdminService.instance.resetForTesting);
+
+    final errors = <FlutterErrorDetails>[];
+    final prevOnError = FlutterError.onError;
+    FlutterError.onError = (details) => errors.add(details);
+    addTearDown(() => FlutterError.onError = prevOnError);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: AdminDashboardScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('admin_tab_1')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('SUSPEND').first);
+    await tester.pumpAndSettle();
+
+    // Simulate Android landscape soft keyboard opening while dialog is visible.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 265);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(errors, isEmpty);
+    expect(find.text('SUSPEND JUAN'), findsOneWidget);
+  });
 }
 
 class _StreamCloudUserStore implements CloudUserStore {

@@ -19,6 +19,7 @@ import 'package:nettrace_development/services/offline_guard_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/account_restriction_overlay.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/nettrace_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -110,41 +111,33 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       scaffoldMessengerKey: MyApp.scaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
       title: 'NetTrace',
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: Colors.black,
-        pageTransitionsTheme: PageTransitionsTheme(
-          builders: {
-            for (final platform in TargetPlatform.values)
-              platform: reduceMotion
-                  ? const GamePageTransitions(reduceMotion: true)
-                  : switch (platform) {
-                      TargetPlatform.android =>
-                        const PredictiveBackPageTransitionsBuilder(
-                          fallbackColor: Color(0xFF070D18),
-                        ),
-                      TargetPlatform.iOS || TargetPlatform.macOS =>
-                        const CupertinoPageTransitionsBuilder(),
-                      _ => const GamePageTransitions(),
-                    },
-          },
-        ),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFFF3A833),
-          secondary: Color(0xFF5C6BC0),
-          surface: Color(0xFF141C2E),
-        ),
-        snackBarTheme: const SnackBarThemeData(
-          backgroundColor: Color(0xFF141C2E),
-          contentTextStyle: TextStyle(
-            fontFamily: 'Silkscreen',
-            color: Colors.white,
-            fontSize: 11,
+      // NetTraceTheme.apply styles inputs, buttons, dropdowns, radios,
+      // tooltips, and snack bars so stock widgets match the game panels.
+      theme: NetTraceTheme.apply(
+        ThemeData(
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: Colors.black,
+          pageTransitionsTheme: PageTransitionsTheme(
+            builders: {
+              for (final platform in TargetPlatform.values)
+                platform: reduceMotion
+                    ? const GamePageTransitions(reduceMotion: true)
+                    : switch (platform) {
+                        TargetPlatform.android =>
+                          const PredictiveBackPageTransitionsBuilder(
+                            fallbackColor: Color(0xFF070D18),
+                          ),
+                        TargetPlatform.iOS || TargetPlatform.macOS =>
+                          const CupertinoPageTransitionsBuilder(),
+                        _ => const GamePageTransitions(),
+                      },
+            },
           ),
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: Color(0xFF546082), width: 2),
+          colorScheme: const ColorScheme.dark(
+            primary: Color(0xFFF3A833),
+            secondary: Color(0xFF5C6BC0),
+            surface: Color(0xFF141C2E),
           ),
-          behavior: SnackBarBehavior.floating,
         ),
       ),
       initialRoute: '/',

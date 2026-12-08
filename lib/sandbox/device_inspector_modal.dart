@@ -169,7 +169,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                               border: Border.all(
                                 color: dev.poweredOn
                                     ? const Color(0xFF34D399)
-                                    : const Color(0xFFEF4444),
+                                    : const Color(0xFFF87171),
                                 width: 1.3,
                               ),
                             ),
@@ -179,7 +179,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                                 fontFamily: 'Silkscreen',
                                 color: dev.poweredOn
                                     ? const Color(0xFF22C55E)
-                                    : const Color(0xFFEF4444),
+                                    : const Color(0xFFF87171),
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -287,7 +287,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
                                       color: active
-                                          ? const Color(0xFFFBBF24)
+                                          ? const Color(0xFFF3A833)
                                           : const Color(0xFF3B4D6B),
                                       width: 1.3,
                                     ),
@@ -343,6 +343,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
           ),
           child: Container(
             decoration: BoxDecoration(
+              borderRadius: BorderRadius.all(Radius.circular(9)),
               color: const Color(0xFF0D1526),
               border: Border.all(color: const Color(0xFF3B4D6B), width: 2),
             ),
@@ -395,6 +396,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.all(9),
                             decoration: BoxDecoration(
+                              borderRadius: BorderRadius.all(Radius.circular(9)),
                               color: const Color(0xFF131D33),
                               border: Border.all(
                                 color: widget.taskSteps[i].completed
@@ -442,7 +444,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                             'CONCEPT CLUE',
                             style: TextStyle(
                               fontFamily: 'Silkscreen',
-                              color: Color(0xFF38E8FF),
+                              color: Color(0xFF38BDF8),
                               fontSize: 9.5,
                               fontWeight: FontWeight.w700,
                             ),
@@ -473,6 +475,7 @@ class _DeviceInspectorDialogState extends State<_DeviceInspectorDialog> {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
+                          borderRadius: BorderRadius.all(Radius.circular(9)),
                           color: const Color(0xFF13203A),
                           border: Border.all(
                             color: const Color(0xFFF3A833),
@@ -718,7 +721,7 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
             'INTERFACES & PORTS',
             style: TextStyle(
               fontFamily: 'Silkscreen',
-              color: Color(0xFF38E8FF),
+              color: Color(0xFF38BDF8),
               fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
@@ -775,7 +778,7 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
                     style: TextStyle(
                       fontFamily: 'Silkscreen',
                       color: plugged
-                          ? const Color(0xFF38E8FF)
+                          ? const Color(0xFF38BDF8)
                           : const Color(0xFF64748B),
                       fontSize: 9,
                     ),
@@ -793,11 +796,12 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
+                          borderRadius: BorderRadius.all(Radius.circular(9)),
                           color: const Color(0xFF0E1422),
                           border: Border.all(
                             color: port.adminUp
                                 ? const Color(0xFF22C55E)
-                                : const Color(0xFFEF4444),
+                                : const Color(0xFFF87171),
                             width: 1.5,
                           ),
                         ),
@@ -807,7 +811,7 @@ class _PhysicalAndPortsTabState extends State<_PhysicalAndPortsTab> {
                             fontFamily: 'Silkscreen',
                             color: port.adminUp
                                 ? const Color(0xFF22C55E)
-                                : const Color(0xFFEF4444),
+                                : const Color(0xFFF87171),
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
                           ),
@@ -856,6 +860,7 @@ class _CliStepHintStrip extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 5),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(9)),
         color: const Color(0xFF101B30),
         border: Border.all(
           color: nextStep != null
@@ -892,6 +897,7 @@ class _CliStepHintStrip extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                 decoration: BoxDecoration(
+                  borderRadius: BorderRadius.all(Radius.circular(9)),
                   color: const Color(0xFF13203A),
                   border: Border.all(color: const Color(0xFFF3A833)),
                 ),
@@ -935,7 +941,7 @@ class _CliShortcutChipBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         children: [
           if (onTabComplete != null)
-            _buildChip('TAB', accent: const Color(0xFF38E8FF), onTap: onTabComplete!),
+            _buildChip('TAB', accent: const Color(0xFF38BDF8), onTap: onTabComplete!),
           if (onHelp != null)
             _buildChip('?', accent: const Color(0xFFF3A833), onTap: onHelp!),
           for (final cmd in chips)
@@ -1184,6 +1190,7 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
               height: inputH,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
+                borderRadius: BorderRadius.all(Radius.circular(9)),
                 color: const Color(0xFF070B14),
                 border: Border.all(color: const Color(0xFFF3A833), width: 1.5),
               ),
@@ -1230,7 +1237,7 @@ class _IosTerminalTabState extends State<_IosTerminalTab> {
                         'RUN',
                         style: TextStyle(
                           fontFamily: 'Silkscreen',
-                          color: Color(0xFF38E8FF),
+                          color: Color(0xFF38BDF8),
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1446,7 +1453,7 @@ class _EndDeviceIpConfigTabState extends State<_EndDeviceIpConfigTab> {
                   _statusMsg ?? 'MAC: ${dev.primaryNic?.macAddress ?? ''}',
                   style: const TextStyle(
                     fontFamily: 'Silkscreen',
-                    color: Color(0xFF38E8FF),
+                    color: Color(0xFF38BDF8),
                     fontSize: 9,
                   ),
                 ),
@@ -1624,8 +1631,9 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
               height: inputH,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
+                borderRadius: BorderRadius.all(Radius.circular(9)),
                 color: const Color(0xFF070B14),
-                border: Border.all(color: const Color(0xFF38E8FF), width: 1.5),
+                border: Border.all(color: const Color(0xFF38BDF8), width: 1.5),
               ),
               child: Row(
                 children: [
@@ -1633,7 +1641,7 @@ class _HostCommandPromptTabState extends State<_HostCommandPromptTab> {
                     'C:\\> ',
                     style: TextStyle(
                       fontFamily: 'monospace',
-                      color: Color(0xFF38E8FF),
+                      color: Color(0xFF38BDF8),
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1934,7 +1942,7 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
             _feedback!,
             style: const TextStyle(
               fontFamily: 'Silkscreen',
-              color: Color(0xFF38E8FF),
+              color: Color(0xFF38BDF8),
               fontSize: 9,
             ),
           ),
@@ -2042,7 +2050,7 @@ class _ServerServicesTabState extends State<_ServerServicesTab> {
             _feedback!,
             style: const TextStyle(
               fontFamily: 'Silkscreen',
-              color: Color(0xFF38E8FF),
+              color: Color(0xFF38BDF8),
               fontSize: 9,
             ),
           ),
@@ -2155,7 +2163,7 @@ class CliCommandSequenceBox extends StatelessWidget {
               line.replaceFirst(RegExp(r'^#\s*'), ''),
               style: const TextStyle(
                 fontFamily: 'Silkscreen',
-                color: Color(0xFF38E8FF),
+                color: Color(0xFF38BDF8),
                 fontSize: 9,
                 fontWeight: FontWeight.w700,
               ),
@@ -2202,6 +2210,7 @@ class CliCommandSequenceBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(9)),
         color: const Color(0xFF0A101D),
         border: Border.all(color: const Color(0xFF23334F)),
       ),

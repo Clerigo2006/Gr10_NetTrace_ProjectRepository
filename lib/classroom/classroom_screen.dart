@@ -7,6 +7,7 @@ import 'package:nettrace_development/flame/flame_sprite_registry.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
+import 'package:nettrace_development/widget/nettrace_theme.dart';
 
 part 'classroom_panels.dart';
 
@@ -127,6 +128,7 @@ class InstructorScreen extends StatelessWidget {
                                 height: 30,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.all(Radius.circular(9)),
                                   color: const Color(0xFF0B1220),
                                   border: Border.all(
                                     color: const Color(0xFF3B4D6B),
@@ -547,6 +549,7 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.all(Radius.circular(9)),
                                   color: const Color(0xFF101A2C),
                                   border: Border.all(
                                     color: const Color(0xFF2B3B56),
@@ -568,6 +571,7 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.all(Radius.circular(9)),
                                   color: const Color(0xFF101A2C),
                                   border: Border.all(
                                     color: const Color(0xFF2B3B56),
@@ -713,6 +717,7 @@ class _ClassroomBoardState extends State<_ClassroomBoard> {
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
+                            borderRadius: BorderRadius.all(Radius.circular(9)),
                             color: const Color(0xFF111C30),
                             border: Border.all(
                               color: const Color(0xFF2B3B56),
@@ -874,7 +879,7 @@ class _MemberListState extends State<_MemberList> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   _error!,
-                  style: const TextStyle(color: Color(0xFFFCA5A5)),
+                  style: const TextStyle(color: Color(0xFFF87171)),
                 ),
               ),
             Expanded(
@@ -1828,6 +1833,7 @@ class _InstructorReportDialogState extends State<_InstructorReportDialog> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
+                      borderRadius: BorderRadius.all(Radius.circular(9)),
                       color: const Color(0xFF111C30),
                       border: Border.all(
                         color: const Color(0xFF2B3B56),
@@ -1857,6 +1863,7 @@ class _InstructorReportDialogState extends State<_InstructorReportDialog> {
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
+                        borderRadius: BorderRadius.all(Radius.circular(9)),
                         color: const Color(0xFF111C30),
                         border: Border.all(color: const Color(0xFF2B3B56)),
                       ),

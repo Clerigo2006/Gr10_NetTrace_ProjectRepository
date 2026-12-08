@@ -3,7 +3,9 @@ import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/animated_background.dart';
+import 'package:nettrace_development/widget/cyber_button.dart';
 import 'package:nettrace_development/widget/nettrace_branding.dart';
+import 'package:nettrace_development/widget/nettrace_theme.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/top_bar_modals.dart';
@@ -80,28 +82,29 @@ class _LoginPageState extends State<LoginPage> {
             child: Stack(
               children: [
                 // Top-left version chip
-                Positioned(
+                const Positioned(
                   left: 14,
                   top: 10,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+                  child: CustomPaint(
+                    painter: PixelChamferPainter(
+                      fillColor: Color(0xDD141C2E),
+                      borderColor: NetTraceColors.slate,
+                      notchSize: 2,
+                      borderWidth: 1.5,
                     ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xBA090E1A),
-                      border: Border.all(
-                        color: const Color(0xFF3B4D6B),
-                        width: 1.3,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
                       ),
-                    ),
-                    child: const Text(
-                      'Version 1.0.0',
-                      style: TextStyle(
-                        fontFamily: 'Silkscreen',
-                        color: Color(0xFFCBD5E1),
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
+                      child: Text(
+                        'Version 1.0.0',
+                        style: TextStyle(
+                          fontFamily: 'Silkscreen',
+                          color: NetTraceColors.body,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -161,7 +164,7 @@ class _LoginPageState extends State<LoginPage> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: 'Silkscreen',
-                            color: Color(0xFF94A3B8),
+                            color: NetTraceColors.muted,
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.2,
@@ -181,9 +184,6 @@ class _LoginPageState extends State<LoginPage> {
                                     ? 'CONNECTING...'
                                     : 'CONTINUE WITH GOOGLE',
                                 badgeText: 'G',
-                                fillColor: const Color(0xFF1D4ED8),
-                                borderColor: const Color(0xFF60A5FA),
-                                textColor: Colors.white,
                                 badgeFillColor: Colors.white,
                                 badgeTextColor: const Color(0xFF1D4ED8),
                                 width: compact ? 220 : 210,
@@ -200,11 +200,8 @@ class _LoginPageState extends State<LoginPage> {
                                       ? 'CONNECTING...'
                                       : 'CONTINUE WITH GITHUB',
                                   badgeText: 'GH',
-                                  fillColor: const Color(0xFFF8FAFC),
-                                  borderColor: const Color(0xFF94A3B8),
-                                  textColor: const Color(0xFF090E1A),
-                                  badgeFillColor: const Color(0xFF090E1A),
-                                  badgeTextColor: Colors.white,
+                                  badgeFillColor: const Color(0xFFF8FAFC),
+                                  badgeTextColor: const Color(0xFF090E1A),
                                   width: compact ? 220 : 210,
                                   onTap: _activeProvider != null
                                       ? null
@@ -216,11 +213,9 @@ class _LoginPageState extends State<LoginPage> {
                               _LoginProviderTile(
                                 label: 'PLAY OFFLINE',
                                 icon: Icons.offline_bolt_outlined,
-                                fillColor: const Color(0xFFF3A833),
-                                borderColor: const Color(0xFFFDE68A),
-                                textColor: const Color(0xFF090E1A),
-                                badgeFillColor: const Color(0xFF090E1A),
-                                badgeTextColor: const Color(0xFFF3A833),
+                                primary: true,
+                                badgeFillColor: NetTraceColors.gold,
+                                badgeTextColor: const Color(0xFF090E1A),
                                 width: compact ? 220 : 184,
                                 onTap: _activeProvider != null
                                     ? null
@@ -257,13 +252,16 @@ class _LoginPageState extends State<LoginPage> {
                               child: Container(
                                 width: 8,
                                 height: 8,
-                                color: const Color(0xFF22C55E),
+                                decoration: BoxDecoration(
+                                  color: NetTraceColors.success,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
                               ),
                             ),
                             const Text(
                               'I have read and agree to the',
                               style: TextStyle(
-                                color: Color(0xFFCBD5E1),
+                                color: NetTraceColors.body,
                                 fontSize: 11,
                               ),
                             ),
@@ -275,10 +273,10 @@ class _LoginPageState extends State<LoginPage> {
                                   'TERMS & CONDITIONS',
                                   style: TextStyle(
                                     fontFamily: 'Silkscreen',
-                                    color: Color(0xFF38BDF8),
+                                    color: NetTraceColors.cyan,
                                     fontSize: 9.5,
                                     decoration: TextDecoration.underline,
-                                    decorationColor: Color(0xFF38BDF8),
+                                    decorationColor: NetTraceColors.cyan,
                                   ),
                                 ),
                               ),
@@ -316,24 +314,27 @@ class _LoginCornerAction extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xBA090E1A),
-              border: Border.all(color: const Color(0xFFCBD5E1), width: 1.5),
+          CustomPaint(
+            painter: const PixelChamferPainter(
+              fillColor: Color(0xDD141C2E),
+              borderColor: NetTraceColors.slate,
+              notchSize: 3,
+              borderWidth: 2,
             ),
-            child: Icon(icon, color: Colors.white, size: 18),
+            child: SizedBox(
+              width: 38,
+              height: 36,
+              child: Icon(icon, color: NetTraceColors.cyan, size: 18),
+            ),
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 4),
           Text(
             label,
             style: const TextStyle(
+              fontFamily: 'Silkscreen',
               color: Colors.white,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w600,
+              fontSize: 8,
+              fontWeight: FontWeight.w700,
               shadows: [Shadow(color: Colors.black, blurRadius: 4)],
             ),
           ),
@@ -343,90 +344,100 @@ class _LoginCornerAction extends StatelessWidget {
   }
 }
 
+/// Sign-in tile in the same navy, slate and gold style as [CyberButton].
+/// [primary] marks the call-to-action tile with a gold outline.
 class _LoginProviderTile extends StatelessWidget {
   const _LoginProviderTile({
     required this.label,
-    required this.fillColor,
-    required this.borderColor,
-    required this.textColor,
     required this.badgeFillColor,
     required this.badgeTextColor,
     required this.width,
     required this.onTap,
     this.badgeText,
     this.icon,
+    this.primary = false,
   });
 
   final String label;
-  final Color fillColor;
-  final Color borderColor;
-  final Color textColor;
   final Color badgeFillColor;
   final Color badgeTextColor;
   final double width;
   final VoidCallback? onTap;
   final String? badgeText;
   final IconData? icon;
+  final bool primary;
 
   @override
   Widget build(BuildContext context) {
-    return GamePressable(
+    final bool enabled = onTap != null;
+    return GamePressable.builder(
       onTap: onTap,
-      child: Opacity(
-        opacity: onTap == null ? 0.65 : 1.0,
-        child: Container(
-          width: width,
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: fillColor,
-            border: Border.all(color: borderColor, width: 1.6),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x88000000),
-                blurRadius: 10,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                alignment: Alignment.center,
-                color: badgeFillColor,
-                child: badgeText != null
-                    ? Text(
-                        badgeText!,
+      builder: (hovered, pressed) {
+        final Color border = (primary || hovered || pressed)
+            ? NetTraceColors.gold
+            : NetTraceColors.slate;
+        final Color fill = pressed
+            ? NetTraceColors.gold
+            : (primary ? NetTraceColors.amberFill : NetTraceColors.navy);
+        final Color textColor = pressed ? NetTraceColors.panel : Colors.white;
+        return Opacity(
+          opacity: enabled ? 1.0 : 0.55,
+          child: CustomPaint(
+            painter: PixelChamferPainter(
+              fillColor: fill,
+              borderColor: border,
+              notchSize: 4,
+              borderWidth: 2,
+            ),
+            child: SizedBox(
+              width: width,
+              height: 44,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: badgeFillColor,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: badgeText != null
+                          ? Text(
+                              badgeText!,
+                              style: TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: badgeTextColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            )
+                          : Icon(icon, color: badgeTextColor, size: 15),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Silkscreen',
-                          color: badgeTextColor,
-                          fontSize: 10,
+                          color: textColor,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                         ),
-                      )
-                    : Icon(icon, color: badgeTextColor, size: 15),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Silkscreen',
-                    color: textColor,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -1188,7 +1188,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                         _actionFeedback!,
                         style: const TextStyle(
                           fontFamily: 'Silkscreen',
-                          color: Color(0xFF38E8FF),
+                          color: Color(0xFF38BDF8),
                           fontSize: 9,
                         ),
                       ),
@@ -1324,7 +1324,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
               c.currentChapter.courseTag,
               style: const TextStyle(
                 fontFamily: 'Silkscreen',
-                color: Color(0xFF38E8FF),
+                color: Color(0xFF38BDF8),
                 fontSize: 9,
                 fontWeight: FontWeight.w700,
               ),
@@ -1376,6 +1376,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                 margin: const EdgeInsets.only(bottom: 5),
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
+                  borderRadius: BorderRadius.all(Radius.circular(9)),
                   color: const Color(0xFF141C2E),
                   border: Border.all(
                     color: s.completed
@@ -1433,7 +1434,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
             'CAMPUS ROOM QUICK JUMP',
             style: TextStyle(
               fontFamily: 'Silkscreen',
-              color: Color(0xFF38E8FF),
+              color: Color(0xFF38BDF8),
               fontSize: 9,
               fontWeight: FontWeight.w700,
             ),
@@ -1569,7 +1570,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                     Text(
                       '${lab.roomHint}  •  Reward: ${lab.rewardLabel}',
                       style: const TextStyle(
-                        color: Color(0xFF38E8FF),
+                        color: Color(0xFF38BDF8),
                         fontSize: 10,
                       ),
                     ),
@@ -1600,6 +1601,7 @@ class _FieldGuideDialogState extends State<_FieldGuideDialog> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
+                    borderRadius: BorderRadius.all(Radius.circular(9)),
                     color: const Color(0xFF17253D),
                     border: Border.all(
                       color: done
@@ -2384,7 +2386,7 @@ class _Rj45PlugPainter extends CustomPainter {
           Rect.fromLTWH(x - 2, 6, 4, 8),
           const Radius.circular(1),
         ),
-        Paint()..color = const Color(0xFFFBBF24),
+        Paint()..color = const Color(0xFFF3A833),
       );
     }
   }
@@ -2528,6 +2530,7 @@ class _SaveSlotsDialog extends StatelessWidget {
           builder: (context, _) {
             return Container(
               decoration: BoxDecoration(
+                borderRadius: BorderRadius.all(Radius.circular(9)),
                 color: const Color(0xFF0D1526),
                 border: Border.all(color: const Color(0xFF3B4D6B), width: 2),
               ),
@@ -2552,6 +2555,7 @@ class _SaveSlotsDialog extends StatelessWidget {
                             height: 30,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
+                              borderRadius: BorderRadius.all(Radius.circular(9)),
                               color: const Color(0xFF0B1220),
                               border: Border.all(
                                 color: const Color(0xFF3B4D6B),
@@ -2631,6 +2635,7 @@ class _SaveSlotsDialog extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(9)),
         color: const Color(0xFF090E1A),
         border: Border.all(color: const Color(0xFF3B4D6B), width: 1.5),
       ),
@@ -2671,6 +2676,7 @@ class _SaveSlotsDialog extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(9)),
         color: const Color(0xFF111C30),
         border: Border.all(
           color: isAutoSlot && slot != null
@@ -2708,6 +2714,7 @@ class _SaveSlotsDialog extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
+                              borderRadius: BorderRadius.all(Radius.circular(9)),
                               color: isAutoSlot
                                   ? const Color(0xFF1A4D2E)
                                   : const Color(0xFF16283A),
@@ -2814,6 +2821,7 @@ class _SaveSlotsDialog extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
+                        borderRadius: BorderRadius.all(Radius.circular(9)),
                         color: const Color(0xFF13203A),
                         border: Border.all(
                           color: const Color(0xFF3B4D6B),
