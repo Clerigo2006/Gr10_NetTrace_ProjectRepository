@@ -153,4 +153,70 @@ void main() {
     await tester.tap(find.text('DONE'));
     await tester.pumpAndSettle();
   });
+
+  testWidgets(
+    'Floating MLBB-style joystick repositions on tap, drags to move, and returns to corner',
+    (tester) async {
+      final samples = <Offset>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 400,
+                height: 300,
+                child: VirtualThumbstick(
+                  floating: true,
+                  onDirectionChanged: samples.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final zone = tester.getRect(find.byType(VirtualThumbstick));
+      final stickFinder = find.descendant(
+        of: find.byType(VirtualThumbstick),
+        matching: find.byType(CustomPaint),
+      );
+      // Default resting center is bottom-left corner: (left + 14 + 39, bottom - 14 - 39)
+      final restingCenter = tester.getCenter(stickFinder);
+      expect(restingCenter.dx, closeTo(zone.left + 53, 1.0));
+      expect(restingCenter.dy, closeTo(zone.bottom - 53, 1.0));
+
+      // Tap near upper-right inside the movement zone -> joystick jumps there
+      final tapSpot = zone.topLeft + const Offset(240, 100);
+      final gesture = await tester.startGesture(tapSpot);
+      await tester.pump();
+
+      final jumpedCenter = tester.getCenter(stickFinder);
+      expect(jumpedCenter.dx, closeTo(tapSpot.dx, 1.0));
+      expect(jumpedCenter.dy, closeTo(tapSpot.dy, 1.0));
+      expect(samples.last, Offset.zero);
+
+      // Drag right from tapped spot -> moves right
+      await gesture.moveTo(tapSpot + const Offset(30, 0));
+      await tester.pump();
+      expect(samples.last.dx, closeTo(1.0, 0.01));
+      expect(samples.last.dy, closeTo(0.0, 0.01));
+
+      // Second simultaneous touch elsewhere does not hijack movement
+      final secondTouch = await tester.startGesture(
+        zone.bottomRight - const Offset(20, 20),
+      );
+      await secondTouch.up();
+      await tester.pump();
+      expect(samples.last.dx, closeTo(1.0, 0.01));
+
+      // Release -> stops moving and glides back to default corner
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(samples.last, Offset.zero);
+
+      final returnedCenter = tester.getCenter(stickFinder);
+      expect(returnedCenter.dx, closeTo(zone.left + 53, 1.0));
+      expect(returnedCenter.dy, closeTo(zone.bottom - 53, 1.0));
+    },
+  );
 }

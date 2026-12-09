@@ -4,9 +4,24 @@ import 'package:flutter/material.dart';
 import 'package:nettrace_development/campaign/hud_pixel_widgets.dart';
 
 class VirtualThumbstick extends StatefulWidget {
-  const VirtualThumbstick({super.key, required this.onDirectionChanged});
+  const VirtualThumbstick({
+    super.key,
+    required this.onDirectionChanged,
+    this.floating = false,
+    this.leftHanded = false,
+    this.scale = 1.0,
+    this.restingMargin = 14.0,
+  });
 
   final ValueChanged<Offset> onDirectionChanged;
+
+  /// When true, fills the surrounding movement zone and repositions the
+  /// thumbstick base center to each finger-down position (MLBB-style),
+  /// returning to the default resting corner on release.
+  final bool floating;
+  final bool leftHanded;
+  final double scale;
+  final double restingMargin;
 
   @override
   State<VirtualThumbstick> createState() => _VirtualThumbstickState();
@@ -14,94 +29,190 @@ class VirtualThumbstick extends StatefulWidget {
 
 class _VirtualThumbstickState extends State<VirtualThumbstick> {
   int? _pointer;
+  Offset? _anchorCenter;
   Offset _knobOffset = Offset.zero;
   static const double _radius = 39.0;
 
-  void _updateStick(Offset localPos) {
-    const center = Offset(_radius, _radius);
+  double get _scaledRadius => _radius * (widget.floating ? widget.scale : 1.0);
+
+  Offset _clampCenter(Offset raw, Size areaSize) {
+    final r = _scaledRadius;
+    final minX = min(r, areaSize.width / 2);
+    final maxX = max(minX, areaSize.width - r);
+    final minY = min(r, areaSize.height / 2);
+    final maxY = max(minY, areaSize.height - r);
+    return Offset(
+      raw.dx.clamp(minX, maxX).toDouble(),
+      raw.dy.clamp(minY, maxY).toDouble(),
+    );
+  }
+
+  Offset _restingCenter(Size areaSize) {
+    final r = _scaledRadius;
+    final pad = widget.restingMargin + r;
+    final x = widget.leftHanded ? areaSize.width - pad : pad;
+    final y = areaSize.height - pad;
+    return _clampCenter(Offset(x, y), areaSize);
+  }
+
+  void _updateStick(Offset localPos, Offset center) {
+    final scaleFactor = widget.floating ? widget.scale : 1.0;
+    final outerR = _radius * scaleFactor;
+    final deadzone = 5.0 * scaleFactor;
+    final maxTravel = max(1.0, (_radius - 15.0) * scaleFactor);
     final delta = localPos - center;
     final dist = delta.distance;
-    if (dist < 5) {
+    if (dist < deadzone) {
       setState(() => _knobOffset = Offset.zero);
       widget.onDirectionChanged(Offset.zero);
       return;
     }
-    final clampedDist = min(dist, _radius - 15);
+    final clampedDist = min(dist, maxTravel);
     final norm = delta / dist;
     setState(() => _knobOffset = norm * clampedDist);
-    widget.onDirectionChanged(norm * ((clampedDist - 5) / (_radius - 20)));
+    final travelSpan = max(1.0, outerR - (20.0 * scaleFactor));
+    final normalizedMag = ((clampedDist - deadzone) / travelSpan).clamp(
+      0.0,
+      1.0,
+    );
+    widget.onDirectionChanged(norm * normalizedMag);
   }
 
   void _resetStick(PointerEvent event) {
     if (_pointer != event.pointer) return;
     _pointer = null;
+    _anchorCenter = null;
     setState(() => _knobOffset = Offset.zero);
     widget.onDirectionChanged(Offset.zero);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final active = _knobOffset != Offset.zero;
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (event) {
-        if (_pointer != null) return;
-        _pointer = event.pointer;
-        _updateStick(event.localPosition);
-      },
-      onPointerMove: (event) {
-        if (_pointer == event.pointer) _updateStick(event.localPosition);
-      },
-      onPointerUp: _resetStick,
-      onPointerCancel: _resetStick,
-      child: SizedBox(
-        width: _radius * 2,
-        height: _radius * 2,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            CustomPaint(
-              size: const Size(_radius * 2, _radius * 2),
-              painter: _ThumbstickBasePainter(knobOffset: _knobOffset),
-            ),
-            Transform.translate(
-              offset: _knobOffset,
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: active
-                      ? const Color(0xEB101B2E)
-                      : const Color(0xCC0B1220),
-                  border: Border.all(
-                    color: active ? HudPalette.amber : HudPalette.cyan,
-                    width: 1.8,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: active
-                          ? const Color(0x66F3A833)
-                          : const Color(0x4438E8FF),
-                      blurRadius: 8,
-                    ),
-                  ],
+  Widget _buildStickVisual({required double scaleFactor}) {
+    final active = _knobOffset != Offset.zero || _pointer != null;
+    final diameter = _radius * 2 * scaleFactor;
+    final knobSize = 28.0 * scaleFactor;
+    final dotSize = 7.0 * scaleFactor;
+
+    return SizedBox(
+      width: diameter,
+      height: diameter,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: Size(diameter, diameter),
+            painter: _ThumbstickBasePainter(knobOffset: _knobOffset),
+          ),
+          Transform.translate(
+            offset: _knobOffset,
+            child: Container(
+              width: knobSize,
+              height: knobSize,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active
+                    ? const Color(0xEB101B2E)
+                    : const Color(0xCC0B1220),
+                border: Border.all(
+                  color: active ? HudPalette.amber : HudPalette.cyan,
+                  width: 1.8,
                 ),
-                child: Center(
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: active ? HudPalette.amber : HudPalette.cyan,
-                    ),
+                boxShadow: [
+                  BoxShadow(
+                    color: active
+                        ? const Color(0x66F3A833)
+                        : const Color(0x4438E8FF),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Container(
+                  width: dotSize,
+                  height: dotSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: active ? HudPalette.amber : HudPalette.cyan,
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.floating) {
+      const center = Offset(_radius, _radius);
+      return Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) {
+          if (_pointer != null) return;
+          _pointer = event.pointer;
+          _updateStick(event.localPosition, center);
+        },
+        onPointerMove: (event) {
+          if (_pointer == event.pointer) {
+            _updateStick(event.localPosition, center);
+          }
+        },
+        onPointerUp: _resetStick,
+        onPointerCancel: _resetStick,
+        child: _buildStickVisual(scaleFactor: 1.0),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final areaSize = constraints.biggest;
+        final resting = _restingCenter(areaSize);
+        final activeCenter = _anchorCenter ?? resting;
+        final r = _scaledRadius;
+        final isActive = _pointer != null;
+
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (event) {
+            if (_pointer != null) return;
+            final center = _clampCenter(event.localPosition, areaSize);
+            setState(() {
+              _pointer = event.pointer;
+              _anchorCenter = center;
+              _knobOffset = Offset.zero;
+            });
+            widget.onDirectionChanged(Offset.zero);
+          },
+          onPointerMove: (event) {
+            if (_pointer != event.pointer) return;
+            final center = _anchorCenter ?? resting;
+            _updateStick(event.localPosition, center);
+          },
+          onPointerUp: _resetStick,
+          onPointerCancel: _resetStick,
+          child: SizedBox.expand(
+            child: Stack(
+              children: [
+                AnimatedPositioned(
+                  duration: isActive
+                      ? Duration.zero
+                      : const Duration(milliseconds: 140),
+                  curve: Curves.easeOutCubic,
+                  left: activeCenter.dx - r,
+                  top: activeCenter.dy - r,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: isActive ? 1.0 : 0.72,
+                      child: _buildStickVisual(scaleFactor: widget.scale),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
