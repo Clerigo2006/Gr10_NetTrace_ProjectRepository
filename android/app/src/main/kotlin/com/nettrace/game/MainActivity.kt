@@ -1,4 +1,4 @@
-package com.example.nettrace_development
+package com.nettrace.game
 
 import android.os.Build
 import android.os.Bundle

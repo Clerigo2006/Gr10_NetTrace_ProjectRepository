@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBglggMrhvDlL-xQVjNl4atAqgAem3_XEw',
-    appId: '1:64416243371:android:d8fc2c3af0c20e3c8b61ee',
+    appId: '1:64416243371:android:ebe1c60aace43b998b61ee',
     messagingSenderId: '64416243371',
     projectId: 'nettrace-database-flutter',
     storageBucket: 'nettrace-database-flutter.firebasestorage.app',

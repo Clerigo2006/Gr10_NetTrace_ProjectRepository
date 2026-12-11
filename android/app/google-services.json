@@ -22,6 +22,58 @@
           }
         },
         {
+          "client_id": "64416243371-irae2q93ngm2n04qca1h61j7v2si49mi.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.nettrace_development",
+            "certificate_hash": "4881c3cdef556ff5d27fec45e07d233ed9bd4bc5"
+          }
+        },
+        {
+          "client_id": "64416243371-rcu4636po7h9pinaq02r5o5iv89tusv9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBglggMrhvDlL-xQVjNl4atAqgAem3_XEw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "64416243371-rcu4636po7h9pinaq02r5o5iv89tusv9.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "64416243371-8vj2j90h8tbdolhprge7eh244ml8rbca.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.nettraceDevelopment"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:64416243371:android:ebe1c60aace43b998b61ee",
+        "android_client_info": {
+          "package_name": "com.nettrace.game"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "64416243371-j3uc6u0r7go53kbin472kv4lache7o3n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nettrace.game",
+            "certificate_hash": "4881c3cdef556ff5d27fec45e07d233ed9bd4bc5"
+          }
+        },
+        {
           "client_id": "64416243371-rcu4636po7h9pinaq02r5o5iv89tusv9.apps.googleusercontent.com",
           "client_type": 3
         }
