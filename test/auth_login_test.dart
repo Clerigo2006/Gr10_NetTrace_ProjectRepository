@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nettrace_development/account_setup.dart';
 import 'package:nettrace_development/login_page.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/auth_service.dart';
 import 'package:nettrace_development/services/offline_guard_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
+import 'package:nettrace_development/widget/top_bar_modals.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   for (final provider in ['Google', 'GitHub']) {
@@ -157,9 +160,119 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.text('1. ACCEPTANCE & EDUCATIONAL PURPOSE'), findsOneWidget);
+    expect(find.text('2. AGE REQUIREMENT (14 YEARS MINIMUM)'), findsOneWidget);
     await tester.tap(find.text('CLOSE'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('1. ACCEPTANCE & EDUCATIONAL PURPOSE'), findsNothing);
+  });
+
+  testWidgets('AccountSetup enforces 14+ minimum age and saves chosen role', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 480);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      NetTraceAppState.instance.signOut();
+      tester.view.reset();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: const AccountSetup(),
+        routes: {
+          '/main-menu': (_) => const Scaffold(body: Text('Main Menu Route')),
+        },
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'Young Player');
+    await tester.enterText(fields.at(1), 'Kid123');
+    await tester.enterText(fields.at(2), '13');
+    final submitBtn = find.bySemanticsLabel('Submit Profile');
+    await tester.ensureVisible(submitBtn);
+    await tester.tap(submitBtn);
+    await tester.pump();
+
+    expect(find.text('Must be 14 or older.'), findsOneWidget);
+    expect(find.text('Main Menu Route'), findsNothing);
+
+    await tester.enterText(fields.at(2), '21');
+    final instructorChip = find.byKey(const Key('role_instructor_chip'));
+    await tester.ensureVisible(instructorChip);
+    await tester.tap(instructorChip);
+    await tester.pump();
+    await tester.ensureVisible(submitBtn);
+    await tester.tap(submitBtn);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+
+    expect(find.text('Main Menu Route'), findsOneWidget);
+    expect(NetTraceAppState.instance.accountRole, NetTraceAppState.roleInstructor);
+    expect(NetTraceAppState.instance.userAge, 21);
+    expect(NetTraceAppState.instance.ageConfirmed14Plus, isTrue);
+  });
+
+  testWidgets('Settings modal supports Reset Account and Delete Account actions', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(900, 500);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      NetTraceAppState.instance.signOut();
+      tester.view.reset();
+    });
+
+    NetTraceAppState.instance.setProfile(
+      fullName: 'Student Tester',
+      nickname: 'STUD99',
+      accountRole: NetTraceAppState.roleStudent,
+      userAge: 19,
+    );
+    NetTraceAppState.instance.saveScratchpad('keep-until-reset');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => ElevatedButton(
+              onPressed: () => showSettingsModal(ctx),
+              child: const Text('OPEN SETTINGS'),
+            ),
+          ),
+        ),
+        routes: {
+          '/login': (_) => const Scaffold(body: Text('Login Route')),
+        },
+      ),
+    );
+
+    await tester.tap(find.text('OPEN SETTINGS'));
+    await tester.pumpAndSettle();
+
+    final resetBtn = find.byKey(const Key('settings_reset_account_button'));
+    await tester.ensureVisible(resetBtn);
+    await tester.tap(resetBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('RESET ACCOUNT PROGRESS?'), findsOneWidget);
+    await tester.tap(find.text('RESET PROGRESS'));
+    await tester.pumpAndSettle();
+
+    expect(NetTraceAppState.instance.scratchpadText, isEmpty);
+    expect(NetTraceAppState.instance.nickname, 'STUD99');
+
+    final deleteBtn = find.byKey(const Key('settings_delete_account_button'));
+    await tester.ensureVisible(deleteBtn);
+    await tester.tap(deleteBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('DELETE ACCOUNT FOREVER?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'DELETE ACCOUNT'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Login Route'), findsOneWidget);
+    expect(NetTraceAppState.instance.isGuest, isTrue);
   });
 }

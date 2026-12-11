@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:nettrace_development/services/leaderboard_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
+import 'package:nettrace_development/state/app_state.dart';
 import 'package:nettrace_development/widget/game_pressable.dart';
 import 'package:nettrace_development/widget/game_transitions.dart';
 import 'package:nettrace_development/widget/nettrace_theme.dart';
 
 enum _LeaderboardTab { global, chapters, badgesLabs }
+
+enum _LeaderboardRoleFilter { all, student, instructor }
 
 class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({super.key});
@@ -19,6 +22,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   late Future<List<LeaderboardEntry>> _entries = LeaderboardService.instance
       .fetchTop(limit: 50);
   _LeaderboardTab _tab = _LeaderboardTab.global;
+  _LeaderboardRoleFilter _roleFilter = _LeaderboardRoleFilter.all;
   String _query = '';
 
   @override
@@ -34,7 +38,17 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   }
 
   List<LeaderboardEntry> _sortedAndFiltered(List<LeaderboardEntry> raw) {
-    final ordered = List<LeaderboardEntry>.from(raw)
+    final ordered = raw.where((e) {
+      if (e.isAdmin) return false;
+      switch (_roleFilter) {
+        case _LeaderboardRoleFilter.all:
+          return true;
+        case _LeaderboardRoleFilter.student:
+          return e.accountRole == NetTraceAppState.roleStudent;
+        case _LeaderboardRoleFilter.instructor:
+          return e.accountRole == NetTraceAppState.roleInstructor;
+      }
+    }).toList()
       ..sort((a, b) {
         switch (_tab) {
           case _LeaderboardTab.global:
@@ -164,7 +178,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                 child: Text(
                                   allItems.isEmpty
                                       ? 'No ranked players synced yet. Sign in and save progress to appear here.'
-                                      : 'No players match "${_query.trim()}".',
+                                      : _query.trim().isNotEmpty
+                                      ? 'No players match "${_query.trim()}".'
+                                      : 'No players found for this role filter.',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     color: NetTraceColors.muted,
@@ -388,27 +404,73 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   }
 
   Widget _buildTabStrip() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _LeaderboardScopeTab(
-            label: 'GLOBAL',
-            selected: _tab == _LeaderboardTab.global,
-            onTap: () => setState(() => _tab = _LeaderboardTab.global),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _LeaderboardScopeTab(
+                label: 'GLOBAL',
+                selected: _tab == _LeaderboardTab.global,
+                onTap: () => setState(() => _tab = _LeaderboardTab.global),
+              ),
+              _LeaderboardScopeTab(
+                label: 'CHAPTERS',
+                selected: _tab == _LeaderboardTab.chapters,
+                onTap: () => setState(() => _tab = _LeaderboardTab.chapters),
+              ),
+              _LeaderboardScopeTab(
+                label: 'BADGES & LABS',
+                selected: _tab == _LeaderboardTab.badgesLabs,
+                onTap: () => setState(() => _tab = _LeaderboardTab.badgesLabs),
+              ),
+            ],
           ),
-          _LeaderboardScopeTab(
-            label: 'CHAPTERS',
-            selected: _tab == _LeaderboardTab.chapters,
-            onTap: () => setState(() => _tab = _LeaderboardTab.chapters),
+        ),
+        const SizedBox(height: 6),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              Text(
+                'ROLE:',
+                style: NetTraceText.label(size: 8.5, color: NetTraceColors.muted),
+              ),
+              const SizedBox(width: 8),
+              _LeaderboardRoleChip(
+                key: const Key('leaderboard_role_all'),
+                label: 'ALL',
+                selected: _roleFilter == _LeaderboardRoleFilter.all,
+                accent: NetTraceColors.cyan,
+                onTap: () =>
+                    setState(() => _roleFilter = _LeaderboardRoleFilter.all),
+              ),
+              const SizedBox(width: 6),
+              _LeaderboardRoleChip(
+                key: const Key('leaderboard_role_student'),
+                label: 'STUDENTS',
+                selected: _roleFilter == _LeaderboardRoleFilter.student,
+                accent: NetTraceColors.gold,
+                onTap: () =>
+                    setState(() => _roleFilter = _LeaderboardRoleFilter.student),
+              ),
+              const SizedBox(width: 6),
+              _LeaderboardRoleChip(
+                key: const Key('leaderboard_role_instructor'),
+                label: 'INSTRUCTORS',
+                selected: _roleFilter == _LeaderboardRoleFilter.instructor,
+                accent: NetTraceColors.cyan,
+                onTap: () => setState(
+                  () => _roleFilter = _LeaderboardRoleFilter.instructor,
+                ),
+              ),
+            ],
           ),
-          _LeaderboardScopeTab(
-            label: 'BADGES & LABS',
-            selected: _tab == _LeaderboardTab.badgesLabs,
-            onTap: () => setState(() => _tab = _LeaderboardTab.badgesLabs),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 6),
+      ],
     );
   }
 
@@ -524,6 +586,48 @@ class _LeaderboardScopeTab extends StatelessWidget {
   }
 }
 
+class _LeaderboardRoleChip extends StatelessWidget {
+  const _LeaderboardRoleChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GamePressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected
+              ? accent.withValues(alpha: 0.16)
+              : NetTraceColors.navy,
+          borderRadius: const BorderRadius.all(Radius.circular(5)),
+          border: Border.all(
+            color: selected ? accent : NetTraceColors.rule,
+            width: 1.2,
+          ),
+        ),
+        child: Text(
+          label,
+          style: NetTraceText.label(
+            size: 8,
+            color: selected ? accent : NetTraceColors.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LeaderboardRow extends StatelessWidget {
   const _LeaderboardRow({
     required this.rank,
@@ -612,38 +716,69 @@ class _LeaderboardRow extends StatelessWidget {
             child: Row(
               children: [
                 Flexible(
-                  child: Text(
-                    entry.nickname,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: isPodium ? 13 : 12,
-                      fontWeight: isPodium ? FontWeight.w700 : FontWeight.w600,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              entry.nickname,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: isPodium ? 13 : 12,
+                                fontWeight: isPodium
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (isMe) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: NetTraceColors.panel,
+                                borderRadius: const BorderRadius.all(
+                                  Radius.circular(4),
+                                ),
+                                border: Border.all(color: NetTraceColors.cyan),
+                              ),
+                              child: Text(
+                                'YOU',
+                                style: NetTraceText.label(
+                                  size: 7.5,
+                                  color: NetTraceColors.cyan,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        entry.accountRole == NetTraceAppState.roleInstructor
+                            ? 'INSTRUCTOR'
+                            : 'STUDENT',
+                        style: NetTraceText.label(
+                          size: 7.5,
+                          color:
+                              entry.accountRole ==
+                                  NetTraceAppState.roleInstructor
+                              ? NetTraceColors.cyan
+                              : NetTraceColors.gold,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (isMe) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: NetTraceColors.panel,
-                      borderRadius: const BorderRadius.all(Radius.circular(4)),
-                      border: Border.all(color: NetTraceColors.cyan),
-                    ),
-                    child: Text(
-                      'YOU',
-                      style: NetTraceText.label(
-                        size: 7.5,
-                        color: NetTraceColors.cyan,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

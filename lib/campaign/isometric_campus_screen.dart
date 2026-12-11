@@ -18,6 +18,7 @@ import 'package:nettrace_development/flame/iso_map_component.dart';
 import 'package:nettrace_development/flame/oroquieta_flame_game.dart';
 import 'package:nettrace_development/flame/world_lighting_fx.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/state/app_providers.dart';
@@ -671,6 +672,15 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       final wasAwaitingAccept =
           _controller.questPhase == ChapterQuestPhase.awaitingAccept;
       final outcome = _controller.interactWithNpc(npcId);
+      final npcInfo = FlameSpriteRegistry.infoFor(npcId);
+      ActivityLogService.instance.recordAudit(
+        action: 'npc_interaction',
+        actor: NetTraceAppState.instance.nickname,
+        target: npcInfo.displayName,
+        details:
+            'Talked to ${npcInfo.displayName} in ${_controller.currentMapFolder} (Chapter ${_controller.currentChapter.number}).',
+        dedupeWindowMs: 5000,
+      );
       if (outcome.celebrateNpc) {
         _flameGame.triggerNpcReaction(
           npcId,

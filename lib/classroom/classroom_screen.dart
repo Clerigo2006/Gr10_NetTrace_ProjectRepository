@@ -146,10 +146,64 @@ class InstructorScreen extends StatelessWidget {
                           : const SizedBox(width: 32),
                     ),
                     Expanded(
-                      child: _ClassroomBoard(
-                        repository: repository,
-                        instructor: true,
-                      ),
+                      child: NetTraceAppState.instance.canAccessInstructorMode
+                          ? _ClassroomBoard(
+                              repository: repository,
+                              instructor: true,
+                            )
+                          : Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 420),
+                                child: Container(
+                                  margin: const EdgeInsets.all(20),
+                                  padding: const EdgeInsets.all(20),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF141C2E),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: HudPalette.cyan,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.lock_outline,
+                                        color: HudPalette.amber,
+                                        size: 36,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      const Text(
+                                        'INSTRUCTOR ACCESS ONLY',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontFamily: 'Silkscreen',
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        'Student and Guest accounts cannot open Instructor Mode. Use Join Class on the Campus Board instead.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: Color(0xFFCBD5E1),
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      FilledButton(
+                                        onPressed: () =>
+                                            Navigator.of(context).maybePop(),
+                                        child: const Text('BACK'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                     ),
                   ],
                 ),

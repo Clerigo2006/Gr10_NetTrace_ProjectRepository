@@ -95,8 +95,35 @@ class _InMemoryAdminStore implements AdminStore {
           details: 'Signed in via google.',
           timestampMs: 1796654200000,
         ),
+        AdminActivityLogRecord(
+          id: 'log_2',
+          uid: 'p1',
+          action: 'npc_interaction',
+          actor: 'JUAN',
+          target: 'Engr. Marco Dela Cruz',
+          details: 'Talked to Engr. Marco Dela Cruz in campus (Chapter 1).',
+          timestampMs: 1796654300000,
+        ),
+        AdminActivityLogRecord(
+          id: 'log_3',
+          uid: 'p1',
+          action: 'story_quest_complete',
+          actor: 'JUAN',
+          target: 'Ch.1: First Light at BSIT',
+          details: 'Completed Chapter 1 (First Light at BSIT) given by Engr. Marco Dela Cruz.',
+          timestampMs: 1796654400000,
+        ),
       ],
     );
+  }
+
+  @override
+  Future<List<AdminActivityLogRecord>> fetchUserActivityLogs(
+    String uid, {
+    int limit = 250,
+  }) async {
+    final snap = await fetchSnapshot();
+    return snap.activityLogs.where((l) => l.uid == uid).toList();
   }
 
   @override
@@ -231,11 +258,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.reports.first.status, 'resolved');
 
-    // Switch to Logs tab and verify activity log renders
+    // Switch to Logs tab, click user row, and verify log history + timestamps
     await tester.tap(find.byKey(const Key('admin_tab_4')));
+    await tester.pumpAndSettle();
+    expect(find.text('JUAN (Juan Dela Cruz)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('admin_log_user_p1')));
     await tester.pumpAndSettle();
     expect(find.text('SIGN_IN'), findsOneWidget);
     expect(find.text('Signed in via google.'), findsOneWidget);
+    expect(find.text('NPC_INTERACTION'), findsOneWidget);
+    expect(find.text('Engr. Marco Dela Cruz'), findsOneWidget);
+    expect(find.text('STORY_QUEST_COMPLETE'), findsOneWidget);
+    expect(find.text('2026'), findsNothing);
+    expect(find.textContaining('2026'), findsWidgets);
+
+    // Filter to NPC category only
+    await tester.tap(find.text('NPC'));
+    await tester.pumpAndSettle();
+    expect(find.text('NPC_INTERACTION'), findsOneWidget);
+    expect(find.text('SIGN_IN'), findsNothing);
+  });
+
+  test('ActivityLogService deduplicates rapid duplicate audit events', () async {
+    SharedPreferences.setMockInitialValues({});
+    final written = <(String, AuditLogEntry)>[];
+    ActivityLogService.instance.configureRemoteLogStoreForTesting(
+      _FakeUserActivityLogStore(written),
+    );
+    addTearDown(
+      () => ActivityLogService.instance.configureRemoteLogStoreForTesting(null),
+    );
+
+    await ActivityLogService.instance.loadForAccount('player-99');
+    ActivityLogService.instance.recordAudit(
+      action: 'npc_interaction',
+      actor: 'PLAYER99',
+      target: 'Engr. Marco Dela Cruz',
+      details: 'Talked to Engr. Marco Dela Cruz in campus (Chapter 1).',
+      dedupeWindowMs: 5000,
+    );
+    ActivityLogService.instance.recordAudit(
+      action: 'npc_interaction',
+      actor: 'PLAYER99',
+      target: 'Engr. Marco Dela Cruz',
+      details: 'Talked to Engr. Marco Dela Cruz in campus (Chapter 1).',
+      dedupeWindowMs: 5000,
+    );
+
+    expect(written.length, 1);
   });
 
   test('ActivityLogService writes signed-in events to remote userActivityLogs store', () async {
@@ -520,6 +590,16 @@ class _StreamCloudUserStore implements CloudUserStore {
   @override
   Future<void> writeUserDoc(String uid, Map<String, dynamic> data) async {
     doc = Map<String, dynamic>.from(data);
+  }
+
+  @override
+  Future<void> clearUserSaves(String uid) async {
+    doc?.remove('saveSlots');
+  }
+
+  @override
+  Future<void> deleteUserData(String uid) async {
+    doc = null;
   }
 
   @override

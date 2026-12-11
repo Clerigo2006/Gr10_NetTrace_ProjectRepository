@@ -217,6 +217,19 @@ class _ClassroomStore implements ClassroomRepository {
 }
 
 void main() {
+  setUp(() {
+    NetTraceAppState.instance.setProfile(
+      fullName: 'Classroom Instructor',
+      nickname: 'PROF',
+      accountRole: NetTraceAppState.roleInstructor,
+      userAge: 30,
+    );
+  });
+
+  tearDown(() {
+    NetTraceAppState.instance.signOut();
+  });
+
   testWidgets(
     'Classroom action errors explain network failures and allow retry',
     (tester) async {

@@ -112,8 +112,10 @@ void main() {
 
     testWidgets('MainMenu has no overflow at $size', (tester) async {
       NetTraceAppState.instance.setProfile(
-        fullName: 'Test Student',
+        fullName: 'Test Instructor',
         nickname: 'NETTRACER',
+        accountRole: NetTraceAppState.roleInstructor,
+        userAge: 25,
       );
       await pumpAndCheck(tester, size, const MainMenu());
     });
@@ -145,6 +147,12 @@ void main() {
     });
 
     testWidgets('InstructorScreen has no overflow at $size', (tester) async {
+      NetTraceAppState.instance.setProfile(
+        fullName: 'Test Instructor',
+        nickname: 'PROF',
+        accountRole: NetTraceAppState.roleInstructor,
+        userAge: 28,
+      );
       await pumpAndCheck(tester, size, const InstructorScreen());
     });
 

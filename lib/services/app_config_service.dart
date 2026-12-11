@@ -11,7 +11,7 @@ class AppRuntimeConfig {
     this.minSupportedVersion = '1.0.0+1',
     this.maintenanceMode = false,
     this.maintenanceMessage = '',
-    this.requiredTermsVersion = '1.2',
+    this.requiredTermsVersion = '1.3',
     this.updatedAtMs = 0,
     this.updatedBy = 'system',
   });
@@ -43,7 +43,7 @@ class AppRuntimeConfig {
       requiredTermsVersion:
           (json['requiredTermsVersion'] as String?)?.trim().isNotEmpty == true
           ? (json['requiredTermsVersion'] as String).trim()
-          : '1.2',
+          : '1.3',
       updatedAtMs: (json['updatedAtMs'] as num?)?.toInt() ?? 0,
       updatedBy: (json['updatedBy'] as String? ?? 'system').trim(),
     );
