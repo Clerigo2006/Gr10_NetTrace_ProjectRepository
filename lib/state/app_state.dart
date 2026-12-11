@@ -230,9 +230,22 @@ class NetTraceAppState extends ChangeNotifier {
 
   static final NetTraceAppState instance = NetTraceAppState._();
 
+  static const int minimumAgeYears = 14;
+  static const String roleStudent = 'student';
+  static const String roleInstructor = 'instructor';
+
+  static String normalizeAccountRole(String? value) {
+    return value?.trim().toLowerCase() == roleInstructor
+        ? roleInstructor
+        : roleStudent;
+  }
+
   String _fullName = 'Guest Student';
   String _nickname = 'GUEST';
   bool _isGuest = true;
+  String _accountRole = roleStudent;
+  int? _userAge;
+  bool _ageConfirmed14Plus = false;
   String _scratchpadText = '';
   double _masterVolume = 0.80;
   double _musicVolume = 0.45;
@@ -243,7 +256,7 @@ class NetTraceAppState extends ChangeNotifier {
   bool _leftHandedControls = false;
   double _touchControlScale = 1.0;
   int? _termsAcceptedAtMs;
-  String _termsVersion = '1.2';
+  String _termsVersion = '1.3';
   Map<String, dynamic>? _sandboxTopologyJson;
   String _accountStatus = 'active';
   String _statusReason = '';
@@ -259,6 +272,12 @@ class NetTraceAppState extends ChangeNotifier {
   String get fullName => _fullName;
   String get nickname => _nickname;
   bool get isGuest => _isGuest;
+  String get accountRole => _accountRole;
+  bool get isStudent => _accountRole == roleStudent;
+  bool get isInstructor => !_isGuest && _accountRole == roleInstructor;
+  bool get canAccessInstructorMode => isInstructor;
+  int? get userAge => _userAge;
+  bool get ageConfirmed14Plus => _ageConfirmed14Plus;
   String get scratchpadText => _scratchpadText;
   double get masterVolume => _masterVolume;
   double get musicVolume => _musicVolume;
@@ -355,10 +374,25 @@ class NetTraceAppState extends ChangeNotifier {
     required String fullName,
     required String nickname,
     bool isGuest = false,
+    String? accountRole,
+    int? userAge,
+    bool? ageConfirmed14Plus,
   }) {
     _fullName = fullName.trim();
     _nickname = nickname.trim();
     _isGuest = isGuest;
+    if (accountRole != null) {
+      _accountRole = normalizeAccountRole(accountRole);
+    }
+    if (userAge != null) {
+      _userAge = userAge;
+      if (userAge >= minimumAgeYears) {
+        _ageConfirmed14Plus = true;
+      }
+    }
+    if (ageConfirmed14Plus != null) {
+      _ageConfirmed14Plus = ageConfirmed14Plus;
+    }
     notifyListeners();
     onPersistRequested?.call();
   }
@@ -367,7 +401,28 @@ class NetTraceAppState extends ChangeNotifier {
     _fullName = 'Guest Student';
     _nickname = 'GUEST';
     _isGuest = true;
+    _accountRole = roleStudent;
+    _userAge = null;
     notifyListeners();
+  }
+
+  /// Clears campaign saves, unlocked lessons, scratchpad, and sandbox topology
+  /// while keeping account identity, role, age verification, and preferences.
+  void resetGameProgress() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final entry in _saveSlots.entries) {
+      final slot = entry.value;
+      _deletedSaveSlots[entry.key] = now > slot.updatedAtMs
+          ? now
+          : slot.updatedAtMs + 1;
+    }
+    _saveSlots.clear();
+    _unlockedLessons.clear();
+    _sandboxTopologyJson = null;
+    _scratchpadText = '';
+    _activeSaveSlot = 1;
+    notifyListeners();
+    onPersistRequested?.call();
   }
 
   void saveScratchpad(String value) {
@@ -430,9 +485,15 @@ class NetTraceAppState extends ChangeNotifier {
     onPersistRequested?.call();
   }
 
-  void recordTermsAccepted({String version = '1.2'}) {
+  void recordTermsAccepted({
+    String version = '1.3',
+    bool ageConfirmed14Plus = true,
+  }) {
     _termsAcceptedAtMs = DateTime.now().millisecondsSinceEpoch;
     _termsVersion = version;
+    if (ageConfirmed14Plus) {
+      _ageConfirmed14Plus = true;
+    }
     notifyListeners();
     onPersistRequested?.call();
   }
@@ -449,6 +510,9 @@ class NetTraceAppState extends ChangeNotifier {
       'fullName': _fullName,
       'nickname': _nickname,
       'isGuest': _isGuest,
+      'accountRole': _accountRole,
+      if (_userAge != null) 'userAge': _userAge,
+      'ageConfirmed14Plus': _ageConfirmed14Plus,
       'scratchpadText': _scratchpadText,
       'masterVolume': _masterVolume,
       'musicVolume': _musicVolume,
@@ -481,6 +545,15 @@ class NetTraceAppState extends ChangeNotifier {
         ? (data['nickname'] as String).trim()
         : 'GUEST';
     _isGuest = data['isGuest'] as bool? ?? (_nickname == 'GUEST');
+    _accountRole = _isGuest
+        ? roleStudent
+        : normalizeAccountRole(data['accountRole'] as String?);
+    final rawAge = (data['userAge'] as num?)?.toInt();
+    _userAge = (rawAge != null && rawAge > 0 && rawAge < 150) ? rawAge : null;
+    _ageConfirmed14Plus =
+        (data['ageConfirmed14Plus'] as bool?) ??
+        (_userAge != null && _userAge! >= minimumAgeYears) ||
+        (_termsAcceptedAtMs != null && data['termsVersion'] == '1.3');
     _scratchpadText = data['scratchpadText'] as String? ?? '';
     _masterVolume = (data['masterVolume'] as num?)?.toDouble() ?? 0.80;
     _musicVolume = (data['musicVolume'] as num?)?.toDouble() ?? 0.45;
@@ -494,7 +567,10 @@ class NetTraceAppState extends ChangeNotifier {
             .clamp(0.8, 1.3)
             .toDouble();
     _termsAcceptedAtMs = (data['termsAcceptedAtMs'] as num?)?.toInt();
-    _termsVersion = (data['termsVersion'] as String?) ?? '1.2';
+    _termsVersion = (data['termsVersion'] as String?) ?? '1.3';
+    if (_termsVersion == '1.3' && _termsAcceptedAtMs != null) {
+      _ageConfirmed14Plus = true;
+    }
     _accountStatus = (data['accountStatus'] as String?)?.trim() ?? 'active';
     _statusReason = (data['statusReason'] as String?)?.trim() ?? '';
     _suspendedUntilMs = (data['suspendedUntilMs'] as num?)?.toInt();
@@ -545,6 +621,9 @@ class NetTraceAppState extends ChangeNotifier {
     _fullName = 'Guest Student';
     _nickname = 'GUEST';
     _isGuest = true;
+    _accountRole = roleStudent;
+    _userAge = null;
+    _ageConfirmed14Plus = false;
     _scratchpadText = '';
     _saveSlots.clear();
     _deletedSaveSlots.clear();

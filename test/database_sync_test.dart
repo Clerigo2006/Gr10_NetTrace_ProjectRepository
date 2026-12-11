@@ -33,6 +33,21 @@ class _InMemoryCloudUserStore implements CloudUserStore {
     final existing = docs[uid] ?? <String, dynamic>{};
     docs[uid] = {...existing, ...data};
   }
+
+  @override
+  Future<void> clearUserSaves(String uid) async {
+    final existing = docs[uid];
+    if (existing != null) {
+      existing.remove('saveSlots');
+      existing.remove('sandboxTopology');
+      existing['saveSlotCount'] = 0;
+    }
+  }
+
+  @override
+  Future<void> deleteUserData(String uid) async {
+    docs.remove(uid);
+  }
 }
 
 void main() {
@@ -573,6 +588,156 @@ void main() {
       expect(find.text('write memory'), findsOneWidget);
     },
   );
+
+  test(
+    'Account role, age verification, reset progress, and delete account persist properly',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final cloud = _InMemoryCloudUserStore();
+      final database = PlayerDatabaseService.instance
+        ..configureForTesting(cloudStore: cloud);
+      addTearDown(database.resetForTesting);
+
+      final app = NetTraceAppState.instance..signOut();
+      await database.loadForSignedInUser(
+        uid: 'role-user',
+        displayName: 'Prof Reyes',
+      );
+      app.recordTermsAccepted(version: '1.3', ageConfirmed14Plus: true);
+      app.setProfile(
+        fullName: 'Prof Reyes',
+        nickname: 'PROF_R',
+        accountRole: NetTraceAppState.roleInstructor,
+        userAge: 29,
+        ageConfirmed14Plus: true,
+      );
+      app.writeSaveSlot(
+        const CampaignSaveSlot(
+          slotId: 1,
+          chapterIndex: 4,
+          chapterTitle: 'VLANs',
+          buildingName: 'BSIT Building',
+          playerCol: 4.0,
+          playerRow: 5.0,
+          hasSpareRouter: false,
+          straightCables: 2,
+          crossCables: 1,
+          hasConsoleCable: true,
+          savedAtLabel: 'Just now',
+          updatedAtMs: 12345,
+        ),
+      );
+      app.unlockLesson(
+        const UnlockedLessonNote(
+          chapterNumber: 1,
+          title: 'Intro',
+          summary: 'CLI basics',
+        ),
+      );
+      await database.syncCurrentState();
+
+      final cloudDoc = cloud.docs['role-user']!;
+      expect(cloudDoc['accountRole'], 'instructor');
+      expect(cloudDoc['userAge'], 29);
+      expect(cloudDoc['ageConfirmed14Plus'], isTrue);
+      expect(cloudDoc['termsVersion'], '1.3');
+
+      await database.resetAccountProgress();
+      expect(app.saveSlots, isEmpty);
+      expect(app.unlockedLessons, isEmpty);
+      expect(app.fullName, 'Prof Reyes');
+      expect(app.accountRole, 'instructor');
+      expect(app.userAge, 29);
+
+      await database.deleteCurrentAccountData();
+      expect(cloud.docs.containsKey('role-user'), isFalse);
+      expect(app.isGuest, isTrue);
+      expect(database.activeUid, isNull);
+    },
+  );
+
+  testWidgets(
+    'Leaderboard hides admins and filters between Student and Instructor roles',
+    (tester) async {
+      final lbStore = _InMemoryLeaderboardStore();
+      await lbStore.upsertEntry(
+        const LeaderboardEntry(
+          uid: 'stud_1',
+          nickname: 'STUD_ACE',
+          highestChapter: 5,
+          badgeCount: 2,
+          fieldLabsCompleted: 1,
+          updatedAtMs: 1000,
+          accountRole: NetTraceAppState.roleStudent,
+        ),
+      );
+      await lbStore.upsertEntry(
+        const LeaderboardEntry(
+          uid: 'inst_1',
+          nickname: 'PROF_MARCO',
+          highestChapter: 8,
+          badgeCount: 3,
+          fieldLabsCompleted: 2,
+          updatedAtMs: 2000,
+          accountRole: NetTraceAppState.roleInstructor,
+        ),
+      );
+      await lbStore.upsertEntry(
+        const LeaderboardEntry(
+          uid: 'admin_1',
+          nickname: 'HIDDEN_ADMIN',
+          highestChapter: 12,
+          badgeCount: 10,
+          fieldLabsCompleted: 10,
+          updatedAtMs: 3000,
+          accountRole: NetTraceAppState.roleInstructor,
+          isAdmin: true,
+        ),
+      );
+
+      LeaderboardService.instance.configureForTesting(store: lbStore);
+      addTearDown(LeaderboardService.instance.resetForTesting);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showLeaderboardModal(context),
+                child: const Text('OPEN LB'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('OPEN LB'));
+      await tester.pumpAndSettle();
+
+      // Admin is hidden, both student and instructor show under ALL
+      expect(find.text('HIDDEN_ADMIN'), findsNothing);
+      expect(find.text('STUD_ACE'), findsOneWidget);
+      expect(find.text('PROF_MARCO'), findsOneWidget);
+
+      // Filter to STUDENTS
+      await tester.tap(find.byKey(const Key('leaderboard_role_student')));
+      await tester.pumpAndSettle();
+      expect(find.text('STUD_ACE'), findsOneWidget);
+      expect(find.text('PROF_MARCO'), findsNothing);
+
+      // Filter to INSTRUCTORS
+      await tester.tap(find.byKey(const Key('leaderboard_role_instructor')));
+      await tester.pumpAndSettle();
+      expect(find.text('PROF_MARCO'), findsOneWidget);
+      expect(find.text('STUD_ACE'), findsNothing);
+
+      // Back to ALL
+      await tester.tap(find.byKey(const Key('leaderboard_role_all')));
+      await tester.pumpAndSettle();
+      expect(find.text('STUD_ACE'), findsOneWidget);
+      expect(find.text('PROF_MARCO'), findsOneWidget);
+    },
+  );
 }
 
 class _InMemoryLeaderboardStore implements LeaderboardStore {
@@ -585,6 +750,11 @@ class _InMemoryLeaderboardStore implements LeaderboardStore {
   @override
   Future<void> upsertEntry(LeaderboardEntry entry) async {
     _entries[entry.uid] = entry;
+  }
+
+  @override
+  Future<void> deleteEntry(String uid) async {
+    _entries.remove(uid);
   }
 }
 

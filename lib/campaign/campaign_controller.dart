@@ -7,6 +7,7 @@ import 'package:nettrace_development/campaign/campus_tour.dart';
 import 'package:nettrace_development/flame/flame_sprite_registry.dart';
 import 'package:nettrace_development/flame/iso_map_component.dart';
 import 'package:nettrace_development/sandbox/network_engine.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 
 export 'package:nettrace_development/campaign/beginner_field_labs.dart';
@@ -3780,6 +3781,16 @@ class OroquietaCampaignController extends ChangeNotifier {
     if (enforceNpcQuestLoop && !isCampaignCompleted) {
       questPhase = ChapterQuestPhase.awaitingAccept;
     }
+    final giverName =
+        FlameSpriteRegistry.infoFor(finishedSpec.targetNpcId).displayName;
+    ActivityLogService.instance.recordAudit(
+      action: 'story_quest_complete',
+      actor: NetTraceAppState.instance.nickname,
+      target: 'Ch.${finishedSpec.number}: ${finishedSpec.title}',
+      details:
+          'Completed Chapter ${finishedSpec.number} (${finishedSpec.title}) given by $giverName.',
+      dedupeWindowMs: 2000,
+    );
     saveProgress();
     notifyListeners();
     return badge;
@@ -4293,11 +4304,22 @@ class OroquietaCampaignController extends ChangeNotifier {
   }
 
   String completeSideQuest(SideQuestSpec quest) {
-    completedSideQuests.add(quest.id);
+    final bool firstClear = completedSideQuests.add(quest.id);
     straightCables += quest.rewardStraight;
     crossCables += quest.rewardCross;
     if (quest.ghostClueId != null) {
       discoveredGhostClues.add(quest.ghostClueId!);
+    }
+    if (firstClear) {
+      final giverName = FlameSpriteRegistry.infoFor(quest.npcId).displayName;
+      ActivityLogService.instance.recordAudit(
+        action: 'side_quest_complete',
+        actor: NetTraceAppState.instance.nickname,
+        target: quest.title,
+        details:
+            'Completed side quest "${quest.title}" given by $giverName (${quest.rewardLabel}).',
+        dedupeWindowMs: 2000,
+      );
     }
     notifyListeners();
     return 'REWARD RECEIVED: ${quest.rewardLabel.toUpperCase()}';
@@ -4311,6 +4333,14 @@ class OroquietaCampaignController extends ChangeNotifier {
       if (lab.rewardConsole) {
         hasConsoleCable = true;
       }
+      ActivityLogService.instance.recordAudit(
+        action: 'field_lab_complete',
+        actor: NetTraceAppState.instance.nickname,
+        target: lab.title,
+        details:
+            'Completed field lab "${lab.title}" in ${lab.buildingLabel} (${lab.rewardLabel}).',
+        dedupeWindowMs: 2000,
+      );
     }
     notifyListeners();
     return firstClear

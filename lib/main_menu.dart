@@ -257,18 +257,108 @@ class _MainMenuState extends State<MainMenu> {
                                       GameEntrance(
                                         from: const Offset(-23, 0),
                                         order: 5,
-                                        child: GameButton(
-                                          defaultAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_default.png',
-                                          hoveredAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_hovered.png',
-                                          pressedAsset: 'assets/buttons_icon/instructor_mode_buttons/instructorMode_pressed.png',
-                                          width: menuButtonWidth,
-                                          height: menuButtonHeight,
-                                          scaleOnHover: 1.02,
-                                          scaleOnPress: 0.97,
-                                          semanticLabel: 'Instructor Mode',
-                                          onTap: () =>
-                                              Navigator.of(context)
-                                                  .pushNamed('/instructor'),
+                                        child: Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            Opacity(
+                                              opacity:
+                                                  state.canAccessInstructorMode
+                                                  ? 1.0
+                                                  : 0.65,
+                                              child: GameButton(
+                                                defaultAsset:
+                                                    'assets/buttons_icon/instructor_mode_buttons/instructorMode_default.png',
+                                                hoveredAsset:
+                                                    'assets/buttons_icon/instructor_mode_buttons/instructorMode_hovered.png',
+                                                pressedAsset:
+                                                    'assets/buttons_icon/instructor_mode_buttons/instructorMode_pressed.png',
+                                                width: menuButtonWidth,
+                                                height: menuButtonHeight,
+                                                scaleOnHover:
+                                                    state.canAccessInstructorMode
+                                                    ? 1.02
+                                                    : 1.0,
+                                                scaleOnPress: 0.97,
+                                                semanticLabel:
+                                                    'Instructor Mode',
+                                                onTap: () {
+                                                  if (state
+                                                      .canAccessInstructorMode) {
+                                                    Navigator.of(context)
+                                                        .pushNamed(
+                                                          '/instructor',
+                                                        );
+                                                    return;
+                                                  }
+                                                  ScaffoldMessenger.of(context)
+                                                    ..hideCurrentSnackBar()
+                                                    ..showSnackBar(
+                                                      const SnackBar(
+                                                        content: Text(
+                                                          'Your account is not in the Instructor role.',
+                                                        ),
+                                                      ),
+                                                    );
+                                                },
+                                              ),
+                                            ),
+                                            if (!state.canAccessInstructorMode)
+                                              Positioned(
+                                                right: 6,
+                                                top: -4,
+                                                child: IgnorePointer(
+                                                  child: Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 5,
+                                                          vertical: 2,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(
+                                                        0xEE0F172A,
+                                                      ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            4,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: const Color(
+                                                          0xFFF59E0B,
+                                                        ),
+                                                        width: 1.2,
+                                                      ),
+                                                    ),
+                                                    child: const Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          Icons.lock,
+                                                          size: 10,
+                                                          color: Color(
+                                                            0xFFF59E0B,
+                                                          ),
+                                                        ),
+                                                        SizedBox(width: 3),
+                                                        Text(
+                                                          'LOCKED',
+                                                          style: TextStyle(
+                                                            fontFamily:
+                                                                'Silkscreen',
+                                                            color: Color(
+                                                              0xFFF59E0B,
+                                                            ),
+                                                            fontSize: 7.5,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
                                     ],

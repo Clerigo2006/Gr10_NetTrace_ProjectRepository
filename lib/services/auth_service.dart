@@ -268,4 +268,117 @@ class AuthService {
     PlayerDatabaseService.instance.clearActiveSession();
     NetTraceAppState.instance.signOut();
   }
+
+  /// Deletes the signed-in user's Firestore data and Firebase Auth account,
+  /// or clears guest progress in offline mode. Returns `null` on success or a
+  /// user-facing error message on failure.
+  Future<String?> deleteCurrentAccount() async {
+    final user = _currentUser;
+    if (NetTraceAppState.instance.isGuest || user == null) {
+      await PlayerDatabaseService.instance.deleteCurrentAccountData();
+      return null;
+    }
+
+    try {
+      final token = await user.getIdTokenResult();
+      final authTime = token.authTime;
+      final needsFreshAuth =
+          authTime == null ||
+          DateTime.now().difference(authTime) > const Duration(minutes: 4);
+      if (needsFreshAuth) {
+        final reauthError = await _reauthenticateUser(user);
+        if (reauthError != null) return reauthError;
+      }
+    } catch (_) {
+      // Proceed and rely on FirebaseAuth error handling below if token metadata is unavailable.
+    }
+
+    try {
+      await PlayerDatabaseService.instance.deleteCurrentAccountData(
+        clearSession: false,
+      );
+      await _deleteAuthUserWithReauthRetry(user);
+      await _disconnectGoogleSafe();
+      await signOutOfflineSafe();
+      return null;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        return 'For security, sign out, sign back in, and retry Delete Account.';
+      }
+      return 'Could not delete account (${e.code}). Try again.';
+    } catch (error) {
+      return 'Could not delete account: $error';
+    }
+  }
+
+  Future<void> _deleteAuthUserWithReauthRetry(User user) async {
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      if (e.code != 'requires-recent-login') rethrow;
+      final reauthError = await _reauthenticateUser(user);
+      if (reauthError != null) rethrow;
+      await user.delete();
+    }
+  }
+
+  Future<void> _disconnectGoogleSafe() async {
+    if (!_googleInitialized) return;
+    try {
+      await GoogleSignIn.instance.disconnect();
+    } catch (_) {}
+  }
+
+  Future<String?> _reauthenticateUser(User user) async {
+    final isGitHub = user.providerData.any(
+      (p) => p.providerId == 'github.com',
+    );
+    try {
+      if (isGitHub) {
+        if (!supportsGitHub) {
+          return 'For security, sign out, sign back in on web, and retry.';
+        }
+        final provider = GithubAuthProvider();
+        if (kIsWeb) {
+          await user.reauthenticateWithPopup(provider);
+        } else {
+          await user.reauthenticateWithProvider(provider);
+        }
+        return null;
+      }
+      if (kIsWeb) {
+        await user.reauthenticateWithPopup(GoogleAuthProvider());
+        return null;
+      }
+      if (defaultTargetPlatform == TargetPlatform.windows) {
+        return 'For security, sign out, sign back in, and retry.';
+      }
+      if (!_googleInitialized) {
+        await GoogleSignIn.instance.initialize(
+          serverClientId:
+              '64416243371-rcu4636po7h9pinaq02r5o5iv89tusv9.apps.googleusercontent.com',
+        );
+        _googleInitialized = true;
+      }
+      final account = await GoogleSignIn.instance.authenticate();
+      final token = account.authentication.idToken;
+      if (token == null || token.isEmpty) {
+        return 'Re-authentication did not complete. Try again.';
+      }
+      await user.reauthenticateWithCredential(
+        GoogleAuthProvider.credential(idToken: token),
+      );
+      return null;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'popup-closed-by-user' ||
+          e.code == 'cancelled-popup-request' ||
+          e.code == 'web-context-canceled' ||
+          e.code == 'web-context-cancelled') {
+        return 'Re-authentication cancelled.';
+      }
+      return 'Sign out, sign back in, and retry deleting your account.';
+    } catch (_) {
+      return 'Sign out, sign back in, and retry deleting your account.';
+    }
+  }
 }

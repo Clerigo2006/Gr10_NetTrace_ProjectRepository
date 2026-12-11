@@ -236,6 +236,10 @@ class AdminDashboardSnapshot {
 abstract class AdminStore {
   Future<bool> isAdmin(String uid, String? email);
   Future<AdminDashboardSnapshot> fetchSnapshot();
+  Future<List<AdminActivityLogRecord>> fetchUserActivityLogs(
+    String uid, {
+    int limit = 250,
+  });
   Future<void> setAccountStatus({
     required String uid,
     required String status,
@@ -335,7 +339,7 @@ class FirestoreAdminStore implements AdminStore {
       final logsSnap = await db
           .collection('userActivityLogs')
           .orderBy('timestampMs', descending: true)
-          .limit(100)
+          .limit(250)
           .get();
       activityLogs = logsSnap.docs
           .map((doc) => AdminActivityLogRecord.fromDoc(doc.id, doc.data()))
@@ -368,6 +372,24 @@ class FirestoreAdminStore implements AdminStore {
       activityLogs: activityLogs,
       moderationLogs: moderationLogs,
     );
+  }
+
+  @override
+  Future<List<AdminActivityLogRecord>> fetchUserActivityLogs(
+    String uid, {
+    int limit = 250,
+  }) async {
+    if (Firebase.apps.isEmpty || uid.trim().isEmpty) return const [];
+    final snap = await FirebaseFirestore.instance
+        .collection('userActivityLogs')
+        .where('uid', isEqualTo: uid.trim())
+        .limit(limit)
+        .get();
+    final logs = snap.docs
+        .map((doc) => AdminActivityLogRecord.fromDoc(doc.id, doc.data()))
+        .toList()
+      ..sort((a, b) => b.timestampMs.compareTo(a.timestampMs));
+    return logs;
   }
 
   @override
@@ -578,6 +600,13 @@ class AdminService extends ChangeNotifier {
       activityLogs: snap.activityLogs,
       moderationLogs: snap.moderationLogs,
     );
+  }
+
+  Future<List<AdminActivityLogRecord>> fetchUserActivityLogs(
+    String uid, {
+    int limit = 250,
+  }) async {
+    return _store.fetchUserActivityLogs(uid, limit: limit);
   }
 
   Future<void> suspendPlayer({

@@ -18,6 +18,7 @@ import 'package:nettrace_development/flame/iso_map_component.dart';
 import 'package:nettrace_development/flame/oroquieta_flame_game.dart';
 import 'package:nettrace_development/flame/world_lighting_fx.dart';
 import 'package:nettrace_development/sandbox/device_inspector_modal.dart';
+import 'package:nettrace_development/services/activity_log_service.dart';
 import 'package:nettrace_development/services/player_database_service.dart';
 import 'package:nettrace_development/services/game_audio_service.dart';
 import 'package:nettrace_development/state/app_providers.dart';
@@ -671,6 +672,15 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
       final wasAwaitingAccept =
           _controller.questPhase == ChapterQuestPhase.awaitingAccept;
       final outcome = _controller.interactWithNpc(npcId);
+      final npcInfo = FlameSpriteRegistry.infoFor(npcId);
+      ActivityLogService.instance.recordAudit(
+        action: 'npc_interaction',
+        actor: NetTraceAppState.instance.nickname,
+        target: npcInfo.displayName,
+        details:
+            'Talked to ${npcInfo.displayName} in ${_controller.currentMapFolder} (Chapter ${_controller.currentChapter.number}).',
+        dedupeWindowMs: 5000,
+      );
       if (outcome.celebrateNpc) {
         _flameGame.triggerNpcReaction(
           npcId,
@@ -1573,6 +1583,28 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                       final appState = NetTraceAppState.instance;
                       return Stack(
                         children: [
+                          // MLBB-style floating virtual thumbstick zone (beneath HUD buttons)
+                          if (!_playingBusArrival)
+                            Positioned(
+                              top: constraints.maxHeight * 0.24,
+                              bottom: 0,
+                              left: appState.leftHandedControls ? null : 0,
+                              right: appState.leftHandedControls ? 0 : null,
+                              width: constraints.maxWidth * 0.50,
+                              child: RepaintBoundary(
+                                child: GameEntrance(
+                                  from: const Offset(0, 16),
+                                  order: 2,
+                                  child: VirtualThumbstick(
+                                    floating: true,
+                                    leftHanded: appState.leftHandedControls,
+                                    scale: appState.touchControlScale,
+                                    onDirectionChanged: _setMoveVector,
+                                  ),
+                                ),
+                              ),
+                            ),
+
                           // White Room orientation strip OR Campaign Lesson / Boss objective pill
                           if (_controller.inWhiteRoom && !_playingBusArrival)
                             Positioned(
@@ -1712,36 +1744,6 @@ class _IsometricCampusScreenState extends State<IsometricCampusScreen>
                               ),
                             ),
                           ),
-
-                          // Bottom-left low-profile virtual thumbstick
-                          if (!_playingBusArrival)
-                            Positioned(
-                              right: appState.leftHandedControls
-                                  ? 14 +
-                                        39 *
-                                            (appState.touchControlScale - 1)
-                                                .abs()
-                                  : null,
-                              left: appState.leftHandedControls
-                                  ? null
-                                  : 14 +
-                                        39 *
-                                            (appState.touchControlScale - 1)
-                                                .abs(),
-                              bottom: 14,
-                              child: Transform.scale(
-                                scale: appState.touchControlScale,
-                                child: RepaintBoundary(
-                                  child: GameEntrance(
-                                    from: const Offset(0, 16),
-                                    order: 2,
-                                    child: VirtualThumbstick(
-                                      onDirectionChanged: _setMoveVector,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
 
                           // Unified 3-second left slide notification banner (toast + milestones)
                           if (_notificationText != null)

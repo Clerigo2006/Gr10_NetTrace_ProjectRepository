@@ -54,6 +54,7 @@ class _LoginPageState extends State<LoginPage> {
     if (_activeProvider != null || !_acceptedTerms) return;
     NetTraceAppState.instance.recordTermsAccepted(
       version: _runtimeConfig.requiredTermsVersion,
+      ageConfirmed14Plus: true,
     );
     setState(() => _activeProvider = provider);
     late final AuthResult result;
@@ -296,6 +297,7 @@ class _LoginPageState extends State<LoginPage> {
                                             .recordTermsAccepted(
                                               version: _runtimeConfig
                                                   .requiredTermsVersion,
+                                              ageConfirmed14Plus: true,
                                             );
                                         NetTraceAppState.instance
                                             .signInAsGuest();
@@ -362,7 +364,7 @@ class _LoginPageState extends State<LoginPage> {
                                       () => _acceptedTerms = !_acceptedTerms,
                                     ),
                               child: const Text(
-                                'I have read and agree to the',
+                                'I am 14+ and agree to the',
                                 style: TextStyle(
                                   color: NetTraceColors.body,
                                   fontSize: 11,

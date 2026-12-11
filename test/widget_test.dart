@@ -36,18 +36,21 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
 
-    // 3. Account Setup stores Full Name and Nickname in NetTraceAppState
+    // 3. Account Setup stores Full Name, Nickname, Age (14+), and Role in NetTraceAppState
     final textFields = find.byType(TextField);
     final setupRoute = ModalRoute.of(tester.element(textFields.first))!;
     expect(setupRoute.animation!.value, inExclusiveRange(0.0, 1.0));
     await tester.pump(const Duration(milliseconds: 330));
     await tester.enterText(textFields.at(0), 'John Clerigo');
     await tester.enterText(textFields.at(1), 'NetTracer');
+    await tester.enterText(textFields.at(2), '16');
     await tester.tap(find.bySemanticsLabel('Submit Profile'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
 
     expect(find.text('NETTRACER'), findsOneWidget);
+    expect(NetTraceAppState.instance.userAge, 16);
+    expect(NetTraceAppState.instance.accountRole, NetTraceAppState.roleStudent);
 
     // 4. Top-right Notes button opens CCNA Reference and Scratchpad
     await tester.tap(find.bySemanticsLabel('Notes'));
@@ -117,7 +120,17 @@ void main() {
   ) async {
     tester.view.physicalSize = const Size(806, 360);
     tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    addTearDown(() {
+      NetTraceAppState.instance.signOut();
+      tester.view.reset();
+    });
+
+    NetTraceAppState.instance.setProfile(
+      fullName: 'Instructor User',
+      nickname: 'PROF',
+      accountRole: NetTraceAppState.roleInstructor,
+      userAge: 28,
+    );
 
     await tester.pumpWidget(const MyApp());
     tester
@@ -145,6 +158,54 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('Instructor Mode'), findsOneWidget);
     expect(find.text('Sign in to use classroom tasks.'), findsOneWidget);
+  });
+
+  testWidgets('Student account shows locked Instructor Mode and blocks /instructor', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(806, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      NetTraceAppState.instance.signOut();
+      tester.view.reset();
+    });
+
+    NetTraceAppState.instance.setProfile(
+      fullName: 'Student User',
+      nickname: 'STUD1',
+      accountRole: NetTraceAppState.roleStudent,
+      userAge: 18,
+    );
+
+    await tester.pumpWidget(const MyApp());
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .pushReplacementNamed<void, void>('/main-menu');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    Finder button(String label) => find.byWidgetPredicate(
+      (widget) => widget is GameButton && widget.semanticLabel == label,
+    );
+    expect(button('Start Game'), findsOneWidget);
+    final instructor = button('Instructor Mode');
+    expect(instructor, findsOneWidget);
+    expect(find.text('LOCKED'), findsOneWidget);
+
+    await tester.tap(instructor);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(
+      find.text('Your account is not in the Instructor role.'),
+      findsOneWidget,
+    );
+    expect(find.text('INSTRUCTOR ACCESS ONLY'), findsNothing);
+
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .pushNamed<void>('/instructor');
+    await tester.pumpAndSettle();
+    expect(find.text('INSTRUCTOR ACCESS ONLY'), findsOneWidget);
   });
 
   testWidgets('Game buttons rebound after a tap', (tester) async {

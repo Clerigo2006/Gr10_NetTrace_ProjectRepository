@@ -64,6 +64,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool _maintenanceMode = AppConfigService.instance.config.maintenanceMode;
   bool _savingConfig = false;
   bool _showModerationLogs = false;
+  String? _selectedLogUid;
+  AdminPlayerRecord? _selectedLogPlayer;
+  List<AdminActivityLogRecord>? _selectedUserLogs;
+  bool _loadingUserLogs = false;
+  String _logCategoryFilter = 'all';
 
   // Remote study notes form (`studyNotes/{noteId}`)
   String _noteTopicKey = 'ios';
@@ -1483,15 +1488,94 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  static const List<String> _monthNames = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  String _formatDateTime(int timestampMs) {
+    if (timestampMs <= 0) return 'Unknown time';
+    final dt = DateTime.fromMillisecondsSinceEpoch(timestampMs);
+    final month = _monthNames[dt.month - 1];
+    final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final min = dt.minute.toString().padLeft(2, '0');
+    final sec = dt.second.toString().padLeft(2, '0');
+    final amPm = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$month ${dt.day}, ${dt.year} • $hour12:$min:$sec $amPm';
+  }
+
+  String _logCategoryForAction(String action) {
+    final a = action.toLowerCase();
+    if (a == 'sign_in' || a == 'sign_out') return 'auth';
+    if (a == 'npc_interaction') return 'npc';
+    if (a == 'story_quest_complete' ||
+        a == 'side_quest_complete' ||
+        a == 'field_lab_complete' ||
+        a == 'chapter_complete') {
+      return 'quests';
+    }
+    return 'account';
+  }
+
+  Color _colorForLogAction(String action) {
+    final a = action.toLowerCase();
+    if (a == 'sign_in') return _green;
+    if (a == 'sign_out') return _amber;
+    if (a == 'npc_interaction') return _cyan;
+    if (a == 'story_quest_complete' ||
+        a == 'side_quest_complete' ||
+        a == 'field_lab_complete' ||
+        a == 'chapter_complete') {
+      return const Color(0xFF4ADE80);
+    }
+    return _muted;
+  }
+
+  Future<void> _openUserLogs(
+    AdminDashboardSnapshot snap, {
+    required String uid,
+    AdminPlayerRecord? player,
+  }) async {
+    final cached = snap.activityLogs.where((l) => l.uid == uid).toList();
+    setState(() {
+      _selectedLogUid = uid;
+      _selectedLogPlayer = player;
+      _selectedUserLogs = cached;
+      _loadingUserLogs = true;
+      _logCategoryFilter = 'all';
+    });
+    try {
+      final fetched = await AdminService.instance.fetchUserActivityLogs(uid);
+      if (!mounted || _selectedLogUid != uid) return;
+      final byId = <String, AdminActivityLogRecord>{
+        for (final log in cached) log.id: log,
+        for (final log in fetched) log.id: log,
+      };
+      final merged = byId.values.toList()
+        ..sort((a, b) => b.timestampMs.compareTo(a.timestampMs));
+      setState(() {
+        _selectedUserLogs = merged;
+        _loadingUserLogs = false;
+      });
+    } catch (_) {
+      if (!mounted || _selectedLogUid != uid) return;
+      setState(() => _loadingUserLogs = false);
+    }
+  }
+
   Widget _buildLogsTab(AdminDashboardSnapshot snap) {
     final query = _logSearchCtrl.text.trim().toLowerCase();
-    final filtered = snap.activityLogs.where((log) {
-      if (query.isEmpty) return true;
-      return log.uid.toLowerCase().contains(query) ||
-          log.action.toLowerCase().contains(query) ||
-          log.target.toLowerCase().contains(query) ||
-          log.details.toLowerCase().contains(query);
-    }).toList();
+    final playerByUid = <String, AdminPlayerRecord>{
+      for (final p in snap.players) p.uid: p,
+    };
+    final logsByUid = <String, List<AdminActivityLogRecord>>{};
+    for (final log in snap.activityLogs) {
+      logsByUid.putIfAbsent(log.uid, () => []).add(log);
+    }
+    for (final list in logsByUid.values) {
+      list.sort((a, b) => b.timestampMs.compareTo(a.timestampMs));
+    }
+
     final filteredMod = snap.moderationLogs.where((log) {
       if (query.isEmpty) return true;
       return log.targetUid.toLowerCase().contains(query) ||
@@ -1500,14 +1584,47 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           log.reason.toLowerCase().contains(query);
     }).toList();
 
+    final allLogUids = <String>{
+      ...snap.players.map((p) => p.uid),
+      ...logsByUid.keys,
+    }.toList();
+    allLogUids.sort((a, b) {
+      final aLatest = (logsByUid[a]?.isNotEmpty ?? false)
+          ? logsByUid[a]!.first.timestampMs
+          : (playerByUid[a]?.updatedAtMs ?? 0);
+      final bLatest = (logsByUid[b]?.isNotEmpty ?? false)
+          ? logsByUid[b]!.first.timestampMs
+          : (playerByUid[b]?.updatedAtMs ?? 0);
+      return bLatest.compareTo(aLatest);
+    });
+
+    final filteredUids = allLogUids.where((uid) {
+      if (query.isEmpty) return true;
+      final player = playerByUid[uid];
+      final userLogs = logsByUid[uid] ?? const <AdminActivityLogRecord>[];
+      final matchesPlayer =
+          uid.toLowerCase().contains(query) ||
+          (player?.fullName.toLowerCase().contains(query) ?? false) ||
+          (player?.nickname.toLowerCase().contains(query) ?? false) ||
+          (player?.email.toLowerCase().contains(query) ?? false);
+      if (matchesPlayer) return true;
+      return userLogs.any(
+        (l) =>
+            l.action.toLowerCase().contains(query) ||
+            l.target.toLowerCase().contains(query) ||
+            l.details.toLowerCase().contains(query),
+      );
+    }).toList();
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
       children: [
         Wrap(
           spacing: 8,
+          runSpacing: 6,
           children: [
             _actionChip(
-              'USER ACTIVITY (${snap.activityLogs.length})',
+              'USER ACTIVITY (${allLogUids.length})',
               !_showModerationLogs ? _cyan : _border,
               () => setState(() => _showModerationLogs = false),
             ),
@@ -1519,12 +1636,327 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ],
         ),
         const SizedBox(height: 8),
+        if (!_showModerationLogs && _selectedLogUid != null) ...[
+          _buildSelectedUserLogsView(snap),
+        ] else ...[
+          TextField(
+            controller: _logSearchCtrl,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(color: Colors.white, fontSize: 12),
+            decoration: InputDecoration(
+              hintText: _showModerationLogs
+                  ? 'Filter moderation logs by action, UID, or reason'
+                  : 'Search user by name, nickname, email, NPC, or quest',
+              hintStyle: const TextStyle(color: _muted, fontSize: 11.5),
+              prefixIcon: const Icon(Icons.search, color: _muted, size: 18),
+              filled: true,
+              fillColor: _surface,
+              isDense: true,
+              enabledBorder: const OutlineInputBorder(
+                borderSide: BorderSide(color: _border),
+              ),
+              focusedBorder: const OutlineInputBorder(
+                borderSide: BorderSide(color: _amber),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_showModerationLogs) ...[
+            if (filteredMod.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: Text(
+                    'No moderation actions recorded yet.',
+                    style: TextStyle(color: _muted, fontSize: 12),
+                  ),
+                ),
+              )
+            else
+              for (final log in filteredMod)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _surface,
+                    border: Border.all(color: _border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: log.action == 'ban' ||
+                                        log.action == 'delete_account'
+                                    ? _red
+                                    : log.action == 'suspend'
+                                    ? _amber
+                                    : _green,
+                              ),
+                            ),
+                            child: Text(
+                              log.action.toUpperCase(),
+                              style: TextStyle(
+                                fontFamily: 'Silkscreen',
+                                color: log.action == 'ban' ||
+                                        log.action == 'delete_account'
+                                    ? _red
+                                    : log.action == 'suspend'
+                                    ? _amber
+                                    : _green,
+                                fontSize: 8.5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Target: ${log.targetUid} | By: ${log.moderatorUid}',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _muted,
+                                fontSize: 10.5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _formatDateTime(log.timestampMs),
+                            style: const TextStyle(
+                              color: _muted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (log.reason.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          log.reason,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+          ] else if (filteredUids.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  'No users or activity logs found.',
+                  style: TextStyle(color: _muted, fontSize: 12),
+                ),
+              ),
+            )
+          else
+            for (final uid in filteredUids)
+              _buildUserLogSummaryTile(
+                snap: snap,
+                uid: uid,
+                player: playerByUid[uid],
+                logs: logsByUid[uid] ?? const <AdminActivityLogRecord>[],
+              ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildUserLogSummaryTile({
+    required AdminDashboardSnapshot snap,
+    required String uid,
+    required AdminPlayerRecord? player,
+    required List<AdminActivityLogRecord> logs,
+  }) {
+    final displayTitle = player != null
+        ? '${player.nickname} (${player.fullName})'
+        : uid;
+    final latestLog = logs.isNotEmpty ? logs.first : null;
+    final latestTime = latestLog != null
+        ? _formatDateTime(latestLog.timestampMs)
+        : (player != null && player.updatedAtMs > 0
+              ? _formatDateTime(player.updatedAtMs)
+              : 'No activity recorded yet');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GamePressable(
+        key: Key('admin_log_user_$uid'),
+        onTap: () => _openUserLogs(snap, uid: uid, player: player),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: _surface,
+            border: Border.all(color: _border),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.person_outline, color: _cyan, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      displayTitle,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${player?.email.isNotEmpty == true ? player!.email : uid} • ${logs.length} log${logs.length == 1 ? '' : 's'}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _muted, fontSize: 10.5),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Latest: $latestTime${latestLog != null ? ' • ${latestLog.action.toUpperCase()}' : ''}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFCBD5E1),
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right, color: _amber, size: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSelectedUserLogsView(AdminDashboardSnapshot snap) {
+    final uid = _selectedLogUid!;
+    final player = _selectedLogPlayer;
+    final allLogs = _selectedUserLogs ?? const <AdminActivityLogRecord>[];
+    final query = _logSearchCtrl.text.trim().toLowerCase();
+
+    final filtered = allLogs.where((log) {
+      if (_logCategoryFilter != 'all' &&
+          _logCategoryForAction(log.action) != _logCategoryFilter) {
+        return false;
+      }
+      if (query.isEmpty) return true;
+      return log.action.toLowerCase().contains(query) ||
+          log.target.toLowerCase().contains(query) ||
+          log.details.toLowerCase().contains(query);
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: _surface,
+            border: Border.all(color: _cyan),
+          ),
+          child: Row(
+            children: [
+              _actionChip(
+                '< BACK',
+                _amber,
+                () => setState(() {
+                  _selectedLogUid = null;
+                  _selectedLogPlayer = null;
+                  _selectedUserLogs = null;
+                  _loadingUserLogs = false;
+                }),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      player != null
+                          ? '${player.nickname} (${player.fullName})'
+                          : uid,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Silkscreen',
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${player?.email.isNotEmpty == true ? '${player!.email} • ' : ''}${allLogs.length} total log${allLogs.length == 1 ? '' : 's'}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _muted, fontSize: 10.5),
+                    ),
+                  ],
+                ),
+              ),
+              if (_loadingUserLogs)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            _actionChip(
+              'ALL',
+              _logCategoryFilter == 'all' ? _cyan : _border,
+              () => setState(() => _logCategoryFilter = 'all'),
+            ),
+            _actionChip(
+              'LOGIN / LOGOUT',
+              _logCategoryFilter == 'auth' ? _cyan : _border,
+              () => setState(() => _logCategoryFilter = 'auth'),
+            ),
+            _actionChip(
+              'NPC',
+              _logCategoryFilter == 'npc' ? _cyan : _border,
+              () => setState(() => _logCategoryFilter = 'npc'),
+            ),
+            _actionChip(
+              'QUESTS & TASKS',
+              _logCategoryFilter == 'quests' ? _cyan : _border,
+              () => setState(() => _logCategoryFilter = 'quests'),
+            ),
+            _actionChip(
+              'ACCOUNT',
+              _logCategoryFilter == 'account' ? _cyan : _border,
+              () => setState(() => _logCategoryFilter = 'account'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         TextField(
           controller: _logSearchCtrl,
           onChanged: (_) => setState(() {}),
           style: const TextStyle(color: Colors.white, fontSize: 12),
           decoration: const InputDecoration(
-            hintText: 'Filter logs by action, UID, target, or details',
+            hintText: 'Filter this user history by NPC, quest, or action',
             hintStyle: TextStyle(color: _muted, fontSize: 11.5),
             prefixIcon: Icon(Icons.search, color: _muted, size: 18),
             filled: true,
@@ -1539,93 +1971,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        if (_showModerationLogs) ...[
-          if (filteredMod.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(
-                child: Text(
-                  'No moderation actions recorded yet.',
-                  style: TextStyle(color: _muted, fontSize: 12),
-                ),
-              ),
-            )
-          else
-            for (final log in filteredMod)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: _surface,
-                  border: Border.all(color: _border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: log.action == 'ban' ||
-                                      log.action == 'delete_account'
-                                  ? _red
-                                  : log.action == 'suspend'
-                                  ? _amber
-                                  : _green,
-                            ),
-                          ),
-                          child: Text(
-                            log.action.toUpperCase(),
-                            style: TextStyle(
-                              fontFamily: 'Silkscreen',
-                              color: log.action == 'ban' ||
-                                      log.action == 'delete_account'
-                                  ? _red
-                                  : log.action == 'suspend'
-                                  ? _amber
-                                  : _green,
-                              fontSize: 8.5,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Target: ${log.targetUid} | By: ${log.moderatorUid}',
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: _muted,
-                              fontSize: 10.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (log.reason.isNotEmpty) ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        log.reason,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-        ] else if (filtered.isEmpty)
+        if (filtered.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(
               child: Text(
-                'No user activity logs recorded yet.',
+                'No matching logs for this user.',
                 style: TextStyle(color: _muted, fontSize: 12),
               ),
             ),
@@ -1650,13 +2001,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          border: Border.all(color: _cyan),
+                          border: Border.all(
+                            color: _colorForLogAction(log.action),
+                          ),
                         ),
                         child: Text(
                           log.action.toUpperCase(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Silkscreen',
-                            color: _cyan,
+                            color: _colorForLogAction(log.action),
                             fontSize: 8.5,
                           ),
                         ),
@@ -1664,9 +2017,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'UID: ${log.uid}${log.target.isNotEmpty ? " | ${log.target}" : ""}',
+                          log.target,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: _muted, fontSize: 10.5),
+                          style: const TextStyle(
+                            color: Color(0xFFCBD5E1),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _formatDateTime(log.timestampMs),
+                        style: const TextStyle(
+                          color: _amber,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],

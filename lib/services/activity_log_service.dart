@@ -283,8 +283,17 @@ class ActivityLogService extends ChangeNotifier {
     required String actor,
     required String target,
     required String details,
+    int dedupeWindowMs = 0,
   }) {
     final now = DateTime.now().millisecondsSinceEpoch;
+    if (dedupeWindowMs > 0) {
+      for (final existing in _auditLogs) {
+        if (now - existing.timestampMs >= dedupeWindowMs) break;
+        if (existing.action == action && existing.target == target) {
+          return;
+        }
+      }
+    }
     _counter += 1;
     final entry = AuditLogEntry(
       id: 'audit_${now}_$_counter',

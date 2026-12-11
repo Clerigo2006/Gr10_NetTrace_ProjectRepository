@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:nettrace_development/services/admin_service.dart';
 import 'package:nettrace_development/state/app_state.dart';
 
 class LeaderboardEntry {
@@ -12,6 +13,8 @@ class LeaderboardEntry {
     required this.badgeCount,
     required this.fieldLabsCompleted,
     required this.updatedAtMs,
+    this.accountRole = NetTraceAppState.roleStudent,
+    this.isAdmin = false,
   });
 
   final String uid;
@@ -20,6 +23,8 @@ class LeaderboardEntry {
   final int badgeCount;
   final int fieldLabsCompleted;
   final int updatedAtMs;
+  final String accountRole;
+  final bool isAdmin;
 
   int get score =>
       (highestChapter * 100) + (badgeCount * 30) + (fieldLabsCompleted * 20);
@@ -31,6 +36,7 @@ class LeaderboardEntry {
     'badgeCount': badgeCount,
     'fieldLabsCompleted': fieldLabsCompleted,
     'score': score,
+    'accountRole': NetTraceAppState.normalizeAccountRole(accountRole),
     'updatedAtMs': updatedAtMs,
   };
 
@@ -44,6 +50,10 @@ class LeaderboardEntry {
       badgeCount: (data['badgeCount'] as num?)?.toInt() ?? 0,
       fieldLabsCompleted: (data['fieldLabsCompleted'] as num?)?.toInt() ?? 0,
       updatedAtMs: (data['updatedAtMs'] as num?)?.toInt() ?? 0,
+      accountRole: NetTraceAppState.normalizeAccountRole(
+        data['accountRole'] as String?,
+      ),
+      isAdmin: data['isAdmin'] == true,
     );
   }
 }
@@ -51,6 +61,7 @@ class LeaderboardEntry {
 abstract class LeaderboardStore {
   Future<List<LeaderboardEntry>> listTop({int limit = 25});
   Future<void> upsertEntry(LeaderboardEntry entry);
+  Future<void> deleteEntry(String uid);
 }
 
 class FirestoreLeaderboardStore implements LeaderboardStore {
@@ -78,6 +89,13 @@ class FirestoreLeaderboardStore implements LeaderboardStore {
         .doc(entry.uid)
         .set(entry.toJson(), SetOptions(merge: true));
   }
+
+  @override
+  Future<void> deleteEntry(String uid) async {
+    if (Firebase.apps.isEmpty) return;
+    if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+    await FirebaseFirestore.instance.collection(_collection).doc(uid).delete();
+  }
 }
 
 class LeaderboardService {
@@ -99,7 +117,7 @@ class LeaderboardService {
 
   Future<List<LeaderboardEntry>> fetchTop({int limit = 25}) async {
     final entries = await _store.listTop(limit: limit);
-    final sorted = List<LeaderboardEntry>.from(entries)
+    final sorted = entries.where((e) => !e.isAdmin).toList()
       ..sort((a, b) {
         final scoreCmp = b.score.compareTo(a.score);
         if (scoreCmp != 0) return scoreCmp;
@@ -113,6 +131,13 @@ class LeaderboardService {
     if (uid.trim().isEmpty || app.isGuest) return;
     final cleanNick = app.nickname.trim();
     if (cleanNick.isEmpty || cleanNick.toUpperCase() == 'GUEST') return;
+
+    try {
+      if (await AdminService.instance.isCurrentUserAdmin()) {
+        await _store.deleteEntry(uid);
+        return;
+      }
+    } catch (_) {}
 
     int maxBadges = 0;
     int maxFieldLabs = 0;
@@ -131,6 +156,7 @@ class LeaderboardService {
       highestChapter: app.highestCompletedChapters.clamp(0, 12),
       badgeCount: maxBadges,
       fieldLabsCompleted: maxFieldLabs,
+      accountRole: app.accountRole,
       updatedAtMs: DateTime.now().millisecondsSinceEpoch,
     );
     try {

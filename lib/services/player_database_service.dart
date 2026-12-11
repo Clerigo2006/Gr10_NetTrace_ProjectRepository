@@ -35,6 +35,8 @@ class AccountRestrictedException implements Exception {
 abstract class CloudUserStore {
   Future<Map<String, dynamic>?> readUserDoc(String uid);
   Future<void> writeUserDoc(String uid, Map<String, dynamic> data);
+  Future<void> clearUserSaves(String uid);
+  Future<void> deleteUserData(String uid);
   Stream<Map<String, dynamic>?> watchUserDoc(String uid) =>
       const Stream.empty();
 }
@@ -194,6 +196,84 @@ class FirestoreCloudUserStore implements CloudUserStore {
       await modSub.cancel();
     };
     return controller.stream;
+  }
+
+  @override
+  Future<void> clearUserSaves(String uid) async {
+    if (Firebase.apps.isEmpty) return;
+    if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+    final db = FirebaseFirestore.instance;
+    final userRef = db.collection('users').doc(uid);
+    try {
+      final savesSnap = await userRef.collection('saves').get();
+      for (final doc in savesSnap.docs) {
+        await doc.reference.delete();
+      }
+    } catch (error) {
+      debugPrint('Failed clearing saves for $uid: $error');
+    }
+    try {
+      await db.collection('leaderboards').doc(uid).delete();
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> deleteUserData(String uid) async {
+    if (Firebase.apps.isEmpty) return;
+    if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+    final db = FirebaseFirestore.instance;
+    final userRef = db.collection('users').doc(uid);
+
+    for (final subcollection in const ['saves', 'sandboxPresets']) {
+      try {
+        final docs = await userRef.collection(subcollection).get();
+        for (final doc in docs.docs) {
+          await doc.reference.delete();
+        }
+      } catch (error) {
+        debugPrint('Failed deleting $subcollection for $uid: $error');
+      }
+    }
+
+    final settingsRef = db
+        .collection('classroomAccounts')
+        .doc(uid)
+        .collection('settings');
+    try {
+      final joinedSnap = await settingsRef.doc('joined').get();
+      final joinedCode = joinedSnap.data()?['code'] as String?;
+      if (joinedCode != null && joinedCode.isNotEmpty) {
+        try {
+          await db
+              .collection('classrooms')
+              .doc(joinedCode)
+              .collection('members')
+              .doc(uid)
+              .delete();
+        } catch (_) {}
+      }
+      if (joinedSnap.exists) {
+        await joinedSnap.reference.delete();
+      }
+    } catch (_) {}
+
+    try {
+      final ownedSnap = await settingsRef.doc('owned').get();
+      final ownedCode = ownedSnap.data()?['code'] as String?;
+      if (ownedSnap.exists) {
+        await ownedSnap.reference.delete();
+      }
+      if (ownedCode != null && ownedCode.isNotEmpty) {
+        try {
+          await db.collection('classrooms').doc(ownedCode).delete();
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    try {
+      await db.collection('leaderboards').doc(uid).delete();
+    } catch (_) {}
+    await userRef.delete();
   }
 
   @override
@@ -608,6 +688,67 @@ class PlayerDatabaseService {
     _activeProvider = null;
     syncStatus.value = PlayerSyncStatus.idle;
     ActivityLogService.instance.clearInMemory();
+  }
+
+  /// Clears saved campaign progress, unlocked lessons, scratchpad notes,
+  /// and sandbox topology while preserving account identity and role.
+  Future<void> resetAccountProgress() async {
+    await init();
+    final uid = _activeUid;
+    final isSignedIn = uid != null && !NetTraceAppState.instance.isGuest;
+    _suppressPersist = true;
+    try {
+      NetTraceAppState.instance.resetGameProgress();
+      if (isSignedIn) {
+        ActivityLogService.instance.recordAudit(
+          action: 'account_reset',
+          actor: uid,
+          target: 'game_progress',
+          details: 'Player reset campaign progress, lessons, and sandbox.',
+        );
+      }
+    } finally {
+      _suppressPersist = false;
+    }
+
+    if (isSignedIn) {
+      await _cloudStore.clearUserSaves(uid);
+      await syncCurrentState();
+    } else {
+      await _writeLocalCache(_guestCacheKey, {
+        ...NetTraceAppState.instance.toAccountSnapshotJson(),
+        'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
+      });
+      syncStatus.value = PlayerSyncStatus.localOnly;
+    }
+  }
+
+  /// Deletes the current user's cloud and local account data and clears
+  /// the active session when [clearSession] is true.
+  Future<void> deleteCurrentAccountData({bool clearSession = true}) async {
+    await init();
+    final uid = _activeUid;
+    final isSignedIn = uid != null && !NetTraceAppState.instance.isGuest;
+    if (isSignedIn) {
+      await _cloudStore.deleteUserData(uid);
+      await _removeLocalCache(_userCacheKey(uid));
+      if (clearSession) {
+        clearActiveSession();
+      }
+    } else {
+      await _removeLocalCache(_guestCacheKey);
+      syncStatus.value = PlayerSyncStatus.idle;
+    }
+    if (clearSession) {
+      NetTraceAppState.instance.signOut();
+    }
+  }
+
+  Future<void> _removeLocalCache(String key) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(key);
+    } catch (_) {}
   }
 
   String exportBackupJson() {

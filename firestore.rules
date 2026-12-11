@@ -119,11 +119,11 @@ service cloud.firestore {
 
     match /leaderboards/{uid} {
       allow read: if signedIn() || isAdmin();
-      allow create, update: if isAdmin() || (
-        ownAccount(uid) &&
-        request.resource.data.keys().hasOnly(['uid', 'nickname', 'highestChapter', 'badgeCount', 'fieldLabsCompleted', 'score', 'updatedAtMs']) &&
+      allow create, update: if ownAccount(uid) && !isAdmin() &&
+        request.resource.data.keys().hasOnly(['uid', 'nickname', 'highestChapter', 'badgeCount', 'fieldLabsCompleted', 'score', 'accountRole', 'updatedAtMs']) &&
         request.resource.data.uid == uid &&
         text(request.resource.data.nickname, 32) &&
+        (!('accountRole' in request.resource.data) || request.resource.data.accountRole in ['student', 'instructor']) &&
         request.resource.data.highestChapter is int &&
         request.resource.data.highestChapter >= 0 &&
         request.resource.data.highestChapter <= 12 &&
@@ -136,8 +136,7 @@ service cloud.firestore {
           (request.resource.data.highestChapter * 100) +
           (request.resource.data.badgeCount * 30) +
           (request.resource.data.fieldLabsCompleted * 20) &&
-        request.resource.data.updatedAtMs is int
-      );
+        request.resource.data.updatedAtMs is int;
       allow delete: if ownAccount(uid) || isAdmin();
     }
 
@@ -171,7 +170,12 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if ownAccount(uid) || isAdmin();
-      allow write: if isAdmin() || (ownAccount(uid) && moderationFieldsUnchanged());
+      allow create, update: if isAdmin() || (
+        ownAccount(uid) &&
+        moderationFieldsUnchanged() &&
+        (!('accountRole' in request.resource.data) || request.resource.data.accountRole in ['student', 'instructor'])
+      );
+      allow delete: if isAdmin() || ownAccount(uid);
 
       match /saves/{saveId} {
         allow read, delete: if ownAccount(uid) || isAdmin();
@@ -215,7 +219,7 @@ service cloud.firestore {
 
     match /classroomAccounts/{uid}/settings/{kind} {
       allow get: if ownAccount(uid);
-      allow delete: if isAdmin() || (ownAccount(uid) && kind == 'joined');
+      allow delete: if isAdmin() || (ownAccount(uid) && kind in ['joined', 'owned']);
       allow create: if ownAccount(uid) && kind == 'owned' && validSetting() &&
         getAfter(room(request.resource.data.code)).data.ownerId == uid;
       allow create, update: if ownAccount(uid) && kind == 'joined' && validSetting() &&
@@ -247,9 +251,12 @@ service cloud.firestore {
       allow get: if isAdmin() || (signedIn() && (resource.data.ownerId == request.auth.uid || student(code)));
       allow list: if isAdmin();
       allow create: if signedIn() && validCode(code) &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountRole', 'student') == 'instructor' &&
         request.resource.data.keys().hasOnly(['name', 'ownerId']) &&
         text(request.resource.data.name, 60) && request.resource.data.ownerId == request.auth.uid &&
         getAfter(setting(request.auth.uid, 'owned')).data.code == code;
+      allow delete: if isAdmin() || instructor(code);
 
       match /members/{uid} {
         allow get: if ownAccount(uid) || instructor(code);
