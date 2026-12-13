@@ -74,6 +74,22 @@
           }
         },
         {
+          "client_id": "64416243371-lffidtrgq8bguaeslhno4687cjggeide.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nettrace.game",
+            "certificate_hash": "20b22076a02d95c677b9fbd8d6fd2677c6616eb7"
+          }
+        },
+        {
+          "client_id": "64416243371-sk6gbib5pqr4ucpqnkbg2n58eh4k9ro8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nettrace.game",
+            "certificate_hash": "575172179de0d09a171a1fbebc5c59ac47771520"
+          }
+        },
+        {
           "client_id": "64416243371-rcu4636po7h9pinaq02r5o5iv89tusv9.apps.googleusercontent.com",
           "client_type": 3
         }

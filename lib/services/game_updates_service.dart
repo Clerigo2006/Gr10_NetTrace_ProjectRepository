@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:nettrace_development/services/activity_log_service.dart';
 
 class AppReleaseInfo {
-  static const String currentVersion = '1.3.0+9';
-  static const String displayVersion = 'v1.3.0+9';
+  static const String currentVersion = '1.3.1+10';
+  static const String displayVersion = 'v1.3.1+10';
 }
 
 class GameUpdateEntry {
