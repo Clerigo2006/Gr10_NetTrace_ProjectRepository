@@ -151,15 +151,21 @@ class AuthService {
       if (e.code == GoogleSignInExceptionCode.canceled) {
         return const AuthResult(success: false, cancelled: true);
       }
+      final detail = e.description?.trim();
       return AuthResult(
         success: false,
-        errorMessage: 'Google sign-in failed. Check your connection and try again.',
+        errorMessage: detail != null && detail.isNotEmpty
+            ? 'Google sign-in failed (${e.code.name}): $detail'
+            : 'Google sign-in failed (${e.code.name}). Check your connection and try again.',
       );
     } on PlatformException catch (e, stackTrace) {
       debugPrint('$name sign-in failed: $e\n$stackTrace');
+      final detail = e.message?.trim();
       return AuthResult(
         success: false,
-        errorMessage: '$name sign-in failed. Check the provider settings and try again.',
+        errorMessage: detail != null && detail.isNotEmpty
+            ? '$name sign-in failed (${e.code}): $detail'
+            : '$name sign-in failed (${e.code}). Check the provider settings and try again.',
       );
     } on ProfileRestoreException catch (error, stackTrace) {
       debugPrint('Could not restore the signed-in profile: $error\n$stackTrace');

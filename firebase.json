@@ -8,7 +8,7 @@
       "android": {
         "default": {
           "projectId": "nettrace-database-flutter",
-          "appId": "1:64416243371:android:d8fc2c3af0c20e3c8b61ee",
+          "appId": "1:64416243371:android:ebe1c60aace43b998b61ee",
           "fileOutput": "android/app/google-services.json"
         }
       },

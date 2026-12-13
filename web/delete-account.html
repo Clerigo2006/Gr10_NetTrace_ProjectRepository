@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetTrace - Account &amp; Data Deletion</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070d18;
+      --card: #10192b;
+      --border: #2a3954;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #f3a833;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 24px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      color: var(--gold);
+      font-size: 1.65rem;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 22px;
+    }
+    h2 {
+      color: var(--accent);
+      font-size: 1.1rem;
+      margin: 22px 0 8px;
+    }
+    p, li {
+      color: var(--text);
+      font-size: 0.96rem;
+    }
+    ol, ul {
+      padding-left: 22px;
+      margin: 8px 0;
+    }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>NetTrace Account &amp; Data Deletion</h1>
+    <div class="meta">
+      App: NetTrace (com.nettrace.game) | Updated: December 11, 2026
+    </div>
+
+    <p>
+      Players can delete their NetTrace account and associated data at any time
+      from inside the app or by sending an email deletion request.
+    </p>
+
+    <h2>Option 1: Delete Your Account Inside NetTrace (Instant)</h2>
+    <ol>
+      <li>Open <strong>NetTrace</strong> and sign in with your Google or GitHub account.</li>
+      <li>Tap the <strong>Settings</strong> icon (top-right gear button) and open the <strong>Account</strong> section.</li>
+      <li>Tap <strong>DELETE</strong> next to <strong>DELETE ACCOUNT</strong>.</li>
+      <li>Confirm <strong>DELETE ACCOUNT</strong> in the prompt (re-authenticate if prompted for recent login security).</li>
+    </ol>
+
+    <h2>Option 2: Request Deletion by Email</h2>
+    <p>
+      If you cannot access the app, email
+      <a href="mailto:johnmichael.clerigo06@gmail.com?subject=NetTrace%20Account%20Deletion%20Request">johnmichael.clerigo06@gmail.com</a>
+      from the email address linked to your NetTrace account with the subject
+      <strong>NetTrace Account Deletion Request</strong>. Requests are processed within 7 days.
+    </p>
+
+    <h2>Reset Progress Without Deleting Your Account</h2>
+    <p>
+      To erase game saves and leaderboard data while keeping your login, open
+      <strong>Settings &gt; Account</strong> and tap <strong>RESET</strong> next to
+      <strong>RESET ACCOUNT</strong>.
+    </p>
+
+    <h2>Data Deleted vs. Data Kept</h2>
+    <ul>
+      <li>
+        <strong>Deleted immediately upon account deletion:</strong> Your Firebase
+        Authentication user record, Firestore profile (<code>users/{uid}</code>:
+        full name, nickname, email, role, age verification), campaign save slots,
+        unlocked lesson notes, study scratchpad, sandbox network presets,
+        leaderboard entry (<code>leaderboards/{uid}</code>), classroom memberships/links
+        (<code>classroomAccounts/{uid}</code>), and local device cache.
+      </li>
+      <li>
+        <strong>Retained for security and moderation (up to 90 days unless required longer for abuse investigations):</strong>
+        Append-only security/moderation audit records (<code>userActivityLogs</code>,
+        <code>adminModerationLogs</code>, and submitted <code>securityReports</code>)
+        used to protect classrooms and prevent abuse.
+      </li>
+    </ul>
+
+    <p>
+      Read our full <a href="/privacy.html">NetTrace Privacy Policy</a>.
+    </p>
+  </main>
+</body>
+</html>
